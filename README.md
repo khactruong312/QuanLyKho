@@ -29,6 +29,8 @@ dotnet ef --version
 
 `appsettings.json` chỉ khai báo khóa `ConnectionStrings:DefaultConnection` rỗng. Ứng dụng sử dụng configuration provider mặc định của ASP.NET Core: User Secrets trong Development, hoặc biến môi trường `ConnectionStrings__DefaultConnection` khi triển khai.
 
+Có thể dùng tệp `.env`: chép `.env.example` thành `.env` ở thư mục gốc rồi sửa kết nối. Khi khởi động, ứng dụng đọc `.env` trong thư mục đang chạy lệnh. Thứ tự ưu tiên (trừ tham số dòng lệnh): biến môi trường có sẵn → `.env` → User Secrets → `appsettings`. `.env` không ghi đè biến có sẵn để ứng dụng do bộ kiểm thử khởi động luôn dùng database tạm. Git bỏ qua `.env`; không đưa tệp này lên Git.
+
 Trên máy hiện tại, kết nối sau đã được lưu vào User Secrets của tài khoản Windows đang phát triển. Nếu dùng tài khoản/máy khác, cấu hình lại:
 
 ```powershell
