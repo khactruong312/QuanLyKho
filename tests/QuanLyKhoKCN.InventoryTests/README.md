@@ -1,4 +1,4 @@
-# Kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê
+# Kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho
 
 Project console .NET 10, dùng SQL Server và Kestrel thật; không thêm test framework/NuGet package mới. Chạy tại thư mục gốc bằng tài khoản Windows có quyền tạo/xóa database kiểm thử trên SQL Server cục bộ:
 
@@ -54,6 +54,14 @@ Cùng ngày bổ sung 10 nhóm cho kiểm kê, tổng cộng **43 nhóm đạt**
 - Nhập/xuất sau khi chốt số (kể cả khi số lượng trở về như cũ), hai phiếu cùng dòng và hoàn tác khi có lỗi.
 - Sáu vòng duyệt cùng lúc với xuất kho. Ba vòng dùng `PauseFirstSave` để phiếu xuất giữ khóa tồn trước khi ghi, nên luôn kiểm tra được cả hai thứ tự.
 - Đối soát các phiếu đã duyệt với lịch sử kho.
+
+Cùng ngày bổ sung 5 nhóm cho thẻ kho, tổng cộng **48 nhóm đạt**:
+
+- Quyền xem/xuất, bộ lọc sai và giá trị biên.
+- Cộng dồn số lượng và giá trị qua nhiều kho/vị trí, các dòng cùng thời điểm và liên kết tới phiếu gốc.
+- Ranh giới ngày Việt Nam, tồn các kỳ nối tiếp nhau và các bộ lọc.
+- Excel khớp màn hình, không có công thức; tồn sau nối liền giữa các trang.
+- Cảnh báo khi tồn bị sửa trực tiếp; thẻ kho của mọi sản phẩm thử khớp tồn hiện tại.
 
 Tham số decimal trong truy vấn đối chiếu SQL khai báo rõ precision 18 và scale 3/4 để phép thử phản ánh đúng kiểu cột. Không dùng tham số decimal mặc định khi so sánh biên.
 

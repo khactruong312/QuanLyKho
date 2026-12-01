@@ -625,6 +625,121 @@ try
     });
     Pass("Kiểm kê: đối soát mọi phiếu đã duyệt với lịch sử kho; phiếu chưa duyệt không đổi tồn");
 
+    // ----- Thẻ kho -----
+    var cardProduct = new SanPham { MaSanPham = "TK1", TenSanPham = "=HYPERLINK(\"x\") <b>thẻ kho</b>", DanhMucId = category.Id, DonViTinhId = unit.Id };
+    var emptyProduct = new SanPham { MaSanPham = "TK2", TenSanPham = "Chưa có biến động", DanhMucId = category.Id, DonViTinhId = unit.Id };
+    await Db(async db => { db.AddRange(cardProduct, emptyProduct); await db.SaveChangesAsync(); });
+    var cardId = cardProduct.Id;
+    await Receive(cardId, 10);                                     // 1. kho chính, kệ A: +10
+    await Stock(Kind.Receipt, cardId, shelfA.Id, 20, 50);          // 2. kho kiểm kê, kệ KA: +20
+    await Receive(cardId, 5, location2.Id);                        // 3. kho chính, kệ B: +5
+    var cardRequest = await ApprovedRequest(cardId, 4); var cardIssue = await SaveLinked(cardRequest, cardId, 4);
+    Assert(cardIssue.Succeeded && (await ConfirmLinked(cardIssue.Id)).Succeeded, "Không tạo được phiếu cấp phát cho thẻ kho."); // 4. kệ A: -4
+    await Stock(Kind.Issue, cardId, shelfA.Id, 3, 0);              // 5. kệ KA: -3
+    var cardDown = await ReadyCount(cardId, shelfA.Id, 15); Assert((await ApproveCount(cardDown)).Succeeded, "Không duyệt được kiểm kê thiếu."); // 6. kệ KA: -2
+    var cardUp = await ReadyCount(cardId, shelfA.Id, 16.5m); Assert((await ApproveCount(cardUp)).Succeeded, "Không duyệt được kiểm kê thừa."); // 7. kệ KA: +1.5
+    // Đặt thời điểm để thử ranh giới ngày Việt Nam (17:00 UTC). Dòng 2 và 3 cùng thời điểm, thứ tự phải theo Id.
+    var cardIds = await Query(db => db.LichSuKhos.Where(row => row.SanPhamId == cardId).OrderBy(row => row.Id).Select(row => row.Id).ToListAsync());
+    string[] cardTimes = ["2026-11-01T03:00:00Z", "2026-11-09T16:59:59.999Z", "2026-11-09T16:59:59.999Z", "2026-11-09T17:00:00Z", "2026-11-10T05:00:00Z", "2026-11-10T16:59:59.999Z", "2026-11-10T17:00:00Z"];
+    Assert(cardIds.Count == 7, "Thiếu biến động cho thẻ kho.");
+    for (var i = 0; i < 7; i++)
+    {
+        var (rowId, at) = (cardIds[i], DateTimeOffset.Parse(cardTimes[i], System.Globalization.CultureInfo.InvariantCulture));
+        await Db(db => db.LichSuKhos.Where(row => row.Id == rowId).ExecuteUpdateAsync(set => set.SetProperty(row => row.NgayTao, at)));
+    }
+
+    foreach (var path in new[] { "/StockCards", $"/StockCards?productId={cardId}", $"/StockCards/Export?productId={cardId}" })
+    { Assert(Redirect(await anonymous.GetAsync(path)), "Khách xem được thẻ kho."); Denied(await e.GetAsync(path)); Assert(path == "/StockCards" || (await w.GetAsync(path)).StatusCode == HttpStatusCode.OK, "Thủ kho không xem được " + path); }
+    await Forbidden(() => Card(s => s.PageAsync(new() { ProductId = cardId }, default), employee.Id, AppRoles.Admin));
+    await Forbidden(() => Card(s => s.ExportAsync(new() { ProductId = cardId }, default), employee.Id, AppRoles.Admin));
+    Assert((await a.GetAsync("/StockCards")).StatusCode == HttpStatusCode.OK && (await a.GetAsync($"/StockCards?productId={emptyProduct.Id}")).StatusCode == HttpStatusCode.OK
+        && (await a.GetAsync("/StockCards?productId=2147483647")).StatusCode == HttpStatusCode.NotFound && (await a.GetAsync("/StockCards/Export")).StatusCode == HttpStatusCode.NotFound, "Trang chưa chọn/không có sản phẩm sai.");
+    foreach (var query in new[] { "type=9", "type=0", "from=2026-11-12&to=2026-11-11", "from=abc", "productId=abc" })
+        Assert((await a.GetAsync("/StockCards?" + query)).StatusCode == HttpStatusCode.BadRequest && (await a.GetAsync("/StockCards/Export?" + query)).StatusCode == HttpStatusCode.BadRequest, "Bộ lọc thẻ kho sai vẫn hợp lệ: " + query);
+    foreach (var query in new[] { "from=0001-01-01&to=9999-12-31", "page=0", "page=999999" })
+        Assert((await a.GetAsync($"/StockCards?productId={cardId}&{query}")).StatusCode == HttpStatusCode.OK, "Giá trị biên làm lỗi thẻ kho: " + query);
+    Assert((await e.PageAsync("/")).Html.Contains("/StockCards") == false && (await w.PageAsync("/")).Html.Contains("href=\"/StockCards\""), "Menu thẻ kho sai quyền.");
+    Pass("Thẻ kho: chỉ Admin/Thủ kho xem và xuất; kiểm tra quyền thật, bộ lọc sai, giá trị biên và sản phẩm không tồn tại");
+
+    var all = (await Card(s => s.PageAsync(new() { ProductId = cardId }, default)))!;
+    Assert(all.Results.Items.Select(row => row.Id).SequenceEqual(cardIds) && all.Results.Items.Select(row => row.Balance).SequenceEqual([10m, 30m, 35m, 31m, 28m, 26m, 27.5m]), "Tồn sau khi xem nhiều kho/vị trí bị sai: " + string.Join(", ", all.Results.Items.Select(row => row.Balance)));
+    Assert(all.Results.Items.Select(row => row.Label).SequenceEqual(["Nhập kho", "Nhập kho", "Nhập kho", "Xuất theo yêu cầu", "Xuất kho", "Kiểm kê thiếu", "Kiểm kê thừa"])
+        && all.Results.Items[3].DocumentId == cardIssue.Id && all.Results.Items[5].DocumentId == cardDown && all.Results.Items[5].Controller == "StockCounts", "Loại hoặc phiếu gốc sai.");
+    Assert(all.Summary.Opening.Quantity == 0 && all.Summary.Received.Quantity == 35 && all.Summary.Issued.Quantity == -7 && all.Summary.CountUp.Quantity == 1.5m && all.Summary.CountDown.Quantity == -2
+        && all.Summary.Closing.Quantity == 27.5m && all.CurrentStock == 27.5m && all.HistoryStock == 27.5m, "Tổng hợp hoặc đối chiếu sai.");
+    Assert(all.Summary.Closing.Value == await Query(db => db.TonKhos.Where(row => row.SanPhamId == cardId).SumAsync(row => row.GiaTriTon)) && all.Results.Items[^1].ValueBalance == all.Summary.Closing.Value, "Giá trị cuối kỳ không khớp giá trị tồn.");
+    var cardHtml = await a.PageAsync($"/StockCards?productId={cardId}");
+    Assert(!cardHtml.Html.Contains("<b>thẻ kho</b>") && cardHtml.Html.Contains($"/Issues/Details/{cardIssue.Id}") && cardHtml.Html.Contains($"/StockCounts/Details/{cardDown}") && cardHtml.Html.Contains("card-check"), "Thẻ kho không HTML encode, thiếu liên kết hoặc đối chiếu.");
+    foreach (var row in all.Results.Items) Assert((await w.GetAsync($"/{row.Controller}/Details/{row.DocumentId}")).StatusCode == HttpStatusCode.OK, "Không mở được phiếu gốc " + row.Code);
+    Pass("Thẻ kho: cộng dồn đúng số lượng và giá trị qua nhiều kho/vị trí, dòng cùng thời điểm theo đúng thứ tự, mở được mọi phiếu gốc");
+
+    var tenth = new DateOnly(2026, 11, 10);
+    var day = (await Card(s => s.PageAsync(new() { ProductId = cardId, From = tenth, To = tenth }, default)))!;
+    Assert(day.Results.Items.Select(row => row.Id).SequenceEqual(cardIds[3..6]) && day.Summary.Opening.Quantity == 35 && day.Summary.Closing.Quantity == 26 && day.Results.Items[0].Balance == 31, "Ranh giới ngày Việt Nam hoặc tồn đầu kỳ sai.");
+    var before10 = (await Card(s => s.PageAsync(new() { ProductId = cardId, To = tenth.AddDays(-1) }, default)))!;
+    var after10 = (await Card(s => s.PageAsync(new() { ProductId = cardId, From = tenth.AddDays(1) }, default)))!;
+    Assert(before10.Summary.Closing == day.Summary.Opening && day.Summary.Closing == after10.Summary.Opening && after10.Summary.Closing == all.Summary.Closing, "Tồn cuối kỳ trước không bằng tồn đầu kỳ sau.");
+    var typed = (await Card(s => s.PageAsync(new() { ProductId = cardId, From = tenth, To = tenth, Type = LoaiBienDongKho.KiemKe }, default)))!;
+    Assert(typed.Results.Items.Single().Balance == 26 && typed.Summary.Opening == day.Summary.Opening && typed.Summary.Closing == day.Summary.Closing && typed.Summary.Issued == day.Summary.Issued, "Lọc loại làm sai tồn sau hoặc tổng hợp.");
+    var main = (await Card(s => s.PageAsync(new() { ProductId = cardId, WarehouseId = kho.Id }, default)))!;
+    Assert(main.Results.Items.Select(row => row.Balance).SequenceEqual([10m, 15m, 11m]) && main.CurrentStock == 11 && main.HistoryStock == 11, "Lọc kho sai.");
+    var shelf = (await Card(s => s.PageAsync(new() { ProductId = cardId, LocationId = location2.Id }, default)))!;
+    Assert(shelf.Results.Items.Single().Balance == 5 && shelf.CurrentStock == 5, "Lọc vị trí sai.");
+    var mixed = (await Card(s => s.PageAsync(new() { ProductId = cardId, WarehouseId = kho.Id, LocationId = shelfA.Id }, default)))!;
+    Assert(mixed.Filter.LocationId is null && mixed.Summary.Closing.Quantity == 11, "Vị trí của kho khác làm thẻ kho trống.");
+    Pass("Thẻ kho: đúng ranh giới ngày Việt Nam, tồn các kỳ nối tiếp nhau; lọc loại không làm sai tồn; lọc đúng kho và vị trí");
+
+    foreach (var sample in new StockCardFilter[] { new() { ProductId = cardId }, new() { ProductId = cardId, From = tenth }, new() { ProductId = cardId, From = tenth, To = tenth, Type = LoaiBienDongKho.XuatKho }, new() { ProductId = cardId, WarehouseId = countWarehouse.Id, Type = LoaiBienDongKho.KiemKe } })
+    {
+        var screen = (await Card(s => s.PageAsync(sample, default)))!; var file = (await Card(s => s.ExportAsync(sample, default)))!;
+        Assert(screen.Results.Items.Select(row => (row.Id, row.Balance, row.ValueBalance)).SequenceEqual(file.Rows.Select(row => (row.Id, row.Balance, row.ValueBalance))), "Excel khác các dòng trên màn hình.");
+        Assert((screen.Summary.Opening, screen.Summary.Increase, screen.Summary.Decrease, screen.Summary.Closing) == (file.Summary.Opening, file.Summary.Increase, file.Summary.Decrease, file.Summary.Closing), "Tổng hợp Excel khác màn hình.");
+    }
+    var download = await w.GetAsync($"/StockCards/Export?productId={cardId}&type=3");
+    Assert(download.Content.Headers.ContentType?.MediaType == SimpleXlsx.ContentType, "Không xuất được Excel thẻ kho.");
+    using (var zip = new System.IO.Compression.ZipArchive(await download.Content.ReadAsStreamAsync()))
+    {
+        using var reader = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()); var sheet = System.Xml.Linq.XDocument.Parse(await reader.ReadToEndAsync());
+        var sheetRows = sheet.Descendants().Where(node => node.Name.LocalName == "row").ToList();
+        Assert(!sheet.Descendants().Any(node => node.Name.LocalName == "f") && sheetRows.Count == 6 && sheetRows.All(row => row.Elements().Count() == 15)
+            && sheetRows[4].Value.Contains("Tổng trong kỳ (mọi loại)") && sheetRows[5].Value.Contains("27.5"), "Tệp Excel có công thức, thiếu dòng tổng hoặc lệch cột.");
+    }
+    // 45 biến động nữa: tồn sau phải nối liền giữa các trang.
+    await Db(async db =>
+    {
+        var source = await db.LichSuKhos.AsNoTracking().SingleAsync(row => row.Id == cardIds[0]);
+        var header = new PhieuNhap { MaPhieuNhap = "PN-THEKHO", KhoId = kho.Id, NhaCungCapId = supplier.Id, NguoiTaoId = actor };
+        db.Add(header); await db.SaveChangesAsync();
+        var shelves = Enumerable.Range(1, 45).Select(i => new ViTriKho { MaViTri = "TK" + i, TenViTri = "Kệ TK" + i, KhoId = kho.Id }).ToList();
+        db.AddRange(shelves); await db.SaveChangesAsync();
+        var lines = shelves.Select(row => new ChiTietPhieuNhap { PhieuNhapId = header.Id, KhoId = kho.Id, SanPhamId = cardId, ViTriKhoId = row.Id, SoLuong = 1, DonGia = 2 }).ToList();
+        db.AddRange(lines); await db.SaveChangesAsync();
+        // Ghi đủ cả tồn và lịch sử để dữ liệu thử vẫn khớp khi đối soát cuối bài.
+        db.AddRange(lines.Select(line => new TonKho { SanPhamId = cardId, ViTriKhoId = line.ViTriKhoId, SoLuong = 1, DonGiaBinhQuan = 2 }));
+        db.AddRange(lines.Select(line => new LichSuKho { SanPhamId = cardId, ViTriKhoId = line.ViTriKhoId, LoaiBienDong = LoaiBienDongKho.NhapKho, ChiTietPhieuNhapId = line.Id,
+            SoLuongTruoc = 0, SoLuongBienDong = 1, SoLuongSau = 1, GiaTriTonTruoc = 0, GiaTriTonSau = 2, NguoiThucHienId = actor, LyDo = source.LyDo }));
+        await db.SaveChangesAsync();
+    });
+    var paged = new List<StockCardRow>();
+    for (var number = 1; number <= 3; number++) paged.AddRange((await Card(s => s.PageAsync(new() { ProductId = cardId, Page = number }, default)))!.Results.Items);
+    Assert(paged.Count == 52 && paged.Select(row => row.Id).Distinct().Count() == 52 && paged[^1].Balance == 72.5m, "Phân trang thẻ kho thiếu hoặc trùng dòng.");
+    for (var i = 1; i < paged.Count; i++) Assert(paged[i].Balance == paged[i - 1].Balance + paged[i].Change && paged[i].ValueBalance == paged[i - 1].ValueBalance + paged[i].ValueChange, "Tồn sau đứt đoạn giữa các trang.");
+    Pass("Thẻ kho: Excel khớp màn hình, ghi rõ tổng khi lọc loại và không có công thức; tồn sau nối liền giữa các trang");
+
+    // Giả lập có người sửa tồn trực tiếp trong SQL Server rồi trả lại giá trị cũ.
+    await Db(db => db.TonKhos.Where(row => row.SanPhamId == cardId && row.ViTriKhoId == location2.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.SoLuong, 99)));
+    var tampered = (await Card(s => s.PageAsync(new() { ProductId = cardId }, default)))!;
+    var tamperedHtml = (await a.PageAsync($"/StockCards?productId={cardId}")).Html;
+    await Db(db => db.TonKhos.Where(row => row.SanPhamId == cardId && row.ViTriKhoId == location2.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.SoLuong, 5)));
+    Assert(tampered.CurrentStock - tampered.HistoryStock == 94 && tamperedHtml.Contains("alert-danger") && !tamperedHtml.Contains("card-check"), "Không cảnh báo khi tồn bị sửa trực tiếp.");
+    foreach (var product in await Query(db => db.SanPhams.Select(row => row.Id).ToListAsync()))
+    {
+        var card = (await Card(s => s.PageAsync(new() { ProductId = product }, default)))!;
+        Assert(card.CurrentStock == card.HistoryStock && card.Summary.Closing.Quantity == card.CurrentStock, "Thẻ kho không khớp tồn của sản phẩm #" + product);
+    }
+    Pass("Thẻ kho: cảnh báo khi tồn bị sửa trực tiếp trong SQL; thẻ kho của mọi sản phẩm thử đều khớp tồn hiện tại");
+
+
 
     await Db(async db =>
     {
@@ -637,7 +752,7 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê.");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho.");
 }
 catch (Exception ex)
 {
@@ -754,6 +869,12 @@ async Task<CatalogResult> PausedIssue(int id, string version, PauseFirstSave pau
     return await new InventoryDocumentService(pausedDb, ops, TimeProvider.System).ConfirmAsync(Kind.Issue, id, version, default);
 }
 async Task<(decimal, decimal, decimal)> StockState(int product) { var row = await Query(db => db.TonKhos.AsNoTracking().SingleAsync(stock => stock.SanPhamId == product)); return (row.SoLuong, row.DonGiaBinhQuan, row.GiaTriTon); }
+async Task<T> Card<T>(Func<StockCardService, Task<T>> action, string? userId = null, string role = AppRoles.Admin)
+{
+    await using var scope = host!.Services.CreateAsyncScope();
+    scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? actor, role);
+    return await action(scope.ServiceProvider.GetRequiredService<StockCardService>());
+}
 internal sealed class InjectedFailure : Exception;
 internal sealed class FailSecondSave : SaveChangesInterceptor
 {
