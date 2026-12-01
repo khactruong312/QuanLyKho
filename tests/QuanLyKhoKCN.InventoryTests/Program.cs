@@ -835,6 +835,48 @@ try
     Assert((await Report(new())).Mismatches.Count == 0, "Chưa trả lại tồn sau khi thử cảnh báo.");
     Pass("Báo cáo: bản in và Excel có đủ mọi trang, ghi rõ bộ lọc, không có công thức; cả ba nơi đều cảnh báo khi lịch sử lệch tồn");
 
+    // ----- Quét mã trong phiếu -----
+    var scanCategory = new DanhMuc { MaDanhMuc = "QM", TenDanhMuc = "Danh mục quét" };
+    var scanGood = new SanPham { MaSanPham = "QM-01", TenSanPham = "<b>Hàng quét</b>", DanhMucId = category.Id, DonViTinhId = unit.Id, Barcode = "8930000000011" };
+    var scanPlain = new SanPham { MaSanPham = "QM-02", TenSanPham = "Không có barcode", DanhMucId = category.Id, DonViTinhId = unit.Id };
+    var scanOff = new SanPham { MaSanPham = "QM-03", TenSanPham = "Đã ngừng", DanhMucId = category.Id, DonViTinhId = unit.Id, Barcode = "8930000000035", DangHoatDong = false };
+    var scanClash = new SanPham { MaSanPham = "QM-04", TenSanPham = "Barcode trùng mã khác", DanhMucId = category.Id, DonViTinhId = unit.Id, Barcode = "QM-02" };
+    var scanOffCategory = new SanPham { MaSanPham = "QM-05", TenSanPham = "Danh mục ngừng", DanhMuc = scanCategory, DonViTinhId = unit.Id };
+    await Db(async db => { db.AddRange(scanGood, scanPlain, scanOff, scanOffCategory); await db.SaveChangesAsync(); scanCategory.DangHoatDong = false; await db.SaveChangesAsync(); });
+    var scanGuid = await Query(db => db.SanPhams.Where(row => row.Id == scanGood.Id).Select(row => row.MaQuet).SingleAsync());
+    // Chuỗi QR lấy từ đúng hàm tạo tem, nên đổi nội dung tem mà quên phần quét thì kiểm thử sẽ báo lỗi.
+    foreach (var code in new[] { "8930000000011", "QM-01", "qm-01", "  QM-01  ", LabelCodes.QrText(scanGuid), LabelCodes.QrText(scanGuid).ToLowerInvariant(), scanGuid.ToString() })
+    { var scanned = await Run(s => s.ScanAsync(code, default)); Assert(scanned.Ok && scanned.ProductId == scanGood.Id && scanned.Name.StartsWith("QM-01"), "Không nhận mã hợp lệ: " + code); }
+    Assert((await Run(s => s.ScanAsync("QM-02", default))).ProductId == scanPlain.Id, "Sản phẩm chưa có barcode không tìm được bằng mã.");
+    foreach (var code in new string?[] { null, "", "   ", "QM-0", "QM", "893000000001", "89300000000111", "QM-01'", "%", "QM_01", "QM－01", Guid.Empty.ToString("N"), Guid.NewGuid().ToString("N"), new string('9', 201) })
+        Assert(!(await Run(s => s.ScanAsync(code, default))).Ok, "Mã sai hoặc gần giống vẫn được chấp nhận: " + code);
+    Assert((await Run(s => s.ScanAsync("KHÔNG-CÓ", default))).Message.Contains("Unikey"), "Không nhắc tắt bộ gõ tiếng Việt.");
+    foreach (var code in new[] { "8930000000035", "QM-03", "QM-05" }) { var off = await Run(s => s.ScanAsync(code, default)); Assert(!off.Ok && off.Message.Contains("ngừng sử dụng"), "Chọn sản phẩm/danh mục đã ngừng: " + code); }
+    await Db(async db => { db.Add(scanClash); await db.SaveChangesAsync(); });
+    var clash = await Run(s => s.ScanAsync("QM-02", default));
+    await Db(db => db.SanPhams.Where(row => row.Id == scanClash.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.DangHoatDong, false)));
+    var clashOff = await Run(s => s.ScanAsync("QM-02", default));
+    Assert(!clash.Ok && !clashOff.Ok && clash.Message.Contains("QM-02, QM-04") && clashOff.Message.Contains("2 sản phẩm"), "Mã trùng hai sản phẩm (kể cả khi một sản phẩm đã ngừng) vẫn tự chọn.");
+    Pass("Quét mã: nhận đúng barcode, QR từ hàm tạo tem và mã sản phẩm; từ chối mã gần giống, mã trùng và hàng đã ngừng");
+
+    var scanCounts = await Query(async db => (await db.PhieuNhaps.CountAsync(), await db.PhieuXuats.CountAsync(), await db.LichSuKhos.CountAsync(), await db.NhatKyHoatDongs.CountAsync()));
+    foreach (var path in new[] { "/Receipts/Scan?code=QM-01", "/Issues/Scan?code=QM-01" })
+    {
+        Assert(Redirect(await anonymous.GetAsync(path)), "Khách tra được mã."); Denied(await e.GetAsync(path));
+        foreach (var session in new[] { a, w })
+        {
+            var json = await session.GetAsync(path); using var document = System.Text.Json.JsonDocument.Parse(await json.Content.ReadAsStringAsync());
+            Assert(json.Content.Headers.ContentType?.MediaType == "application/json" && document.RootElement.GetProperty("ok").GetBoolean() && document.RootElement.GetProperty("productId").GetInt32() == scanGood.Id, "Kết quả quét sai: " + path);
+        }
+    }
+    await Forbidden(() => Run(s => s.ScanAsync("QM-01", default), employee.Id));
+    Assert(await Query(async db => (await db.PhieuNhaps.CountAsync(), await db.PhieuXuats.CountAsync(), await db.LichSuKhos.CountAsync(), await db.NhatKyHoatDongs.CountAsync())) == scanCounts, "Quét mã làm thay đổi dữ liệu.");
+    var scanRequest = await ApprovedRequest(cardId, 5); Assert((await SaveLinked(scanRequest, cardId, 2)).Succeeded, "Không tạo được phiếu nháp để thử số còn lại.");
+    foreach (var (session, path, marker) in new[] { (a, "/Receipts/Create", "data-scan-url=\"/Receipts/Scan\""), (a, "/Issues/Create", "data-scan-url=\"/Issues/Scan\""), (w, $"/Issues/FromRequest/{scanRequest}", $"data-request-product=\"{cardId}\" data-remaining=\"3\"") })
+    { var html = (await session.PageAsync(path)).Html; Assert(html.Contains(marker) && html.Contains("document-scan.js") && !html.Contains("name=\"document-scan\""), "Form thiếu ô quét hoặc số còn được cấp: " + path); }
+    Pass("Quét mã: chỉ Admin/Thủ kho dùng, không ghi dữ liệu; phiếu cấp phát có đúng số còn lại sau khi trừ phiếu nháp khác");
+
+
 
 
 
@@ -849,7 +891,7 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo.");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã.");
 }
 catch (Exception ex)
 {

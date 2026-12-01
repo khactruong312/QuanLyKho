@@ -95,6 +95,30 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
                 row.MaViTri + " — " + EF.Functions.Collate(row.TenViTri, "Vietnamese_100_CI_AS") + (row.DangHoatDong ? "" : " [ngừng]"))).ToListAsync(ct);
     }
 
+    /// <summary>Tìm đúng một sản phẩm theo barcode, mã QR trên tem hoặc mã sản phẩm. Không tìm gần đúng.</summary>
+    public async Task<DocumentScanResult> ScanAsync(string? code, CancellationToken ct)
+    {
+        await operations.DemandAsync(Policy, ct);
+        static DocumentScanResult Fail(string message) => new(false, 0, "", message);
+        code = CatalogOperations.Clean(code);
+        if (code is null) return Fail("Chưa có mã để tìm.");
+        if (code.Length > 200) return Fail("Mã quá dài. Hãy quét lại từng tem.");
+        var scanCode = Guid.TryParse(code, out var parsed) && parsed != Guid.Empty ? parsed : (Guid?)null;
+        var candidates = await db.SanPhams.AsNoTracking()
+            .Where(row => row.Barcode == code || row.MaSanPham == code || (scanCode != null && row.MaQuet == scanCode))
+            .Select(row => new { row.Id, row.MaSanPham, row.TenSanPham, row.Barcode, row.MaQuet, Active = row.DangHoatDong && row.DanhMuc.DangHoatDong && row.DonViTinh.DangHoatDong })
+            .ToListAsync(ct);
+        // SQL có thể coi một số ký tự khác nhau là bằng nhau; so lại để chỉ bỏ qua khác biệt chữ hoa/thường.
+        var matches = candidates.Where(row => string.Equals(row.Barcode, code, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(row.MaSanPham, code, StringComparison.OrdinalIgnoreCase) || (scanCode is not null && row.MaQuet == scanCode)).ToList();
+        if (matches.Count == 0) return Fail($"Không tìm thấy mã “{code}”. Nếu đang bật Unikey/EVKey, hãy chuyển sang tiếng Anh rồi quét lại.");
+        // Tính cả sản phẩm đã ngừng: một mã trỏ tới hai sản phẩm thì không tự chọn.
+        if (matches.Count > 1) return Fail($"Mã “{code}” trùng với {matches.Count} sản phẩm ({string.Join(", ", matches.Select(row => row.MaSanPham).Order())}). Hãy chọn sản phẩm bằng tay.");
+        var product = matches[0];
+        return product.Active ? new(true, product.Id, $"{product.MaSanPham} — {product.TenSanPham}", "")
+            : Fail($"{product.MaSanPham} — {product.TenSanPham}: sản phẩm, danh mục hoặc đơn vị tính đã ngừng sử dụng.");
+    }
+
     public Task<CatalogResult> SaveAsync(WarehouseDocumentKind kind, WarehouseDocumentEdit model, CancellationToken ct)
         => WriteAsync(async actor =>
         {

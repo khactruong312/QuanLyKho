@@ -174,6 +174,8 @@ a:hover { color: var(--secondary); }
 .catalog-details dd { font-size: 13px; line-height: 18px; margin: 4px 0 0; }
 .catalog-money { font: 500 20px/28px var(--font-mono) !important; }
 .document-code { font-size: 11px; line-height: 16px; max-width: 350px; overflow-wrap: anywhere; }
+/* Giữ các nhãn ẩn trong khung cuộn của bảng, tránh làm cả trang bị tràn ngang. */
+.table-responsive:has(> .document-editor) { position: relative; }
 .document-editor { min-width: 780px; font-size: 12px; border-color: var(--surface-container); }
 .document-editor th { background: var(--surface-container-low); color: var(--on-surface-variant); font-size: 11px; padding: 8px; }
 .document-editor td { padding: 8px 4px; border-color: var(--surface-container); }

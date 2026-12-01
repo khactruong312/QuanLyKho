@@ -50,6 +50,8 @@ public sealed class WarehouseDocumentEdit
     [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Products { get; set; } = [];
     [BindNever, ValidateNever] public IReadOnlyList<WarehouseLocationChoice> Locations { get; set; } = [];
 }
+/// <summary>Kết quả tra mã quét. Chỉ để chọn sản phẩm trên form; không ghi dữ liệu.</summary>
+public sealed record DocumentScanResult(bool Ok, int ProductId, string Name, string Message);
 public sealed class WarehouseDocumentRow
 {
     public int Id { get; init; }

@@ -1,0 +1,12 @@
+.scan-box { margin-bottom: 16px; padding: 14px 16px; border-radius: 8px; background: var(--surface-container-low); }
+.scan-box label { display: flex; align-items: center; gap: 6px; }
+.scan-box .material-symbols-outlined { font-size: 20px; }
+.scan-box .form-control { max-width: 520px; font-family: 'JetBrains Mono', monospace; }
+.scan-box .form-control:focus { border-color: var(--secondary); box-shadow: 0 0 0 3px rgb(0 81 213 / 20%); }
+.scan-box small { display: block; margin-top: 6px; color: var(--on-surface-variant); }
+.scan-log { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; overflow-wrap: anywhere; }
+.scan-log li { padding: 5px 10px; border-radius: 4px; }
+.scan-log li:first-child { margin-top: 10px; font-weight: 700; }
+.scan-ok { color: #166534; background: #dcfce7; }
+.scan-error { color: #93000a; background: #ffdad6; }
+.document-editor .scan-highlight > td { background: #fff4c2; }

@@ -1,4 +1,4 @@
-# Kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo
+# Kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã
 
 Project console .NET 10, dùng SQL Server và Kestrel thật; không thêm test framework/NuGet package mới. Chạy tại thư mục gốc bằng tài khoản Windows có quyền tạo/xóa database kiểm thử trên SQL Server cục bộ:
 
@@ -70,6 +70,13 @@ Cùng ngày bổ sung 5 nhóm cho báo cáo nhập–xuất–tồn, tổng cộ
 - Mọi sản phẩm khớp thẻ kho về số lượng và giá trị ở bốn kỳ/kho.
 - Thay đổi bù trừ về 0, các bộ lọc, phân trang và liên kết thẻ kho.
 - Bản in và Excel có đủ mọi trang; cảnh báo khi lịch sử lệch tồn.
+
+Cùng ngày bổ sung 2 nhóm cho phần máy chủ của chức năng quét mã, tổng cộng **55 nhóm đạt**:
+
+- Barcode, QR lấy từ hàm tạo tem, mã sản phẩm, mã gần giống, mã trùng và hàng đã ngừng.
+- Quyền, kết quả JSON, không ghi dữ liệu và số còn được cấp trên phiếu cấp phát.
+
+Bộ này không chạy JavaScript. Xem phạm vi đã thử trên trình duyệt trong [hướng dẫn quét mã](../../docs/QUET_MA.md).
 
 Tham số decimal trong truy vấn đối chiếu SQL khai báo rõ precision 18 và scale 3/4 để phép thử phản ánh đúng kiểu cột. Không dùng tham số decimal mặc định khi so sánh biên.
 

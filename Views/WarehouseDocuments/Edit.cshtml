@@ -1,5 +1,6 @@
 @model WarehouseDocumentEdit
 @{ var creating = Model.Id == 0; var receipt = Model.Kind == WarehouseDocumentKind.Receipt; var linked = Model.RequestId.HasValue; ViewData["Title"] = (creating ? "Tạo phiếu " : "Sửa phiếu ") + (receipt ? "nhập" : "xuất"); }
+@section Styles { <link rel="stylesheet" href="~/css/document-scan.css" asp-append-version="true" /> }
 <div class="page-heading"><div><span class="eyebrow">@WarehouseLabels.Name(Model.Kind).ToUpperInvariant()</span><h1>@ViewData["Title"]</h1><p>Lưu nháp để kiểm tra. Số tồn chỉ thay đổi sau khi xác nhận phiếu.</p></div><a asp-action="Index" class="btn btn-light">← Danh sách</a></div>
 <section class="surface-card"><form asp-action="@(!creating ? "Edit" : linked ? "FromRequest" : "Create")" asp-route-id="@(creating ? Model.RequestId : Model.Id)" method="post" class="card-form" id="warehouse-document-form" data-receipt="@(receipt ? "true" : "false")" data-confirm="Lưu các dòng hàng này thành phiếu nháp?">
 <input asp-for="Id" type="hidden" /><input asp-for="RowVersion" type="hidden" />
@@ -11,7 +12,7 @@
     @if (Model.RequestLines.Count > 0)
     {
         <div class="table-responsive mb-4"><table class="table app-table mb-0"><thead><tr><th>Vật tư được duyệt</th><th class="text-end">Đã duyệt</th><th class="text-end">Đã cấp</th><th class="text-end">Phiếu nháp khác</th><th class="text-end">Còn được cấp</th><th class="text-end">Tồn tại kho</th></tr></thead><tbody>
-        @foreach (var line in Model.RequestLines) { <tr><td>@line.Name<small class="table-subtext">@line.Code · @line.Unit</small></td><td class="text-end">@line.Approved.ToString("#,##0.###")</td><td class="text-end">@line.Issued.ToString("#,##0.###")</td><td class="text-end">@line.Draft.ToString("#,##0.###")</td><td class="text-end"><strong>@line.Remaining.ToString("#,##0.###")</strong></td><td class="text-end">@((line.Stock ?? 0).ToString("#,##0.###"))</td></tr> }
+        @foreach (var line in Model.RequestLines) { <tr data-request-product="@line.ProductId" data-remaining="@Math.Max(0, line.Remaining).ToString("0.###", CultureInfo.InvariantCulture)"><td>@line.Name<small class="table-subtext">@line.Code · @line.Unit</small></td><td class="text-end">@line.Approved.ToString("#,##0.###")</td><td class="text-end">@line.Issued.ToString("#,##0.###")</td><td class="text-end">@line.Draft.ToString("#,##0.###")</td><td class="text-end"><strong>@line.Remaining.ToString("#,##0.###")</strong></td><td class="text-end">@((line.Stock ?? 0).ToString("#,##0.###"))</td></tr> }
         </tbody></table></div>
     }
 }
@@ -25,6 +26,11 @@ else { <select asp-for="PartnerId" class="form-select" asp-items="@(new SelectLi
 </div>
 <div class="col-12"><label asp-for="Notes" class="form-label">Ghi chú</label><textarea asp-for="Notes" class="form-control" rows="2" maxlength="2000"></textarea></div></div>
 @if (Model.Products.Count == 0 || Model.Locations.Count == 0 || Model.Partners.Count == 0) { <div class="alert alert-info">Cần có sản phẩm, vị trí kho và @(receipt ? "nhà cung cấp" : "bộ phận") đang sử dụng trước khi lưu phiếu.</div> }
+<div class="scan-box" id="document-scan-box" data-scan-url="@Url.Action("Scan")" data-linked="@(linked ? "true" : "false")">
+<label for="document-scan" class="form-label"><span class="material-symbols-outlined" aria-hidden="true">barcode_scanner</span> Quét barcode/QR hoặc gõ mã rồi nhấn Enter</label>
+<input id="document-scan" type="text" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false" />
+<small>Tắt bộ gõ tiếng Việt (Unikey/EVKey) trước khi quét. Mỗi lần quét cộng 1. Quét mã không tự lưu hoặc xác nhận phiếu.</small>
+<ul class="scan-log" id="document-scan-log" aria-live="polite" aria-relevant="additions"></ul></div>
 <p class="text-muted small">Mỗi dòng chọn một sản phẩm tại một vị trí. Dùng dấu chấm hoặc phẩy cho số thập phân, không dùng dấu phân cách hàng nghìn. Tối đa 100 dòng.</p>
 <div class="table-responsive"><table class="table document-editor"><thead><tr><th>Sản phẩm / Đơn vị</th><th>Vị trí</th><th>Số lượng</th>@if (receipt) { <th>Đơn giá nhập (₫)</th><th>Thành tiền (₫)</th> }<th></th></tr></thead><tbody id="document-lines">
 @for (var i = 0; i < Model.Lines.Count; i++)
@@ -46,4 +52,4 @@ else { <select asp-for="PartnerId" class="form-select" asp-items="@(new SelectLi
 <td><label class="visually-hidden" data-label="Quantity">Số lượng</label><input data-field="Quantity" value="1" type="text" inputmode="decimal" data-scale="3" class="form-control" required /></td>
 @if (receipt) { <td><label class="visually-hidden" data-label="Price">Đơn giá</label><input data-field="Price" value="0" type="text" inputmode="decimal" data-scale="4" class="form-control" required /></td><td class="text-end" data-line-total>—</td> }
 <td><button type="button" class="btn btn-outline-danger btn-sm" data-remove-line>Xóa</button></td></tr></template>
-@section Scripts { <script src="~/js/warehouse-documents.js" asp-append-version="true"></script> }
+@section Scripts { <script src="~/js/warehouse-documents.js" asp-append-version="true"></script><script src="~/js/document-scan.js" asp-append-version="true"></script> }

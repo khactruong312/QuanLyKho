@@ -39,6 +39,8 @@ Hai phiếu cùng xuất một lượng tồn được xử lý tuần tự trê
 
 Phần này hướng dẫn xuất trực tiếp cho bộ phận. Phiếu gắn với yêu cầu cấp phát chỉ do Thủ kho lập, sửa, hủy và xác nhận; xem [hướng dẫn yêu cầu cấp phát](YEU_CAU_CAP_PHAT.md).
 
+Có thể chọn nhanh sản phẩm bằng máy quét khi lập phiếu nhập hoặc xuất; xem [hướng dẫn quét mã](QUET_MA.md).
+
 ## Tồn kho — `/Stocks`
 
 - Tìm theo mã/tên/barcode sản phẩm, lọc kho và vị trí, phân trang 20 dòng.

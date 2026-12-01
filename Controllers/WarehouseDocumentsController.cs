@@ -20,6 +20,8 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
         return View(Folder + "Index.cshtml", await Service.ListAsync(Kind, search, warehouseId, status, from, to, page, ct));
     }
     [HttpGet]
+    public async Task<IActionResult> Scan(string? code, CancellationToken ct) => Json(await Service.ScanAsync(code, ct));
+    [HttpGet]
     public async Task<IActionResult> Create(CancellationToken ct) => View(Folder + "Edit.cshtml", await Service.EditorAsync(Kind, 0, ct));
     [HttpPost]
     public async Task<IActionResult> Create(WarehouseDocumentEdit model, CancellationToken ct)
