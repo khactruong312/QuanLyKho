@@ -1,0 +1,45 @@
+@model QuanLyKhoKCN.Models.ViewModels.UserListViewModel
+@{
+    ViewData["Title"] = "Quản lý người dùng";
+    var first = Model.TotalCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+    var last = Math.Min(Model.Page * Model.PageSize, Model.TotalCount);
+    var startPage = Math.Max(1, Model.Page - 2);
+    var endPage = Math.Min(Model.TotalPages, startPage + 4);
+}
+<div class="page-heading"><div><span class="eyebrow">QUẢN TRỊ HỆ THỐNG</span><h1>Quản lý người dùng</h1><p>Quản lý tài khoản, bộ phận và quyền truy cập trong đơn vị.</p></div><a asp-action="Create" class="btn btn-primary"><span aria-hidden="true">+</span> Thêm người dùng</a></div>
+<section class="surface-card">
+    <div class="table-toolbar"><form asp-action="Index" method="get" class="filter-form" role="search">
+        <div class="filter-search"><label asp-for="Search" class="form-label">Tìm người dùng</label><input asp-for="Search" type="search" class="form-control" placeholder="Tên đăng nhập, họ tên hoặc email" /></div>
+        <div class="filter-select"><label asp-for="Role" class="form-label">Vai trò</label><select asp-for="Role" asp-items="Model.Roles" class="form-select"><option value="">Tất cả vai trò</option></select></div>
+        <div class="filter-select"><label asp-for="IsActive" class="form-label">Trạng thái</label><select asp-for="IsActive" class="form-select"><option value="">Tất cả trạng thái</option><option value="true">Đang hoạt động</option><option value="false">Ngừng hoạt động</option></select></div>
+        <button type="submit" class="btn btn-primary">Tìm kiếm</button><a asp-action="Index" class="btn btn-light">Đặt lại</a>
+    </form></div>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♙</span><h2>Không tìm thấy người dùng</h2><p>Thử thay đổi từ khóa hoặc bộ lọc để tìm tài khoản cần quản lý.</p></div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th scope="col">Người dùng</th><th scope="col">Bộ phận</th><th scope="col">Vai trò</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Thao tác</th></tr></thead><tbody>
+        @foreach (var item in Model.Items)
+        {
+            <tr><td><strong>@item.HoTen</strong><small class="table-subtext">@item.UserName</small><small class="table-subtext email-text">@item.Email</small></td><td>@(item.TenBoPhan ?? "Chưa phân bộ phận")</td><td><span class="user-role">@item.RoleDisplayName</span></td><td>
+                @if (!item.DangHoatDong) { <span class="status-badge status-inactive">Ngừng hoạt động</span> }
+                else if (item.IsLockedOut) { <span class="status-badge status-locked">Tạm khóa đăng nhập</span> }
+                else { <span class="status-badge status-active">Đang hoạt động</span> }
+            </td><td><div class="table-actions"><a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-light" aria-label="Sửa tài khoản @item.UserName">Chỉnh sửa</a><a asp-action="ResetPassword" asp-route-id="@item.Id" class="btn btn-outline-primary" aria-label="Đặt lại mật khẩu cho @item.UserName">Đặt lại mật khẩu</a></div></td></tr>
+        }
+        </tbody></table></div>
+    }
+    <div class="table-pagination"><span class="pagination-info">Hiển thị @first–@last trong @Model.TotalCount người dùng</span><nav aria-label="Phân trang người dùng"><ul class="pagination">
+        @if (Model.Page > 1) { <li class="page-item"><a asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-search="@Model.Search" asp-route-role="@Model.Role" asp-route-isActive="@Model.IsActive" class="page-link" aria-label="Trang trước">‹</a></li> }
+        else { <li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="Trang trước">‹</span></li> }
+        @for (var number = startPage; number <= endPage; number++)
+        {
+            if (number == Model.Page) { <li class="page-item active"><span class="page-link" aria-current="page">@number</span></li> }
+            else { <li class="page-item"><a asp-action="Index" asp-route-page="@number" asp-route-search="@Model.Search" asp-route-role="@Model.Role" asp-route-isActive="@Model.IsActive" class="page-link" aria-label="Trang @number">@number</a></li> }
+        }
+        @if (Model.Page < Model.TotalPages) { <li class="page-item"><a asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-search="@Model.Search" asp-route-role="@Model.Role" asp-route-isActive="@Model.IsActive" class="page-link" aria-label="Trang sau">›</a></li> }
+        else { <li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="Trang sau">›</span></li> }
+    </ul></nav></div>
+</section>

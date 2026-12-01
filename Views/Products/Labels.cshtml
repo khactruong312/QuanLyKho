@@ -1,0 +1,68 @@
+@model ProductLabelsViewModel
+@using QuanLyKhoKCN.Services
+@{
+    Layout = null;
+    var large = Model.Size == LabelSize.Large;
+    var total = Model.Products.Count * Model.Copies;
+    var labels = Model.Products.Select(product =>
+    {
+        var wantsBarcode = Model.Code != LabelCode.Qr;
+        var barcode = wantsBarcode && LabelCodes.BarcodeFits(product.BarcodeText, Model.Size, Model.Code) ? LabelCodes.Barcode(product.BarcodeText) : null;
+        return new
+        {
+            Product = product,
+            Barcode = barcode is null ? null : LabelCodes.DataUri(barcode),
+            // Không in được barcode thì luôn có QR để tem vẫn quét được.
+            Qr = Model.Code != LabelCode.Barcode || barcode is null ? LabelCodes.DataUri(LabelCodes.Qr(LabelCodes.QrText(product.ScanCode))) : null,
+            Replaced = wantsBarcode && barcode is null
+        };
+    }).ToList();
+    var replaced = labels.Where(label => label.Replaced).Select(label => label.Product.Code).ToList();
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>In tem sản phẩm</title>
+    <partial name="_ThemeFonts" />
+    <link rel="stylesheet" href="~/css/product-labels.css" asp-append-version="true" />
+    <style>@@page { size: @(large ? "100mm 60mm" : "50mm 30mm"); margin: 0; }</style>
+</head>
+<body>
+    <header class="label-toolbar">
+        <div>
+            <h1>In @total tem, khổ @(large ? "100 x 60 mm" : "50 x 30 mm")</h1>
+            <p>Trong hộp thoại in, chọn đúng khổ giấy, tỷ lệ 100% và không lề. In thử một tem rồi quét kiểm tra trước khi in nhiều.</p>
+            <p>QR chứa mã cố định của sản phẩm. Dùng đầu đọc mã quét vào ô tìm kiếm ở trang Quản lý sản phẩm; camera điện thoại chỉ đọc ra mã.</p>
+            @if (replaced.Count > 0)
+            {
+                <p class="label-warning">@replaced.Count sản phẩm dùng QR thay cho barcode, vì barcode quá dài so với khổ tem hoặc có ký tự không hỗ trợ: @string.Join(", ", replaced)</p>
+            }
+        </div>
+        <button type="button" id="print-document">In tem</button>
+    </header>
+    <main class="@(large ? "labels-large" : "labels-small")">
+        @foreach (var label in labels)
+        {
+            for (var copy = 0; copy < Model.Copies; copy++)
+            {
+                <section class="label">
+                    @if (large)
+                    {
+                        <div class="label-head"><strong>QUẢN LÝ KHO KCN</strong>@if (label.Product.FirstLocation is not null) { <span>@label.Product.FirstLocation</span> }</div>
+                    }
+                    <div class="label-name">@label.Product.Name</div>
+                    @if (large) { <div class="label-info"><span>@label.Product.Category</span><strong>@label.Product.Unit</strong></div> }
+                    <div class="label-codes">
+                        @if (label.Barcode is not null) { <div class="label-barcode"><img src="@label.Barcode" alt="Barcode @label.Product.BarcodeText" /><span>@label.Product.BarcodeText</span></div> }
+                        @if (label.Qr is not null) { <img class="label-qr" src="@label.Qr" alt="QR @label.Product.Code" /> }
+                    </div>
+                    <div class="label-code">@label.Product.Code</div>
+                </section>
+            }
+        }
+    </main>
+    <script src="~/js/product-labels.js" asp-append-version="true"></script>
+</body>
+</html>

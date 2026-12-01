@@ -1,0 +1,94 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using QuanLyKhoKCN.Data;
+using QuanLyKhoKCN.Models.Entities;
+using QuanLyKhoKCN.Services;
+
+namespace QuanLyKhoKCN.Security;
+
+public static class IdentityServiceCollectionExtensions
+{
+    public static IServiceCollection AddWarehouseIdentity(this IServiceCollection services,
+        IConfiguration configuration, IWebHostEnvironment environment)
+    {
+        services.AddHttpContextAccessor();
+        services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+        {
+            options.Stores.MaxLengthForKeys = 128;
+            options.Stores.SchemaVersion = IdentitySchemaVersions.Version1;
+            options.Password.RequiredLength = 12;
+            options.Password.RequiredUniqueChars = 4;
+            options.Password.RequireDigit = true;
+            options.Password.RequireLowercase = true;
+            options.Password.RequireUppercase = true;
+            options.Password.RequireNonAlphanumeric = true;
+            options.Lockout.AllowedForNewUsers = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            options.User.RequireUniqueEmail = true;
+        })
+        .AddEntityFrameworkStores<ApplicationDbContext>()
+        .AddSignInManager<ActiveUserSignInManager>()
+        .AddClaimsPrincipalFactory<ApplicationClaimsPrincipalFactory>()
+        .AddErrorDescriber<VietnameseIdentityErrorDescriber>()
+        .AddPasswordValidator<BoundedPasswordValidator>()
+        .AddDefaultTokenProviders();
+
+        services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
+        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(1));
+        services.ConfigureApplicationCookie(options =>
+        {
+            options.Cookie.Name = "QuanLyKhoKCN.Auth";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+            options.LoginPath = "/Account/Login";
+            options.AccessDeniedPath = "/Account/AccessDenied";
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = true;
+        });
+        services.AddAntiforgery(options =>
+        {
+            options.Cookie.Name = "QuanLyKhoKCN.Csrf";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        });
+        services.AddAuthorization(options =>
+        {
+            var applicationPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireRole(AppRoles.All).Build();
+            options.FallbackPolicy = applicationPolicy;
+            options.AddPolicy(AppPolicies.AccessApplication, applicationPolicy);
+            options.AddPolicy(AppPolicies.ManageUsers, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
+            options.AddPolicy(AppPolicies.ManageWarehouse, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin, AppRoles.ThuKho));
+            options.AddPolicy(AppPolicies.RequestSupplies, applicationPolicy);
+            options.AddPolicy(AppPolicies.ViewProducts, applicationPolicy);
+            options.AddPolicy(AppPolicies.ManageCatalogs, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
+        });
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+                await context.HttpContext.Response.WriteAsync("Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau một phút.", cancellationToken);
+            };
+        });
+        services.AddScoped<AccountSecurityService>();
+        services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IUserAdministrationService, UserAdministrationService>();
+        services.AddScoped<CatalogOperations>();
+        services.AddScoped<MasterCatalogService>();
+        services.AddScoped<ProductCatalogService>();
+        services.AddScoped<ProductImageStore>();
+        services.AddScoped<SupplierCatalogService>();
+        services.AddScoped<InventoryDocumentService>();
+        services.AddScoped<StockQueryService>();
+        services.AddSingleton<TimeProvider>(TimeProvider.System);
+        return services;
+    }
+}

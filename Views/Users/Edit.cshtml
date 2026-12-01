@@ -1,0 +1,11 @@
+@model QuanLyKhoKCN.Models.ViewModels.UserEditViewModel
+@{ ViewData["Title"] = "Chỉnh sửa người dùng"; }
+<div class="page-heading"><div><span class="eyebrow">QUẢN LÝ NGƯỜI DÙNG</span><h1>Chỉnh sửa người dùng</h1><p>Cập nhật thông tin, vai trò và trạng thái sử dụng tài khoản.</p></div><a asp-action="Index" class="btn btn-light">← Danh sách người dùng</a></div>
+<div class="row g-4"><div class="col-xl-8"><section class="surface-card"><div class="card-section-heading"><h2>Thông tin tài khoản</h2><p>Tên đăng nhập: <strong>@Model.UserName</strong></p></div><form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="card-form" data-confirm="Lưu thay đổi thông tin, trạng thái và quyền truy cập của tài khoản này?">
+    <input asp-for="Id" type="hidden" /><input asp-for="ConcurrencyStamp" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
+    <partial name="_UserFields" model="Model" />
+    <div class="form-check form-switch mb-4"><input asp-for="DangHoatDong" class="form-check-input" /><label asp-for="DangHoatDong" class="form-check-label">Tài khoản đang hoạt động</label></div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Lưu thay đổi</button><a asp-action="Index" class="btn btn-light">Hủy</a></div>
+</form></section></div><div class="col-xl-4"><aside class="info-card"><span class="info-icon" aria-hidden="true">◇</span><h2>Quản lý quyền truy cập</h2><ul class="help-list"><li>Chỉ cấp quyền cần thiết cho công việc của người dùng.</li><li>Tài khoản ngừng hoạt động sẽ không thể đăng nhập.</li><li>Thay đổi vai trò hoặc trạng thái sẽ yêu cầu người dùng đăng nhập lại.</li><li>Hệ thống bảo vệ tài khoản quản trị cuối cùng đang có thể đăng nhập.</li></ul></aside></div></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

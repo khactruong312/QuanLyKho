@@ -1,0 +1,15 @@
+@model CatalogEditViewModel
+@{ var creating = Model.Id == 0; ViewData["Title"] = (creating ? "Thêm " : "Chỉnh sửa ") + CatalogNames.Label(Model.Kind).ToLower(CultureInfo.GetCultureInfo("vi-VN")); }
+<div class="page-heading"><div><span class="eyebrow">DỮ LIỆU DANH MỤC</span><h1>@ViewData["Title"]</h1><p>Dữ liệu ngừng sử dụng vẫn được giữ để tra cứu.</p></div><a asp-action="Index" asp-route-kind="@Model.Kind" class="btn btn-light">← Danh sách</a></div>
+<section class="surface-card catalog-form-card"><form asp-action="@(creating ? "Create" : "Edit")" asp-route-id="@(creating ? null : (int?)Model.Id)" asp-route-kind="@Model.Kind" method="post" class="card-form" data-confirm="Lưu thông tin và trạng thái sử dụng đã chọn?">
+<input asp-for="Id" type="hidden" /><input asp-for="Kind" type="hidden" /><input asp-for="RowVersion" type="hidden" />
+<div asp-validation-summary="All" class="validation-summary" role="alert"></div>
+@if (ViewData["Conflict"] is true) { <p><a asp-action="Edit" asp-route-id="@Model.Id" asp-route-kind="@Model.Kind">Tải lại dữ liệu mới nhất</a></p> }
+<div class="row g-4"><div class="col-md-5"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" autofocus /><span asp-validation-for="Code" class="field-validation"></span></div><div class="col-md-7"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /><span asp-validation-for="Name" class="field-validation"></span></div>
+@if (Model.Kind == CatalogKind.Categories) { <div class="col-12"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control" rows="3"></textarea><span asp-validation-for="Description" class="field-validation"></span></div> }
+@if (Model.Kind == CatalogKind.Warehouses) { <div class="col-12"><label asp-for="Address" class="form-label"></label><textarea asp-for="Address" class="form-control" rows="3"></textarea><span asp-validation-for="Address" class="field-validation"></span></div> }
+@if (Model.Kind == CatalogKind.Locations) { <div class="col-12"><label asp-for="WarehouseId" class="form-label"></label><select asp-for="WarehouseId" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name"))" class="form-select"><option value="">Chọn kho</option></select><span asp-validation-for="WarehouseId" class="field-validation"></span><div class="form-text">Mã vị trí duy nhất trong từng kho. Vị trí đã tạo thuộc cố định một kho.</div></div> }
+<div class="col-12"><div class="form-check form-switch"><input asp-for="Active" class="form-check-input" /><label asp-for="Active" class="form-check-label"></label></div></div></div>
+<div class="form-actions mt-4"><button class="btn btn-primary" type="submit">Lưu thông tin</button><a asp-action="Index" asp-route-kind="@Model.Kind" class="btn btn-light">Hủy</a></div>
+</form></section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

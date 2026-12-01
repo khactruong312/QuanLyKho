@@ -1,0 +1,43 @@
+# Kiểm thử nhập/xuất/tồn
+
+Project console .NET 10, dùng SQL Server và Kestrel thật; không thêm test framework/NuGet package mới. Chạy tại thư mục gốc bằng tài khoản Windows có quyền tạo/xóa database kiểm thử trên SQL Server cục bộ:
+
+```powershell
+dotnet restore tests/QuanLyKhoKCN.InventoryTests/QuanLyKhoKCN.InventoryTests.csproj --locked-mode
+dotnet build tests/QuanLyKhoKCN.InventoryTests/QuanLyKhoKCN.InventoryTests.csproj --configuration Release --no-restore --warnaserror
+dotnet tests/QuanLyKhoKCN.InventoryTests/bin/Release/net10.0/QuanLyKhoKCN.InventoryTests.dll --isolated-database
+```
+
+Đọc cấu hình User Secrets/môi trường để xác định instance cục bộ, chỉ chấp nhận Windows Authentication và không chấp nhận AttachDBFilename. Luôn thay tên database thành `QuanLyKhoKCN_InventoryTests_<GUID32>`; tên phải khớp regex chính xác, không được tồn tại trước khi chạy. Migration hiện có được áp dụng chỉ vào database này.
+
+Tài khoản kiểm thử, mật khẩu ngẫu nhiên và connection string được giữ trong bộ nhớ. Kestrel nhận kết nối tạm qua biến môi trường và dùng cổng localhost riêng. Helper HTTP/AppServer được compile-link từ AuthTests. Không đưa fixture vào `QuanLyKhoKCN`.
+
+Kết quả ngày **11/11/2026**: **23 nhóm đạt**, mã thoát 0. Bao gồm:
+
+1. Schema không đổi và fixture trong database riêng.
+2. Quyền URL ba vai trò/khách.
+3. Lưu nháp HTTP không thay đổi tồn; bỏ qua trạng thái, người tạo và tổng tiền giả mạo.
+4. Sửa riêng dòng hàng vẫn đổi rowversion header; ngăn ghi đè từ bản cũ.
+5. Số lượng không hợp lệ, dòng trùng/rỗng/quá 100, vị trí khác kho.
+6. Decimal dấu phẩy trong dòng hàng và từ chối xác nhận bản cũ.
+7. Tràn tiền rollback; phép tính C# khớp SQL ở biên lớn và điểm làm tròn.
+8. CSRF, POST và quyền xác nhận.
+9. Nhập đúng một lần, không sửa/hủy sau xác nhận.
+10. Bình quân di động, giá xuất chốt tại server, giá xuất lịch sử không đổi khi nhập thêm.
+11. Thiếu tồn/lỗi dòng sau không lưu từng phần.
+12. Hủy nháp giữ chứng từ, không cho xác nhận lại.
+13. Dữ liệu tham chiếu được kiểm tra lại khi xác nhận.
+14. Tồn 10, hai phiếu đồng thời xuất 7: một phiếu thành công, tồn 3.
+15. Hai request đồng thời xác nhận một phiếu chỉ ghi tồn/lịch sử một lần.
+16. Hai phiếu nhập đồng thời tạo đúng một dòng tồn mới.
+17. Hủy và xác nhận cạnh tranh chỉ cho một chuyển trạng thái.
+18. Tổng tồn vượt precision bị từ chối dù từng dòng nhập hợp lệ.
+19. SaveChangesInterceptor gây lỗi sau khi flush tồn/lịch sử và trước lưu audit; kiểm tra toàn bộ transaction rollback.
+20. Trang chi tiết/bản in/tồn/bộ lọc, validation ngày và HTML encoding.
+21. Lọc tồn theo vị trí, cảnh báo tồn 0, phân trang chứng từ.
+22. Service từ chối claim Admin giả khi vai trò thật là Nhân viên.
+23. Đối soát toàn bộ số lượng, giá trị và chuỗi lịch sử trước/sau.
+
+Tham số decimal trong truy vấn đối chiếu SQL khai báo rõ precision 18 và scale 3/4 để phép thử phản ánh đúng kiểu cột. Không dùng tham số decimal mặc định khi so sánh biên.
+
+`finally` dừng tiến trình Kestrel do bộ thử tạo, dispose host/pool và xóa đúng database tạm đã tạo sau khi xác thực tên. Nếu dọn thất bại, trả lỗi và tên database cần kiểm tra; không chuyển sang xóa database khác. Đây là kiểm thử HTTP và nghiệp vụ, không thực thi JavaScript hoặc kiểm chứng hình ảnh/bố cục giấy in.

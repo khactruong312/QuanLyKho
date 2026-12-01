@@ -1,0 +1,52 @@
+@model ProductEditViewModel
+@{ var creating = Model.Id == 0; ViewData["Title"] = creating ? "Thêm sản phẩm" : "Chỉnh sửa sản phẩm"; }
+<div class="page-heading product-editor-heading"><div><span class="eyebrow">VẬT TƯ &amp; SẢN PHẨM</span><h1>@ViewData["Title"]</h1><p>Thông tin sản phẩm dùng cho danh mục và chứng từ kho.</p></div><a asp-action="Index" class="btn btn-light">← Danh sách sản phẩm</a></div>
+<form asp-action="@(creating ? "Create" : "Edit")" asp-route-id="@(creating ? null : (int?)Model.Id)" method="post" enctype="multipart/form-data" id="productEditorForm" class="product-editor-form">
+    <input asp-for="Id" type="hidden" /><input asp-for="RowVersion" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
+    @if (ViewData["Conflict"] is true) { <p><a asp-action="Edit" asp-route-id="@Model.Id">Tải lại dữ liệu mới nhất</a></p> }
+    <section class="surface-card product-editor-section">
+        <div class="product-editor-section-heading"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span><div><h2>Thông tin cơ bản</h2><p>Nhận diện và phân loại sản phẩm trong hệ thống.</p></div></div>
+        <div class="product-editor-fields">
+            <div><label asp-for="Code" class="form-label required"></label><input asp-for="Code" class="form-control" maxlength="50" autofocus /><span asp-validation-for="Code" class="field-validation"></span></div>
+            <div><label asp-for="Name" class="form-label required"></label><input asp-for="Name" class="form-control" maxlength="200" /><span asp-validation-for="Name" class="field-validation"></span></div>
+            <div><label asp-for="CategoryId" class="form-label required"></label><select asp-for="CategoryId" asp-items="@(new SelectList(Model.Categories, "Id", "Name"))" class="form-select"><option value="">Chọn danh mục</option></select><span asp-validation-for="CategoryId" class="field-validation"></span></div>
+            <div><label asp-for="UnitId" class="form-label required"></label><select asp-for="UnitId" asp-items="@(new SelectList(Model.Units, "Id", "Name"))" class="form-select"><option value="">Chọn đơn vị tính</option></select><span asp-validation-for="UnitId" class="field-validation"></span></div>
+            <div><label asp-for="SupplierId" class="form-label"></label><select asp-for="SupplierId" asp-items="@(new SelectList(Model.Suppliers, "Id", "Name"))" class="form-select"><option value="">Chưa chọn nhà cung cấp</option></select><span asp-validation-for="SupplierId" class="field-validation"></span></div>
+            <div><label asp-for="Price" class="form-label"></label><div class="product-input-suffix"><input asp-for="Price" type="text" inputmode="decimal" asp-format="{0:0.####}" class="form-control decimal-input" data-val="false" data-scale="4" /><span>₫</span></div><span asp-validation-for="Price" class="field-validation"></span><div class="form-text">Giá nhập tham khảo, tối đa 4 chữ số thập phân.</div></div>
+            <div class="product-editor-full"><div class="form-check form-switch"><input asp-for="Active" class="form-check-input" /><label asp-for="Active" class="form-check-label"></label></div></div>
+        </div>
+    </section>
+    <section class="surface-card product-editor-section">
+        <div class="product-editor-section-heading"><span class="material-symbols-outlined" aria-hidden="true">tune</span><div><h2>Thông số kỹ thuật</h2><p>Thông tin mô tả giúp nhận biết đúng vật tư khi nhập và xuất.</p></div></div>
+        <div class="product-editor-fields">
+            <div><label asp-for="Manufacturer" class="form-label"></label><input asp-for="Manufacturer" class="form-control" maxlength="200" /><span asp-validation-for="Manufacturer" class="field-validation"></span></div>
+            <div><label asp-for="ManufacturerModel" class="form-label"></label><input asp-for="ManufacturerModel" class="form-control" maxlength="100" /><span asp-validation-for="ManufacturerModel" class="field-validation"></span></div>
+            <div class="product-editor-full"><label asp-for="Specification" class="form-label"></label><textarea asp-for="Specification" class="form-control" rows="3" maxlength="2000"></textarea><span asp-validation-for="Specification" class="field-validation"></span></div>
+            <div class="product-editor-full"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control" rows="3" maxlength="4000"></textarea><span asp-validation-for="Description" class="field-validation"></span></div>
+        </div>
+    </section>
+    <section class="surface-card product-editor-section">
+        <div class="product-editor-section-heading"><span class="material-symbols-outlined" aria-hidden="true">warehouse</span><div><h2>Kho hàng &amp; định mức</h2><p>Kho và vị trí mặc định chỉ là gợi ý lưu trữ, không tạo tồn kho.</p></div></div>
+        <div class="product-editor-fields">
+            <div><label asp-for="DefaultWarehouseId" class="form-label"></label><select asp-for="DefaultWarehouseId" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name"))" class="form-select"><option value="">Chưa chọn kho mặc định</option></select><span asp-validation-for="DefaultWarehouseId" class="field-validation"></span></div>
+            <div><label asp-for="DefaultLocationId" class="form-label"></label><select asp-for="DefaultLocationId" class="form-select"><option value="">Chưa chọn vị trí mặc định</option>@foreach (var location in Model.Locations) { <option value="@location.Id" data-warehouse="@location.WarehouseId" selected="@(Model.DefaultLocationId == location.Id)">@location.Name</option> }</select><span asp-validation-for="DefaultLocationId" class="field-validation"></span></div>
+            <div><label asp-for="Minimum" class="form-label"></label><input asp-for="Minimum" type="text" inputmode="decimal" asp-format="{0:0.###}" class="form-control decimal-input" data-val="false" data-scale="3" /><span asp-validation-for="Minimum" class="field-validation"></span></div>
+            <div><label asp-for="Maximum" class="form-label"></label><input asp-for="Maximum" data-optional="true" type="text" inputmode="decimal" asp-format="{0:0.###}" class="form-control decimal-input" data-val="false" data-scale="3" placeholder="Để trống nếu chưa quy định" /><span asp-validation-for="Maximum" class="field-validation"></span></div>
+            <div><label asp-for="ReorderPoint" class="form-label"></label><input asp-for="ReorderPoint" data-optional="true" type="text" inputmode="decimal" asp-format="{0:0.###}" class="form-control decimal-input" data-val="false" data-scale="3" placeholder="Để trống nếu chưa quy định" /><span asp-validation-for="ReorderPoint" class="field-validation"></span></div>
+            <div class="product-editor-note"><span class="material-symbols-outlined" aria-hidden="true">info</span><span>Không nhập tồn kho thực tế tại đây. Số lượng chỉ được cập nhật qua phiếu nhập, phiếu xuất và điều chỉnh kho đã duyệt. Nhập số thập phân bằng dấu chấm hoặc phẩy, không dùng dấu phân cách hàng nghìn.</span></div>
+        </div>
+    </section>
+    <section class="surface-card product-editor-section">
+        <div class="product-editor-section-heading"><span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span><div><h2>Mã định danh &amp; hình ảnh</h2><p>Cấu hình theo dõi cho các giao dịch kho về sau.</p></div></div>
+        <div class="product-editor-fields">
+            <div><label asp-for="Barcode" class="form-label"></label><input asp-for="Barcode" class="form-control product-mono" maxlength="100" autocomplete="off" placeholder="Mã vạch duy nhất, nếu có" /><span asp-validation-for="Barcode" class="field-validation"></span><div class="form-text">Không được trùng với sản phẩm khác. Mã QR tra cứu được tạo tự động sau khi lưu.</div></div>
+            <div><label asp-for="ImageUpload" class="form-label"></label><input asp-for="ImageUpload" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" /><span asp-validation-for="ImageUpload" class="field-validation"></span><div class="form-text">JPG, PNG hoặc WebP, tối đa 5 MB.</div></div>
+            <div class="product-editor-full product-image-preview-wrap"><img id="productImagePreview" src="@Model.ExistingImageUrl" alt="Xem trước ảnh sản phẩm" class="@(Model.ExistingImageUrl is null ? "is-hidden" : "")" /><span id="productImagePlaceholder" class="@(Model.ExistingImageUrl is null ? "" : "is-hidden")"><span class="material-symbols-outlined" aria-hidden="true">image</span>Chưa chọn ảnh sản phẩm</span></div>
+            <fieldset class="product-editor-full product-tracking-options"><legend>Tùy chọn theo dõi</legend><label><input asp-for="TrackLot" type="checkbox" /> Theo dõi số lô</label><label><input asp-for="TrackExpiry" type="checkbox" /> Theo dõi hạn sử dụng</label><label><input asp-for="TrackSerial" type="checkbox" /> Theo dõi serial</label><small>Chỉ lưu cấu hình theo dõi tại sản phẩm. Phiếu nhập hiện tại chưa thu thập số lô, hạn sử dụng hoặc serial cụ thể.</small></fieldset>
+        </div>
+    </section>
+    <div class="product-editor-actions"><a asp-action="Index" class="btn btn-light">Hủy</a><button type="submit" class="btn btn-primary" id="productSaveButton"><span class="material-symbols-outlined" aria-hidden="true">save</span><span id="productSaveText">Lưu sản phẩm</span><span class="spinner-border spinner-border-sm is-hidden" id="productSaveSpinner" aria-hidden="true"></span></button></div>
+</form>
+@section Styles { <link rel="stylesheet" href="~/css/product-editor.css" asp-append-version="true" /> }
+@section Scripts { <partial name="_ValidationScriptsPartial" /><script src="~/js/product-editor.js" asp-append-version="true"></script> }

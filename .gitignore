@@ -1,0 +1,22 @@
+# Kết quả build và tệp cá nhân của IDE.
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Cấu hình bí mật cục bộ; sử dụng User Secrets hoặc biến môi trường.
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+secrets.json
+
+# Log khi chạy ứng dụng.
+*.log
+
+# Công cụ biên dịch CSS; CSS đã build được lưu trong wwwroot.
+node_modules/
+
+# Ảnh sản phẩm do người dùng tải lên, lưu ngoài wwwroot.
+App_Data/ProductImages/

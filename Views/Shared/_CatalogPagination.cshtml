@@ -1,0 +1,23 @@
+@model PaginationViewModel
+@{
+    var first = Model.TotalCount == 0 ? 0 : (Model.Page - 1) * 20 + 1;
+    var last = Math.Min(Model.Page * 20, Model.TotalCount);
+    var start = Math.Max(1, Model.Page - 2);
+    var end = Math.Min(Model.TotalPages, start + 4);
+    Dictionary<string, string> Routes(int page)
+    {
+        var routes = Context.Request.Query.Where(pair => !pair.Key.Equals("page", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(pair => pair.Key, pair => pair.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+        routes["page"] = page.ToString(CultureInfo.InvariantCulture);
+        return routes;
+    }
+}
+<div class="table-pagination"><span class="pagination-info">Hiển thị @first–@last trong @Model.TotalCount dòng</span><nav aria-label="Phân trang"><ul class="pagination">
+@if (Model.Page > 1) { <li class="page-item"><a asp-all-route-data="Routes(Model.Page - 1)" class="page-link" aria-label="Trang trước">‹</a></li> }
+@for (var number = start; number <= end; number++)
+{
+    if (number == Model.Page) { <li class="page-item active"><span class="page-link" aria-current="page">@number</span></li> }
+    else { <li class="page-item"><a asp-all-route-data="Routes(number)" class="page-link" aria-label="Trang @number">@number</a></li> }
+}
+@if (Model.Page < Model.TotalPages) { <li class="page-item"><a asp-all-route-data="Routes(Model.Page + 1)" class="page-link" aria-label="Trang sau">›</a></li> }
+</ul></nav></div>

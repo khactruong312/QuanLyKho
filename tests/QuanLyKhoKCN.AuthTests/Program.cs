@@ -1,0 +1,516 @@
+using System.Net;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using QuanLyKhoKCN.Data;
+using QuanLyKhoKCN.Models.Entities;
+using QuanLyKhoKCN.Security;
+using QuanLyKhoKCN.Services;
+
+if (!args.Contains("--isolated-database", StringComparer.OrdinalIgnoreCase))
+{
+    Console.Error.WriteLine("Chạy với --isolated-database để kiểm thử HTTP trên database tạm riêng; không tác động database ứng dụng.");
+    return 1;
+}
+var root = FindRoot();
+var config = new ConfigurationBuilder().AddUserSecrets<ApplicationDbContext>(optional: true).AddEnvironmentVariables().Build();
+var connection = config.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connection))
+{
+    Console.Error.WriteLine("Thiếu cấu hình SQL Server cục bộ trong User Secrets hoặc môi trường.");
+    return 1;
+}
+
+IsolatedDatabase? database = null;
+AppServer? server = null;
+WebApplication? identityHost = null;
+var passed = 0;
+var failed = false;
+try
+{
+    database = new IsolatedDatabase(connection);
+    await database.CreateAsync();
+    var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+    {
+        EnvironmentName = "Development", ContentRootPath = root,
+        ApplicationName = typeof(ApplicationDbContext).Assembly.GetName().Name
+    });
+    builder.Logging.ClearProviders();
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["ConnectionStrings:DefaultConnection"] = database.ConnectionString
+    });
+    builder.Services.AddWarehouseData(builder.Configuration);
+    builder.Services.AddWarehouseIdentity(builder.Configuration, builder.Environment);
+    identityHost = builder.Build();
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.MigrateAsync();
+        var pending = await db.Database.GetPendingMigrationsAsync();
+        Assert(!pending.Any(), "Database tạm chưa có đủ migration.");
+        Assert(!db.Database.HasPendingModelChanges(), "Cấu hình Identity tạo thay đổi schema ngoài migration đã có.");
+    }
+    Pass("Migration và Identity model giữ nguyên schema đã rà soát");
+
+    var adminLogin = "bootstrap_" + Guid.NewGuid().ToString("N");
+    var adminPassword = RandomPassword();
+    var bootstrap = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["BootstrapAdmin:UserName"] = adminLogin,
+        ["BootstrapAdmin:Email"] = adminLogin + "@example.test",
+        ["BootstrapAdmin:FullName"] = "Quản trị viên khởi tạo kiểm thử",
+        ["BootstrapAdmin:Password"] = adminPassword
+    }).Build();
+    Assert(await IdentityBootstrapper.RunAsync(identityHost.Services, bootstrap) == 0, "Khởi tạo Admin đầu tiên không thành công.");
+    var bootstrapUser = await LookupUser(adminLogin) ?? throw new AuthTestFailure("Khởi tạo không lưu Admin đầu tiên.");
+    var admin = new TestIdentity(bootstrapUser.Id, adminLogin, adminPassword);
+    var ignoredPassword = RandomPassword();
+    bootstrap["BootstrapAdmin:Password"] = ignoredPassword;
+    Assert(await IdentityBootstrapper.RunAsync(identityHost.Services, bootstrap) == 0, "Chạy lại khởi tạo phải thành công idempotent.");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = (await users.FindByIdAsync(admin.Id))!;
+        Assert(await users.IsInRoleAsync(user, "Admin") && await users.CheckPasswordAsync(user, adminPassword)
+            && !await users.CheckPasswordAsync(user, ignoredPassword), "Chạy lại initializer đã thay mật khẩu hoặc vai trò hiện có.");
+        Assert(await db.Users.CountAsync() == 1 && await db.Roles.CountAsync() == 3, "Khởi tạo lặp tạo trùng tài khoản hoặc vai trò.");
+    }
+    Pass("Khởi tạo ba vai trò/Admin an toàn, chạy lại không đổi mật khẩu hoặc tạo trùng");
+    var warehouse = await CreateUser("ThuKho");
+    var employee = await CreateUser("NhanVien");
+    var disabled = await CreateUser("NhanVien", active: false);
+    var locked = await CreateUser("NhanVien");
+    var multiple = await CreateUser("NhanVien");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        CheckIdentity(await users.AddToRoleAsync((await users.FindByIdAsync(multiple.Id))!, "Admin"));
+    }
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        var previous = accessor.HttpContext;
+        try
+        {
+            var service = scope.ServiceProvider.GetRequiredService<IUserAdministrationService>();
+            foreach (var probe in new[] { (Id: employee.Id, Role: "NhanVien"), (Id: employee.Id, Role: "Admin"), (Id: multiple.Id, Role: "Admin") })
+            {
+                accessor.HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, probe.Id), new Claim(ClaimTypes.Role, probe.Role)
+                    }, "AuthTest"))
+                };
+                var rejected = false;
+                try { await service.GetCreateAsync(); }
+                catch (UnauthorizedAccessException) { rejected = true; }
+                Assert(rejected, "Service quản trị phải từ chối nhân viên/claim Admin giả hoặc tài khoản có nhiều vai trò.");
+            }
+        }
+        finally { accessor.HttpContext = previous; }
+    }
+    Pass("Service tự kiểm tra quyền và vai trò trong database, không chỉ tin controller/role claim");
+    server = await AppServer.StartAsync(root, database.ConnectionString);
+    using var anonymous = new HttpSession(server.Address);
+    using var adminSession = new HttpSession(server.Address);
+    using var warehouseSession = new HttpSession(server.Address);
+    using var employeeSession = new HttpSession(server.Address);
+
+    var response = await anonymous.GetAsync("/");
+    AssertRedirect(response, "/Account/Login", "Người chưa đăng nhập không được xem trang chính.");
+    response = await anonymous.GetAsync("/Users");
+    AssertRedirect(response, "/Account/Login", "Người chưa đăng nhập không được xem người dùng.");
+    Pass("Anonymous được chuyển tới đăng nhập cho các trang được bảo vệ");
+
+    var (loginPage, loginHtml) = await anonymous.PageAsync("/Account/Login");
+    Assert(loginPage.StatusCode == HttpStatusCode.OK && loginHtml.Contains("lang=\"vi\"", StringComparison.OrdinalIgnoreCase), "Trang đăng nhập phải có tiếng Việt.");
+    Assert(!string.IsNullOrWhiteSpace(HttpSession.Token(loginHtml)), "Thiếu CSRF token trên form đăng nhập.");
+    Pass("Form đăng nhập tiếng Việt và có anti-forgery token");
+    Assert((await anonymous.GetAsync("/lib/bootstrap/dist/css/bootstrap.min.css")).StatusCode == HttpStatusCode.OK,
+        "Tài nguyên CSS cần được tải khi chưa đăng nhập.");
+    Pass("CSS Bootstrap công khai cho trang đăng nhập");
+
+    response = await anonymous.PostAsync("/Account/Login", new() { ["Login"] = admin.Login, ["Password"] = admin.Password }, antiforgery: false);
+    Assert(response.StatusCode == HttpStatusCode.BadRequest, "Login POST thiếu anti-forgery token phải bị từ chối.");
+    Pass("CSRF: từ chối đăng nhập POST thiếu token");
+
+    const string genericLoginError = "Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản hiện chưa được phép đăng nhập.";
+    response = await anonymous.LoginAsync("missing_" + Guid.NewGuid().ToString("N"), RandomPassword());
+    Assert(response.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()).Contains(genericLoginError, StringComparison.Ordinal), "Đăng nhập tài khoản không tồn tại phải trả form lỗi chung.");
+    response = await anonymous.LoginAsync(employee.Login, RandomPassword());
+    Assert(response.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()).Contains(genericLoginError, StringComparison.Ordinal), "Sai mật khẩu phải trả cùng thông báo lỗi chung.");
+    Pass("Đăng nhập tài khoản không tồn tại/sai mật khẩu thất bại");
+
+    await SuccessfulLogin(adminSession, admin);
+    await SuccessfulLogin(warehouseSession, warehouse);
+    await SuccessfulLogin(employeeSession, employee);
+    Pass("Cả ba vai trò đăng nhập được bằng mật khẩu được Identity băm");
+
+    Assert((await adminSession.GetAsync("/Users")).StatusCode == HttpStatusCode.OK, "Admin phải mở được quản lý người dùng.");
+    AssertDenied(await warehouseSession.GetAsync("/Users"));
+    AssertDenied(await employeeSession.GetAsync("/Users"));
+    AssertDenied(await employeeSession.GetAsync("/Users/Create"));
+    Pass("Chỉ Admin truy cập được quản lý/tạo người dùng qua URL trực tiếp");
+
+    var managedLogin = "managed_" + Guid.NewGuid().ToString("N");
+    var managedPassword = RandomPassword();
+    var createFields = new Dictionary<string, string>
+    {
+        ["UserName"] = managedLogin, ["HoTen"] = "Nhân viên kiểm thử quản trị",
+        ["Email"] = managedLogin + "@example.test", ["Role"] = "NhanVien",
+        ["Password"] = managedPassword, ["ConfirmPassword"] = managedPassword, ["BoPhanId"] = ""
+    };
+    response = await adminSession.PostAsync("/Users/Create", new(createFields), antiforgery: false);
+    Assert(response.StatusCode == HttpStatusCode.BadRequest, "Tạo tài khoản thiếu token phải bị từ chối.");
+    response = await employeeSession.PostAsync("/Users/Create", new(createFields), formPath: "/");
+    AssertDenied(response);
+    Assert(await LookupUser(managedLogin) is null, "Request không có quyền đã tạo tài khoản.");
+    Pass("Tạo tài khoản yêu cầu quyền Admin và token hợp lệ");
+
+    var invalidRole = new Dictionary<string, string>(createFields) { ["Role"] = "SuperAdmin" };
+    response = await adminSession.PostAsync("/Users/Create", invalidRole);
+    Assert(response.StatusCode == HttpStatusCode.OK && await LookupUser(managedLogin) is null, "Vai trò ngoài danh sách không được chấp nhận.");
+    var weakPassword = new Dictionary<string, string>(createFields) { ["Password"] = "abc", ["ConfirmPassword"] = "abc" };
+    response = await adminSession.PostAsync("/Users/Create", weakPassword);
+    Assert(response.StatusCode == HttpStatusCode.OK && await LookupUser(managedLogin) is null, "Mật khẩu yếu không được tạo tài khoản.");
+    Pass("Server từ chối vai trò không hợp lệ và mật khẩu yếu");
+
+    response = await adminSession.PostAsync("/Users/Create", new(createFields));
+    Assert(IsRedirect(response), "Admin không tạo được tài khoản hợp lệ.");
+    var managed = await LookupUser(managedLogin) ?? throw new AuthTestFailure("Tài khoản mới chưa được lưu.");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var roles = await manager.GetRolesAsync(managed);
+        Assert(roles.Count == 1 && roles[0] == "NhanVien", "Tài khoản mới phải có đúng vai trò đã chọn.");
+        Assert(await manager.CheckPasswordAsync(managed, managedPassword), "Mật khẩu mới không được băm đúng.");
+    }
+    Assert((await adminSession.PageAsync("/Users?search=" + Uri.EscapeDataString(managedLogin))).Html.Contains(managedLogin, StringComparison.Ordinal), "Tìm kiếm không trả tài khoản mới.");
+    Pass("Admin tạo tài khoản, gán đúng một vai trò và tìm kiếm được");
+
+    var duplicate = new Dictionary<string, string>(createFields) { ["UserName"] = "dup_" + Guid.NewGuid().ToString("N") };
+    response = await adminSession.PostAsync("/Users/Create", duplicate);
+    Assert(response.StatusCode == HttpStatusCode.OK && await LookupUser(duplicate["UserName"]) is null, "Email trùng phải bị từ chối.");
+    Pass("Identity từ chối email tài khoản trùng");
+
+    var (_, selfHtml) = await adminSession.PageAsync("/Users/Edit/" + admin.Id);
+    var selfEdit = HttpSession.Form(selfHtml);
+    selfEdit["DangHoatDong"] = "false";
+    response = await adminSession.PostAsync("/Users/Edit/" + admin.Id, selfEdit, antiforgery: false);
+    Assert(response.StatusCode == HttpStatusCode.OK && (await LookupUser(admin.Login))?.DangHoatDong == true, "Admin không được tự ngừng hoạt động.");
+    (_, selfHtml) = await adminSession.PageAsync("/Users/Edit/" + admin.Id);
+    selfEdit = HttpSession.Form(selfHtml);
+    selfEdit["Role"] = "NhanVien";
+    response = await adminSession.PostAsync("/Users/Edit/" + admin.Id, selfEdit, antiforgery: false);
+    Assert(response.StatusCode == HttpStatusCode.OK, "Admin không được tự gỡ vai trò Admin.");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert(await manager.IsInRoleAsync((await manager.FindByIdAsync(admin.Id))!, "Admin"), "Tự đổi vai trò đã làm mất Admin.");
+    }
+    Pass("Admin không thể tự vô hiệu hóa hoặc tự gỡ quyền quản trị");
+
+    using (var managedSession = new HttpSession(server.Address))
+    {
+        await SuccessfulLogin(managedSession, new TestIdentity(managed.Id, managedLogin, managedPassword));
+        var (_, editHtml) = await adminSession.PageAsync("/Users/Edit/" + managed.Id);
+        var edit = HttpSession.Form(editHtml);
+        edit["Role"] = "ThuKho";
+        response = await adminSession.PostAsync("/Users/Edit/" + managed.Id, edit, antiforgery: false);
+        Assert(IsRedirect(response), "Admin không cập nhật được vai trò.");
+        AssertRedirect(await managedSession.GetAsync("/"), "/Account/Login", "Đổi vai trò phải thu hồi cookie cũ.");
+    }
+    Pass("Đổi vai trò tài khoản thu hồi phiên cũ");
+
+    var (_, staleHtml) = await adminSession.PageAsync("/Users/Edit/" + managed.Id);
+    var staleEdit = HttpSession.Form(staleHtml);
+    const string concurrentName = "Tên được cập nhật bởi phiên khác";
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var changed = (await manager.FindByIdAsync(managed.Id))!;
+        changed.HoTen = concurrentName;
+        CheckIdentity(await manager.UpdateAsync(changed));
+    }
+    staleEdit["HoTen"] = "Tên từ form cũ";
+    response = await adminSession.PostAsync("/Users/Edit/" + managed.Id, staleEdit, antiforgery: false);
+    Assert((response.StatusCode == HttpStatusCode.OK || response.StatusCode == HttpStatusCode.Conflict)
+        && (await LookupUser(managedLogin))?.HoTen == concurrentName, "Form concurrency stamp cũ không được ghi đè dữ liệu mới.");
+    Pass("Form người dùng cũ bị chặn ghi đè cập nhật đồng thời");
+
+    var resetPassword = RandomPassword();
+    var (_, resetHtml) = await adminSession.PageAsync("/Users/ResetPassword/" + managed.Id);
+    var reset = HttpSession.Form(resetHtml);
+    reset["Password"] = resetPassword;
+    reset["ConfirmPassword"] = resetPassword;
+    response = await adminSession.PostAsync("/Users/ResetPassword/" + managed.Id, reset, antiforgery: false);
+    Assert(IsRedirect(response), "Admin không đặt lại được mật khẩu.");
+    using (var resetSession = new HttpSession(server.Address))
+    {
+        await SuccessfulLogin(resetSession, new TestIdentity(managed.Id, managedLogin, resetPassword));
+        var (_, editHtml) = await adminSession.PageAsync("/Users/Edit/" + managed.Id);
+        var edit = HttpSession.Form(editHtml);
+        edit["DangHoatDong"] = "false";
+        response = await adminSession.PostAsync("/Users/Edit/" + managed.Id, edit, antiforgery: false);
+        Assert(IsRedirect(response), "Admin không ngừng hoạt động được tài khoản.");
+        AssertRedirect(await resetSession.GetAsync("/"), "/Account/Login", "Ngừng hoạt động qua quản trị phải thu hồi cookie cũ.");
+    }
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await manager.FindByIdAsync(managed.Id))!;
+        Assert(!await manager.CheckPasswordAsync(user, managedPassword) && await manager.CheckPasswordAsync(user, resetPassword), "Reset phải vô hiệu mật khẩu cũ và băm mật khẩu mới.");
+    }
+    Pass("Admin reset mật khẩu và ngừng tài khoản, phiên cũ được thu hồi");
+
+    using (var external = new HttpSession(server.Address))
+    {
+        response = await external.LoginAsync(employee.Login, employee.Password, "https://example.invalid/steal");
+        Assert(IsRedirect(response) && response.Headers.Location is { } location && !location.IsAbsoluteUri
+            && !location.OriginalString.StartsWith("//", StringComparison.Ordinal), "ReturnUrl ngoài website không được phép redirect.");
+    }
+    Pass("ReturnUrl ngoài website không tạo open redirect");
+
+    response = await employeeSession.GetAsync("/Account/Logout");
+    Assert(response.StatusCode is HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotFound,
+        $"GET không được đăng xuất. HTTP {(int)response.StatusCode}; Location={response.Headers.Location?.OriginalString ?? "<none>"}.");
+    Assert((await employeeSession.GetAsync("/")).StatusCode == HttpStatusCode.OK, "GET logout không được xóa phiên hiện tại.");
+    response = await employeeSession.PostAsync("/Account/Logout", new(), antiforgery: false);
+    Assert(response.StatusCode == HttpStatusCode.BadRequest, "Logout POST thiếu token phải bị từ chối.");
+    Assert((await employeeSession.GetAsync("/")).StatusCode == HttpStatusCode.OK, "Request logout sai không được xóa phiên.");
+    Pass("Đăng xuất chỉ POST và yêu cầu CSRF token");
+
+    using var previousEmployeeSession = new HttpSession(server.Address);
+    await SuccessfulLogin(previousEmployeeSession, employee);
+    response = await employeeSession.PostAsync("/Account/ChangePassword", new()
+    {
+        ["CurrentPassword"] = RandomPassword(), ["NewPassword"] = RandomPassword(), ["ConfirmPassword"] = RandomPassword()
+    }, antiforgery: false);
+    Assert(response.StatusCode == HttpStatusCode.BadRequest, "Đổi mật khẩu thiếu token phải bị từ chối.");
+    var changedPassword = RandomPassword();
+    response = await employeeSession.PostAsync("/Account/ChangePassword", new()
+    {
+        ["CurrentPassword"] = employee.Password, ["NewPassword"] = changedPassword, ["ConfirmPassword"] = changedPassword
+    });
+    Assert(IsRedirect(response), "Đổi mật khẩu đúng phải thành công.");
+    AssertRedirect(await previousEmployeeSession.GetAsync("/"), "/Account/Login", "Đổi mật khẩu phải thu hồi phiên đăng nhập khác.");
+    using (var oldPassword = new HttpSession(server.Address))
+    {
+        Assert((await oldPassword.LoginAsync(employee.Login, employee.Password)).StatusCode == HttpStatusCode.OK, "Mật khẩu cũ phải hết hiệu lực.");
+    }
+    using (var newPassword = new HttpSession(server.Address))
+    {
+        await SuccessfulLogin(newPassword, employee with { Password = changedPassword });
+    }
+    Pass("Đổi mật khẩu: CSRF, mật khẩu cũ hết hiệu lực, mật khẩu mới đăng nhập được");
+
+    using (var disabledSession = new HttpSession(server.Address))
+    {
+        Assert((await disabledSession.LoginAsync(disabled.Login, disabled.Password)).StatusCode == HttpStatusCode.OK, "Tài khoản ngừng hoạt động không được đăng nhập.");
+        AssertRedirect(await disabledSession.GetAsync("/"), "/Account/Login", "Tài khoản ngừng hoạt động không được tạo cookie.");
+    }
+    Pass("Tài khoản ngừng hoạt động không đăng nhập được");
+
+    using (var multipleSession = new HttpSession(server.Address))
+    {
+        Assert((await multipleSession.LoginAsync(multiple.Login, multiple.Password)).StatusCode == HttpStatusCode.OK,
+            "Tài khoản có nhiều vai trò ngoài quy tắc không được đăng nhập.");
+        AssertRedirect(await multipleSession.GetAsync("/"), "/Account/Login", "Tài khoản nhiều vai trò không được cấp cookie.");
+    }
+    Pass("Tài khoản có nhiều vai trò không được đăng nhập");
+    var (_, repairHtml) = await adminSession.PageAsync("/Users/Edit/" + multiple.Id);
+    var repair = HttpSession.Form(repairHtml);
+    repair["Role"] = "NhanVien";
+    response = await adminSession.PostAsync("/Users/Edit/" + multiple.Id, repair, antiforgery: false);
+    Assert(IsRedirect(response), "Admin hợp lệ phải có thể sửa tài khoản nhiều vai trò về một vai trò nhân viên.");
+    using (var repairedSession = new HttpSession(server.Address))
+        await SuccessfulLogin(repairedSession, multiple);
+    Pass("Admin sửa được tài khoản nhiều vai trò về đúng một vai trò hợp lệ");
+
+    using (var lockedSession = new HttpSession(server.Address))
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+            Assert((await lockedSession.LoginAsync(locked.Login, RandomPassword())).StatusCode == HttpStatusCode.OK, "Sai mật khẩu không được đăng nhập.");
+        Assert((await lockedSession.LoginAsync(locked.Login, locked.Password)).StatusCode == HttpStatusCode.OK, "Tài khoản đã khóa không đăng nhập được dù mật khẩu đúng.");
+        await using var scope = identityHost.Services.CreateAsyncScope();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert(await manager.IsLockedOutAsync((await manager.FindByIdAsync(locked.Id))!), "Năm lần sai mật khẩu phải khóa tài khoản.");
+    }
+    Pass("Khóa tạm thời sau 5 lần sai mật khẩu");
+
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await manager.FindByIdAsync(warehouse.Id))!;
+        user.DangHoatDong = false;
+        CheckIdentity(await manager.UpdateAsync(user));
+    }
+    AssertRedirect(await warehouseSession.GetAsync("/"), "/Account/Login", "Cookie phải bị từ chối ngay khi tài khoản ngừng hoạt động.");
+    Pass("Cookie đang đăng nhập bị thu hồi khi tài khoản ngừng hoạt động");
+
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        CheckIdentity(await manager.UpdateSecurityStampAsync((await manager.FindByIdAsync(admin.Id))!));
+    }
+    AssertRedirect(await adminSession.GetAsync("/Users"), "/Account/Login", "Cookie với security stamp cũ phải bị thu hồi.");
+    Pass("Security stamp thu hồi phiên cũ ngay ở request kế tiếp");
+
+    using (var logout = new HttpSession(server.Address))
+    {
+        await SuccessfulLogin(logout, employee with { Password = changedPassword });
+        response = await logout.PostAsync("/Account/Logout", new(), formPath: "/");
+        Assert(IsRedirect(response), "Logout hợp lệ phải redirect.");
+        AssertRedirect(await logout.GetAsync("/"), "/Account/Login", "Sau đăng xuất không còn truy cập được trang chính.");
+    }
+    Pass("Đăng xuất hợp lệ xóa phiên truy cập");
+
+    var firstAdmin = await CreateUser("Admin");
+    var secondAdmin = await CreateUser("Admin");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        CheckIdentity(await manager.RemoveFromRoleAsync((await manager.FindByIdAsync(admin.Id))!, "Admin"));
+    }
+    var ready = 0;
+    var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    async Task<bool> DeactivateOther(string actorId, string targetId)
+    {
+        await using var scope = identityHost.Services.CreateAsyncScope();
+        var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        var previous = accessor.HttpContext;
+        try
+        {
+            accessor.HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, actorId), new Claim(ClaimTypes.Role, "Admin")
+                }, "AuthTest"))
+            };
+            var service = scope.ServiceProvider.GetRequiredService<IUserAdministrationService>();
+            var model = await service.GetEditAsync(targetId) ?? throw new AuthTestFailure("Thiếu Admin kiểm thử cạnh tranh.");
+            model.DangHoatDong = false;
+            if (Interlocked.Increment(ref ready) == 2) gate.TrySetResult();
+            await gate.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            try { return (await service.EditAsync(model)).Succeeded; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+        catch (Exception exception) { gate.TrySetException(exception); throw; }
+        finally { accessor.HttpContext = previous; }
+    }
+    var concurrentResults = await Task.WhenAll(
+        Task.Run(() => DeactivateOther(firstAdmin.Id, secondAdmin.Id)),
+        Task.Run(() => DeactivateOther(secondAdmin.Id, firstAdmin.Id)));
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        var availableAdmins = await (from user in db.Users
+                                     join membership in db.UserRoles on user.Id equals membership.UserId
+                                     join role in db.Roles on membership.RoleId equals role.Id
+                                     where role.Name == "Admin" && user.DangHoatDong
+                                         && (!user.LockoutEnabled || user.LockoutEnd == null || user.LockoutEnd <= now)
+                                     select user.Id).Distinct().CountAsync();
+        Assert(concurrentResults.Count(result => result) == 1 && availableAdmins == 1,
+            "Hai thao tác đồng thời không được làm mất Admin hoạt động cuối cùng.");
+    }
+    Pass("Hai Admin đồng thời vô hiệu hóa nhau vẫn giữ đúng một Admin hoạt động");
+
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var logs = await db.NhatKyHoatDongs.Select(entry => new { entry.DuLieuThayDoi, entry.ThongDiep }).ToListAsync();
+        Assert(logs.Count > 0, "Các thao tác phải được ghi nhật ký.");
+        foreach (var log in logs)
+        {
+            var text = (log.DuLieuThayDoi ?? "") + (log.ThongDiep ?? "");
+            Assert(!new[] { adminPassword, employee.Password, warehouse.Password, managedPassword, resetPassword, changedPassword }
+                .Any(password => text.Contains(password, StringComparison.Ordinal)), "Nhật ký đã ghi mật khẩu dạng thuần.");
+            Assert(!text.Contains("PasswordHash", StringComparison.OrdinalIgnoreCase), "Không được ghi hash mật khẩu vào nhật ký.");
+        }
+    }
+    Pass("Nhật ký có thao tác thực tế và không chứa mật khẩu/hash");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử HTTP/Identity. Mật khẩu không được ghi ra tệp hoặc output.");
+}
+catch (Exception exception)
+{
+    failed = true;
+    Console.Error.WriteLine($"FAIL sau {passed} nhóm: {exception.GetType().Name}");
+    if (exception is AuthTestFailure) Console.Error.WriteLine(exception.Message);
+}
+finally
+{
+    if (server is not null) await server.DisposeAsync();
+    if (identityHost is not null) await identityHost.DisposeAsync();
+    if (database is not null)
+    {
+        try { await database.DropAsync(); Console.WriteLine("PASS Đã xóa đúng database kiểm thử riêng; database ứng dụng được giữ nguyên."); }
+        catch (Exception exception) { failed = true; Console.Error.WriteLine($"FAIL dọn database kiểm thử {database.Name}: {exception.GetType().Name}"); }
+    }
+}
+return failed ? 1 : 0;
+
+void Assert(bool condition, string message) { if (!condition) throw new AuthTestFailure(message); }
+void Pass(string name) { passed++; Console.WriteLine("PASS " + name); }
+bool IsRedirect(HttpResponseMessage response) => response.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.SeeOther;
+void AssertRedirect(HttpResponseMessage response, string path, string message)
+{
+    var location = response.Headers.Location;
+    var matchesPath = location is not null && (location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString).StartsWith(path, StringComparison.OrdinalIgnoreCase);
+    var sameOrigin = location is not { IsAbsoluteUri: true } || server is not null && location.GetLeftPart(UriPartial.Authority) == server.Address.GetLeftPart(UriPartial.Authority);
+    Assert(IsRedirect(response) && matchesPath && sameOrigin,
+        $"{message} HTTP {(int)response.StatusCode}, Location={location?.OriginalString ?? "<none>"}.");
+}
+void AssertDenied(HttpResponseMessage response)
+{
+    if (response.StatusCode == HttpStatusCode.Forbidden) return;
+    AssertRedirect(response, "/Account/AccessDenied", "Vai trò không có quyền phải bị từ chối.");
+}
+void CheckIdentity(IdentityResult result) => Assert(result.Succeeded, "Identity từ chối dữ liệu kiểm thử: " + string.Join(", ", result.Errors.Select(error => error.Code)));
+async Task SuccessfulLogin(HttpSession session, TestIdentity user)
+{
+    var response = await session.LoginAsync(user.Login, user.Password);
+    Assert(IsRedirect(response), "Tài khoản hợp lệ không đăng nhập được.");
+    Assert(response.Headers.TryGetValues("Set-Cookie", out var cookies) && cookies.Any(cookie =>
+        cookie.StartsWith("QuanLyKhoKCN.Auth=", StringComparison.Ordinal)
+        && cookie.Contains("httponly", StringComparison.OrdinalIgnoreCase)
+        && cookie.Contains("samesite=lax", StringComparison.OrdinalIgnoreCase)), "Cookie xác thực cần HttpOnly và SameSite Lax.");
+    Assert((await session.GetAsync("/")).StatusCode == HttpStatusCode.OK, "Cookie hợp lệ không truy cập được trang chính.");
+}
+async Task<TestIdentity> CreateUser(string role, bool active = true)
+{
+    await using var scope = identityHost!.Services.CreateAsyncScope();
+    var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    if (!await roles.RoleExistsAsync(role)) CheckIdentity(await roles.CreateAsync(new IdentityRole(role)));
+    var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var name = "auth_" + Guid.NewGuid().ToString("N");
+    var user = new ApplicationUser { UserName = name, Email = name + "@example.test", HoTen = "Người kiểm thử " + role, DangHoatDong = active, LockoutEnabled = true };
+    var password = RandomPassword();
+    CheckIdentity(await users.CreateAsync(user, password));
+    CheckIdentity(await users.AddToRoleAsync(user, role));
+    Assert(user.PasswordHash is not null && !user.PasswordHash.Contains(password, StringComparison.Ordinal), "Mật khẩu chưa được băm.");
+    Assert(await users.CheckPasswordAsync(user, password), "Password hash không xác minh được.");
+    return new TestIdentity(user.Id, name, password);
+}
+async Task<ApplicationUser?> LookupUser(string userName)
+{
+    await using var scope = identityHost!.Services.CreateAsyncScope();
+    return await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByNameAsync(userName);
+}
+static string RandomPassword() => "T!" + Guid.NewGuid().ToString("N") + "a9Z";
+static string FindRoot()
+{
+    var directory = new DirectoryInfo(AppContext.BaseDirectory);
+    while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "QuanLyKhoKCN.csproj"))) directory = directory.Parent;
+    return directory?.FullName ?? throw new AuthTestFailure("Không tìm được thư mục web project.");
+}
+internal sealed record TestIdentity(string Id, string Login, string Password);

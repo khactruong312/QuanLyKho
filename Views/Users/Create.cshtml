@@ -1,0 +1,13 @@
+@model QuanLyKhoKCN.Models.ViewModels.UserCreateViewModel
+@{ ViewData["Title"] = "Thêm người dùng"; }
+<div class="page-heading"><div><span class="eyebrow">QUẢN LÝ NGƯỜI DÙNG</span><h1>Thêm người dùng</h1><p>Cấp tài khoản và lựa chọn quyền truy cập phù hợp với công việc.</p></div><a asp-action="Index" class="btn btn-light">← Danh sách người dùng</a></div>
+<div class="row g-4"><div class="col-xl-8"><section class="surface-card"><div class="card-section-heading"><h2>Thông tin tài khoản</h2><p>Các thông tin đăng nhập cần được cung cấp riêng cho người sử dụng.</p></div><form asp-action="Create" method="post" class="card-form" data-confirm="Tạo tài khoản với thông tin và vai trò đã chọn?">
+    <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
+    <div class="mb-4"><label asp-for="UserName" class="form-label">Tên đăng nhập</label><input asp-for="UserName" class="form-control" autocomplete="off" autofocus /><span asp-validation-for="UserName" class="field-validation"></span><div class="form-text">Dùng tên đăng nhập riêng cho từng người sử dụng.</div></div>
+    <partial name="_UserFields" model="Model" />
+    <hr class="form-divider" />
+    <div class="mb-4"><label asp-for="Password" class="form-label">Mật khẩu ban đầu</label><div class="password-field"><input asp-for="Password" type="password" class="form-control" autocomplete="new-password" aria-describedby="create-password-help" /><button type="button" class="password-toggle" data-password-toggle="Password" aria-label="Hiện mật khẩu ban đầu" aria-pressed="false">Hiện</button></div><span asp-validation-for="Password" class="field-validation"></span><div class="form-text" id="create-password-help">Từ 12 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.</div></div>
+    <div class="mb-4"><label asp-for="ConfirmPassword" class="form-label">Nhập lại mật khẩu</label><input asp-for="ConfirmPassword" type="password" class="form-control" autocomplete="new-password" /><span asp-validation-for="ConfirmPassword" class="field-validation"></span></div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Tạo người dùng</button><a asp-action="Index" class="btn btn-light">Hủy</a></div>
+</form></section></div><div class="col-xl-4"><aside class="info-card"><span class="info-icon" aria-hidden="true">♙</span><h2>Chọn vai trò phù hợp</h2><ul class="help-list"><li><strong>Quản trị viên:</strong> quản lý toàn bộ hệ thống và tài khoản.</li><li><strong>Thủ kho:</strong> phụ trách nhập, xuất và tồn kho.</li><li><strong>Nhân viên:</strong> xem sản phẩm và tạo yêu cầu cấp phát.</li></ul></aside></div></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

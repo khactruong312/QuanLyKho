@@ -1,0 +1,50 @@
+@{
+    var title = ViewData["Title"]?.ToString() ?? "Tổng quan";
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var sectionName = controller switch
+    {
+        "Home" => "Tổng quan",
+        "Products" => "Quản lý sản phẩm",
+        "Receipts" => "Nghiệp vụ nhập kho",
+        "Issues" => "Nghiệp vụ xuất kho",
+        "Stocks" => "Tra cứu tồn kho",
+        "Suppliers" => "Đối tác cung ứng",
+        "Catalogs" => "Danh mục hệ thống",
+        "Users" => "Quản trị người dùng",
+        "Account" => "Tài khoản cá nhân",
+        _ => "Quản lý kho"
+    };
+}
+
+<nav class="enterprise-breadcrumb-nav" aria-label="Đường dẫn trang">
+    <ol class="enterprise-breadcrumb">
+        <li class="breadcrumb-item">
+            <a asp-controller="Home" asp-action="Index" class="breadcrumb-link">
+                <span class="material-symbols-outlined breadcrumb-icon">home</span>
+                <span>Trang chủ</span>
+            </a>
+        </li>
+        @if (controller != "Home" || title != "Tổng quan")
+        {
+            <li class="breadcrumb-item">
+                <span class="breadcrumb-separator">/</span>
+                <span class="breadcrumb-current">@sectionName</span>
+            </li>
+            @if (title != sectionName)
+            {
+                <li class="breadcrumb-item">
+                    <span class="breadcrumb-separator">/</span>
+                    <span class="breadcrumb-current fw-semibold">@title</span>
+                </li>
+            }
+        }
+        else
+        {
+            <li class="breadcrumb-item">
+                <span class="breadcrumb-separator">/</span>
+                <span class="breadcrumb-current fw-semibold">Tổng quan WMS</span>
+            </li>
+        }
+    </ol>
+</nav>
+

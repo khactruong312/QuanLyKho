@@ -1,0 +1,50 @@
+/* Trang in tem: kích thước tính bằng mm để khớp giấy in. */
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6eeff; color: #0d1c2e; font: 400 14px/20px 'Inter', Arial, sans-serif; }
+.label-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 24px; background: #fff; }
+.label-toolbar h1 { margin: 0 0 4px; color: #00236f; font-size: 20px; line-height: 28px; }
+.label-toolbar p { max-width: 90ch; margin: 2px 0; color: #444651; }
+.label-toolbar .label-warning { color: #93000a; font-weight: 600; }
+.label-toolbar button { flex: none; min-height: 40px; padding: 8px 20px; border: 0; border-radius: 4px; background: #1e3a8a; color: #fff; font: 600 14px/20px 'Inter', Arial, sans-serif; cursor: pointer; }
+.label-toolbar button:hover { background: #00236f; }
+.label-toolbar button:focus-visible { outline: 2px solid #0051d5; outline-offset: 3px; }
+main { display: flex; flex-wrap: wrap; gap: 16px; padding: 24px; }
+.label { display: flex; flex-direction: column; overflow: hidden; background: #fff; color: #000; break-inside: avoid; }
+.labels-large .label { width: 100mm; height: 60mm; padding: 4mm; }
+.labels-small .label { width: 50mm; height: 30mm; padding: 2mm 2.5mm; }
+.label-head { display: flex; align-items: center; justify-content: space-between; gap: 3mm; height: 7mm; padding-bottom: 1.5mm; border-bottom: .3mm solid #000; font-size: 3.2mm; line-height: 4mm; }
+.label-head span { max-width: 45mm; padding: .5mm 1.5mm; overflow: hidden; border: .3mm solid #000; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.label-name { overflow: hidden; font-weight: 700; overflow-wrap: anywhere; }
+.labels-large .label-name { display: -webkit-box; max-height: 10mm; margin-top: 1.5mm; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 4mm; line-height: 5mm; }
+.labels-small .label-name { font-size: 2.6mm; line-height: 3.4mm; text-overflow: ellipsis; white-space: nowrap; }
+.label-info { display: flex; justify-content: space-between; gap: 3mm; font-size: 2.8mm; line-height: 4mm; }
+.label-info span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label-codes { display: flex; flex: 1; align-items: center; justify-content: center; gap: 2mm; min-height: 0; }
+/* Không để mã co lại theo flex: độ rộng vạch phải đúng như đã kiểm tra trong LabelCodes. */
+.label-barcode { flex: none; text-align: center; }
+.label-barcode img { display: block; width: 100%; }
+.label-barcode span { display: block; overflow: hidden; font-family: 'JetBrains Mono', Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.labels-large .label-barcode { width: 92mm; }
+.labels-large .label-barcode:not(:last-child) { width: 62mm; }
+.labels-large .label-barcode img { height: 18mm; }
+.labels-large .label-barcode span { font-size: 2.8mm; line-height: 4mm; }
+.labels-small .label-barcode { width: 45mm; }
+.labels-small .label-barcode:not(:last-child) { width: 29mm; }
+.labels-small .label-barcode img { height: 12mm; }
+.labels-small .label-barcode span { font-size: 2.2mm; line-height: 3mm; }
+.label-qr { flex: none; display: block; }
+.labels-large .label-qr { width: 26mm; height: 26mm; }
+.labels-small .label-qr { width: 14mm; height: 14mm; }
+.labels-small .label-qr:only-child { width: 18mm; height: 18mm; }
+.label-code { overflow: hidden; font-weight: 700; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.labels-large .label-code { font-size: 3.6mm; line-height: 4.5mm; }
+.labels-small .label-code { font-size: 2.5mm; line-height: 3.2mm; }
+@media screen { .label { box-shadow: 0 1px 4px rgb(0 0 0 / 20%); } }
+@media screen and (max-width: 600px) { .label-toolbar { align-items: stretch; flex-direction: column; } main { padding: 12px; overflow-x: auto; } }
+@media print {
+    body { background: #fff; }
+    .label-toolbar { display: none; }
+    main { display: block; padding: 0; }
+    .label { break-after: page; }
+    .label:last-child { break-after: auto; }
+}

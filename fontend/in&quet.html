@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+
+<html lang="vi"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-primary-fixed": "#00164e", "on-primary": "#ffffff", "error": "#ba1a1a", "surface": "#f8f9ff", "primary-container": "#1e3a8a", "surface-container-highest": "#d5e3fc", "inverse-on-surface": "#eaf1ff", "on-error-container": "#93000a", "tertiary-fixed": "#ffdcc3", "surface-bright": "#f8f9ff", "on-error": "#ffffff", "outline": "#757682", "on-background": "#0d1c2e", "on-primary-fixed-variant": "#264191", "secondary": "#0051d5", "on-tertiary-container": "#fc922b", "outline-variant": "#c5c5d3", "on-secondary-container": "#fefcff", "on-secondary": "#ffffff", "on-tertiary-fixed": "#2f1500", "on-primary-container": "#90a8ff", "on-secondary-fixed": "#00174b", "primary": "#00236f", "secondary-fixed": "#dbe1ff", "tertiary-fixed-dim": "#ffb77d", "surface-container-low": "#eff4ff", "tertiary-container": "#653400", "surface-container-lowest": "#ffffff", "on-tertiary": "#ffffff", "primary-fixed": "#dce1ff", "surface-container": "#e6eeff", "background": "#f8f9ff", "on-tertiary-fixed-variant": "#6e3900", "error-container": "#ffdad6", "surface-dim": "#ccdbf3", "secondary-container": "#316bf3", "surface-tint": "#4059aa", "primary-fixed-dim": "#b6c4ff", "inverse-primary": "#b6c4ff", "on-surface": "#0d1c2e", "on-surface-variant": "#444651", "secondary-fixed-dim": "#b4c5ff", "tertiary": "#442100", "surface-container-high": "#dce9ff", "surface-variant": "#d5e3fc", "on-secondary-fixed-variant": "#003ea8", "inverse-surface": "#233144" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "margin-mobile": "0.75rem", "gutter": "1rem", "space-xl": "1.5rem", "space-lg": "1rem", "margin": "1.5rem", "space-sm": "0.5rem", "gutter-dense": "0.5rem", "space-md": "0.75rem", "space-xs": "0.25rem" }, "fontFamily": { "display-lg-mobile": ["Inter"], "body-md": ["Inter"], "label-lg": ["Inter"], "headline-md": ["Inter"], "body-sm": ["Inter"], "headline-sm": ["Inter"], "label-md": ["Inter"], "body-lg": ["Inter"], "display-lg": ["Inter"], "code-sm": ["JetBrains Mono"], "code-md": ["JetBrains Mono"], "headline-lg": ["Inter"] }, "fontSize": { "display-lg-mobile": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700"}], "body-md": ["13px", {"lineHeight": "18px", "fontWeight": "400"}], "label-lg": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600"}], "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}], "body-sm": ["12px", {"lineHeight": "16px", "fontWeight": "400"}], "headline-sm": ["16px", {"lineHeight": "24px", "fontWeight": "600"}], "label-md": ["11px", {"lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "500"}], "body-lg": ["15px", {"lineHeight": "22px", "fontWeight": "400"}], "display-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}], "code-sm": ["11px", {"lineHeight": "14px", "fontWeight": "400"}], "code-md": ["12px", {"lineHeight": "16px", "fontWeight": "500"}], "headline-lg": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600"}] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between select-none"><div class="flex flex-col"><div class="h-16 px-space-lg flex items-center gap-space-sm bg-primary-container text-on-primary shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><span class="material-symbols-outlined text-[24px]">warehouse</span><div class="flex flex-col"><span class="font-headline-sm text-headline-sm leading-tight font-bold tracking-tight text-on-primary">QuanLyKhoKCN</span><span class="font-code-sm text-code-sm uppercase tracking-wider text-on-primary-container">Enterprise WMS</span></div></div><div class="px-space-md py-space-sm"><div class="px-space-sm py-space-xs font-label-md text-label-md uppercase tracking-wider text-outline">Hệ thống quản lý</div></div><nav class="flex flex-col gap-space-xs px-space-sm overflow-y-auto max-h-[calc(100vh-140px)]" data-active-classes="bg-primary-container text-on-primary font-headline-sm"><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="tong-quan" href="#">1. Tổng quan</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="quan-ly-san-pham" href="#">2. Quản lý sản phẩm</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="nhap-kho" href="#">3. Nhập kho</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="xuat-kho" href="#">4. Xuất kho</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="ton-kho" href="#">5. Tồn kho</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="nha-cung-cap" href="#">6. Nhà cung cấp</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="bao-cao-thong-ke" href="#">7. Báo cáo &amp; Thống kê</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="in-quet-barcode-qr" href="#">8. In &amp; Quét Barcode/QR</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="yeu-cau-cap-phat" href="#">9. Yêu cầu cấp phát</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="nhat-ky-hoat-dong" href="#">10. Nhật ký hoạt động</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="quan-ly-nguoi-dung" href="#">11. Quản lý người dùng</a></nav></div><div class="p-space-sm bg-surface-container-low"><a class="flex items-center px-space-md py-space-sm rounded-lg text-error hover:bg-error-container hover:text-on-error-container transition-colors font-body-md text-body-md font-semibold" data-path="dang-xuat" href="#">12. Đăng xuất</a></div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-xl"><div class="flex items-center gap-space-lg"><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-high"><span class="w-2.5 h-2.5 rounded-full bg-[#16a34a] animate-pulse"></span><span class="font-code-sm text-code-sm font-medium text-on-surface-variant">SQL Server: ONLINE</span></div><div class="hidden md:flex items-center gap-space-xs font-body-sm text-body-sm text-on-surface-variant"><span class="text-outline">Hệ thống</span><span class="material-symbols-outlined text-[14px] text-outline">chevron_right</span><span class="font-medium text-primary">Kho vận</span><span class="material-symbols-outlined text-[14px] text-outline">chevron_right</span><span class="font-semibold text-on-surface">Xuất kho</span></div><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-3 text-on-surface-variant text-[20px]">barcode_scanner</span><input class="w-80 pl-10 pr-4 py-1.5 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all" placeholder="Tra cứu mã vạch / SKU / Vị trí kệ..." type="text"/></div></div><div class="flex items-center gap-space-lg"><button class="relative p-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span></button><div class="h-6 w-[1px] bg-surface-container-highest"></div><div class="flex items-center gap-space-md"><div class="text-right"><div class="font-label-lg text-label-lg text-on-surface leading-tight">Nguyễn Văn Cường</div><div class="font-code-sm text-code-sm text-on-surface-variant">Thủ kho / Admin</div></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="w-full pt-16 bg-surface px-space-xl py-space-lg flex-1"><div class="flex flex-col w-full gap-space-lg">
+<!-- 1. BREADCRUMB & HEADER -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center gap-space-xs font-body-sm text-body-sm text-outline">
+<span>Trang chủ</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span>Quản lý Barcode &amp; QR</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span class="text-primary font-medium">Trạm In &amp; Quét Tem Nhãn Công Nghiệp (Nghiệp vụ 8)</span>
+</div>
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md mt-space-xs">
+<div class="flex items-center gap-space-md flex-wrap">
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Trạm In &amp; Quét Barcode / QR Hàng Loạt</h1>
+<div class="inline-flex items-center gap-space-xs px-space-sm py-0.5 rounded-full bg-surface-container-high text-primary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[14px] text-secondary">verified</span>
+          Tiêu chuẩn GS1-128 &amp; QR Code WMS ISO/IEC 18004
+        </div>
+</div>
+<div class="flex items-center gap-space-sm flex-wrap">
+<button class="inline-flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface hover:bg-surface-container shadow-sm transition-colors font-label-lg text-label-lg">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">description</span>
+          Mẫu thiết kế tem (.zpl / .lbl)
+        </button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface hover:bg-surface-container shadow-sm transition-colors font-label-lg text-label-lg">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">history</span>
+          Lịch sử in &amp; Quét
+        </button>
+<button class="inline-flex items-center gap-space-xs px-space-lg py-1.5 rounded-lg bg-primary-container text-on-primary hover:bg-primary transition-all shadow-md font-label-lg text-label-lg">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+          + Tạo Lô In Tem Mới (F2)
+        </button>
+</div>
+</div>
+</div>
+<!-- 2. KPI SUMMARY CARDS -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
+<!-- Thẻ 1 -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-label-md text-label-md uppercase tracking-wider text-outline">Tổng tem đã in hôm nay</span>
+<div class="flex items-baseline gap-space-xs mt-space-xs">
+<span class="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight">1,840</span>
+<span class="font-label-md text-label-md text-outline">nhãn</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-lg bg-surface-container-low flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">print</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs mt-space-md pt-space-xs">
+<span class="inline-flex items-center text-label-md font-label-md px-1.5 py-0.5 rounded-full bg-surface-container-high text-primary font-semibold">
+<span class="material-symbols-outlined text-[12px] mr-0.5">trending_up</span>+12.5%
+        </span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">vs hôm qua (18 lệnh in)</span>
+</div>
+</div>
+<!-- Thẻ 2 -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-label-md text-label-md uppercase tracking-wider text-outline">Máy in công nghiệp kết nối</span>
+<div class="flex items-baseline gap-space-xs mt-space-xs">
+<span class="font-headline-lg text-headline-lg text-secondary font-bold tracking-tight">03/03</span>
+<span class="font-label-md text-label-md text-primary font-semibold">Online</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-lg bg-surface-container-low flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[20px]">hub</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs mt-space-md pt-space-xs truncate">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Zebra ZT411, ZD421, Bixolon TX403</span>
+</div>
+</div>
+<!-- Thẻ 3 -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-label-md text-label-md uppercase tracking-wider text-outline">Hiệu suất quét đọc thành công</span>
+<div class="flex items-baseline gap-space-xs mt-space-xs">
+<span class="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight">99.85%</span>
+<span class="font-label-md text-label-md text-outline">GS1 KCS</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-lg bg-surface-container-low flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">qr_code_scanner</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs mt-space-md pt-space-xs">
+<span class="inline-flex items-center text-label-md font-label-md px-1.5 py-0.5 rounded-full bg-error-container text-on-error-container font-semibold">
+          02 lỗi
+        </span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Phát hiện tem mờ/rách</span>
+</div>
+</div>
+<!-- Thẻ 4 -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-start justify-between">
+<div>
+<span class="font-label-md text-label-md uppercase tracking-wider text-outline">Vật tư mực &amp; giấy in</span>
+<div class="flex items-baseline gap-space-xs mt-space-xs">
+<span class="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight">82%</span>
+<span class="font-label-md text-label-md text-outline">Khả dụng</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-lg bg-surface-container-low flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">inventory_2</span>
+</div>
+</div>
+<div class="flex flex-col gap-1 mt-space-md pt-space-xs">
+<div class="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 82%;"></div>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Cuộn 50x30: 1,450 nhãn • Resin chuẩn</span>
+</div>
+</div>
+</div>
+<!-- 3. FUNCTIONAL TAB SWITCHER -->
+<div class="flex items-center justify-between border-b-0 pb-0">
+<div class="flex items-center gap-space-xs p-1 bg-surface-container-low rounded-xl">
+<button class="inline-flex items-center gap-space-xs px-space-md py-2 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg shadow-sm">
+<span class="material-symbols-outlined text-[18px]">print</span>
+        In Tem Nhãn Hàng Loạt (Batch Label Printing)
+      </button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-2 rounded-lg text-on-surface-variant hover:bg-surface-container font-label-lg text-label-lg transition-colors">
+<span class="material-symbols-outlined text-[18px]">barcode_reader</span>
+        Trạm Quét &amp; Đối Soát Barcode Siêu Tốc (Fast Scanner Audit)
+      </button>
+<button class="inline-flex items-center gap-space-xs px-space-md py-2 rounded-lg text-on-surface-variant hover:bg-surface-container font-label-lg text-label-lg transition-colors">
+<span class="material-symbols-outlined text-[18px]">settings_input_component</span>
+        Cấu Hình Khổ Tem &amp; Máy In Công Nghiệp (Printer Settings)
+      </button>
+</div>
+<div class="hidden xl:flex items-center gap-space-sm">
+<span class="font-code-sm text-code-sm text-outline">ZPL ENGINE v4.2.1-PROD</span>
+<span class="inline-block w-1.5 h-1.5 rounded-full bg-secondary"></span>
+</div>
+</div>
+<!-- 4. WORKSPACE: MASTER - DETAIL (60% / 40%) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- CỘT TRÁI (60% ~ col-span-7) -->
+<div class="lg:col-span-7 flex flex-col gap-space-md">
+<!-- Bộ lọc nguồn dữ liệu in -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-space-md">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface-variant font-medium">Nguồn sinh dữ liệu tem</label>
+<div class="relative">
+<select class="w-full h-9 pl-3 pr-8 bg-surface-container-low text-on-surface font-body-sm text-body-sm rounded-lg appearance-none focus:outline-none focus:bg-surface-container-lowest">
+<option selected="">Theo Phiếu Nhập Kho: PNK-20241025-0089 (12 SKU)</option>
+<option>Theo Phiếu Xuất Kho: PXK-20241026-0041 (6 SKU)</option>
+<option>Theo Toàn bộ Danh mục SKU Kho Trung Tâm</option>
+<option>Nhập từ danh sách File Excel (.xlsx / .csv)</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-2.5 text-on-surface-variant text-[16px] pointer-events-none">expand_more</span>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface-variant font-medium">Quy cách khổ tem tiêu chuẩn</label>
+<div class="relative">
+<select class="w-full h-9 pl-3 pr-8 bg-surface-container-low text-on-surface font-body-sm text-body-sm rounded-lg appearance-none focus:outline-none focus:bg-surface-container-lowest">
+<option selected="">Tem đơn vị tiêu chuẩn 50 x 30 mm (Code 128 / QR)</option>
+<option>Tem Pallet / Kiện lớn 100 x 150 mm (GS1 Logistics)</option>
+<option>Tem Nhãn Vị trí Kệ / Bin 80 x 40 mm (Retro-reflective)</option>
+<option>Tem Phụ linh kiện nhỏ 35 x 22 mm (2-up)</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-2.5 text-on-surface-variant text-[16px] pointer-events-none">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Thanh công cụ tìm kiếm và chọn nhanh -->
+<div class="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-space-xs">
+<div class="relative w-full sm:w-80">
+<span class="material-symbols-outlined absolute left-3 top-2 text-outline text-[18px]">search</span>
+<input class="w-full h-8 pl-9 pr-3 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest" placeholder="Tìm theo SKU, tên sản phẩm hoặc mã vạch..." type="text"/>
+</div>
+<div class="flex items-center gap-space-xs w-full sm:w-auto justify-end">
+<button class="px-space-sm py-1 rounded bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors">
+              Chọn tất cả (06)
+            </button>
+<button class="px-space-sm py-1 rounded bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors">
+              Đảo chọn
+            </button>
+<button class="px-space-sm py-1 rounded bg-surface-container-low hover:bg-surface-container text-outline hover:text-on-surface font-label-md text-label-md transition-colors">
+              Bỏ chọn
+            </button>
+</div>
+</div>
+</div>
+<!-- Bảng danh sách SKU cần in tem -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">
+<div class="overflow-x-auto">
+<table class="w-full text-left font-body-sm text-body-sm">
+<thead class="bg-surface-container-low text-on-surface-variant font-label-md text-label-md uppercase tracking-wider">
+<tr>
+<th class="py-2.5 pl-4 pr-2 w-8">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+</th>
+<th class="py-2.5 px-2">SKU &amp; Barcode</th>
+<th class="py-2.5 px-2">Tên vật tư kỹ thuật</th>
+<th class="py-2.5 px-2">Loại tem / Kệ</th>
+<th class="py-2.5 px-2 text-right">SL Cần In</th>
+<th class="py-2.5 pl-2 pr-4 text-center">Trạng thái</th>
+</tr>
+</thead>
+<tbody class="text-on-surface">
+<!-- Dòng 1 -->
+<tr class="hover:bg-surface-container-low transition-colors bg-surface-container/20">
+<td class="py-2.5 pl-4 pr-2">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-2.5 px-2">
+<div class="font-code-md text-code-md font-semibold text-primary">SP-CK-0012</div>
+<div class="font-code-sm text-code-sm text-outline">893501230012</div>
+</td>
+<td class="py-2.5 px-2 max-w-[180px]">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Vòng bi công nghiệp SKF 6204-2RSH</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Zone A - Cơ khí động lực</div>
+</td>
+<td class="py-2.5 px-2">
+<span class="inline-flex px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-md text-label-md">Tem 50x30</span>
+<div class="font-code-sm text-code-sm text-secondary font-medium mt-0.5">Kệ: A1-03-02</div>
+</td>
+<td class="py-2.5 px-2 text-right">
+<div class="inline-flex items-center gap-1 bg-surface-container-low rounded p-0.5">
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">-</button>
+<input class="w-10 text-center bg-transparent font-code-md text-code-md font-semibold focus:outline-none" type="text" value="50"/>
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">+</button>
+</div>
+</td>
+<td class="py-2.5 pl-2 pr-4 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-high text-primary font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>Sẵn sàng
+                  </span>
+</td>
+</tr>
+<!-- Dòng 2 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-2.5 pl-4 pr-2">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-2.5 px-2">
+<div class="font-code-md text-code-md font-semibold text-primary">SP-DT-0312</div>
+<div class="font-code-sm text-code-sm text-outline">893501230312</div>
+</td>
+<td class="py-2.5 px-2 max-w-[180px]">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Cảm biến quang Omron E3Z-D62 2M</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Linh kiện tự động hóa</div>
+</td>
+<td class="py-2.5 px-2">
+<span class="inline-flex px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-md text-label-md">QR Code Điện tử</span>
+<div class="font-code-sm text-code-sm text-secondary font-medium mt-0.5">Kệ: B1-02-04</div>
+</td>
+<td class="py-2.5 px-2 text-right">
+<div class="inline-flex items-center gap-1 bg-surface-container-low rounded p-0.5">
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">-</button>
+<input class="w-10 text-center bg-transparent font-code-md text-code-md font-semibold focus:outline-none" type="text" value="20"/>
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">+</button>
+</div>
+</td>
+<td class="py-2.5 pl-2 pr-4 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-high text-primary font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>Sẵn sàng
+                  </span>
+</td>
+</tr>
+<!-- Dòng 3 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-2.5 pl-4 pr-2">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-2.5 px-2">
+<div class="font-code-md text-code-md font-semibold text-primary">SP-CK-0415</div>
+<div class="font-code-sm text-code-sm text-outline">893501230415</div>
+</td>
+<td class="py-2.5 px-2 max-w-[180px]">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Dây curoa răng Bando B108</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Phụ tùng truyền động</div>
+</td>
+<td class="py-2.5 px-2">
+<span class="inline-flex px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-md text-label-md">Tem Phụ tùng</span>
+<div class="font-code-sm text-code-sm text-secondary font-medium mt-0.5">Kệ: A2-05-01</div>
+</td>
+<td class="py-2.5 px-2 text-right">
+<div class="inline-flex items-center gap-1 bg-surface-container-low rounded p-0.5">
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">-</button>
+<input class="w-10 text-center bg-transparent font-code-md text-code-md font-semibold focus:outline-none" type="text" value="80"/>
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">+</button>
+</div>
+</td>
+<td class="py-2.5 pl-2 pr-4 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-high text-primary font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>Sẵn sàng
+                  </span>
+</td>
+</tr>
+<!-- Dòng 4 -->
+<tr class="hover:bg-surface-container-low transition-colors bg-tertiary-fixed/10">
+<td class="py-2.5 pl-4 pr-2">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-2.5 px-2">
+<div class="font-code-md text-code-md font-semibold text-primary">SP-HC-0056</div>
+<div class="font-code-sm text-code-sm text-outline">893501230056</div>
+</td>
+<td class="py-2.5 px-2 max-w-[180px]">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Dung dịch tẩy nhờn CN-05</div>
+<div class="font-body-sm text-body-sm text-on-tertiary-container font-medium flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">warning</span> Hóa chất GHS nhóm 2
+                  </div>
+</td>
+<td class="py-2.5 px-2">
+<span class="inline-flex px-1.5 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-md text-label-md font-semibold">GHS + QR 50x30</span>
+<div class="font-code-sm text-code-sm text-secondary font-medium mt-0.5">Kệ: HC-K-01</div>
+</td>
+<td class="py-2.5 px-2 text-right">
+<div class="inline-flex items-center gap-1 bg-surface-container-low rounded p-0.5">
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">-</button>
+<input class="w-10 text-center bg-transparent font-code-md text-code-md font-semibold focus:outline-none" type="text" value="10"/>
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">+</button>
+</div>
+</td>
+<td class="py-2.5 pl-2 pr-4 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-md text-label-md font-medium">
+<span class="material-symbols-outlined text-[13px]">emergency</span>Tem Cảnh Báo
+                  </span>
+</td>
+</tr>
+<!-- Dòng 5 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-2.5 pl-4 pr-2">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-2.5 px-2">
+<div class="font-code-md text-code-md font-semibold text-primary">SP-TH-0230</div>
+<div class="font-code-sm text-code-sm text-outline">893501230230</div>
+</td>
+<td class="py-2.5 px-2 max-w-[180px]">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Găng tay PU phòng sạch ESD Carbon</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Vật tư tiêu hao Cleanroom</div>
+</td>
+<td class="py-2.5 px-2">
+<span class="inline-flex px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-md text-label-md">Tem Bao bì 50x30</span>
+<div class="font-code-sm text-code-sm text-secondary font-medium mt-0.5">Kệ: C4-05-12</div>
+</td>
+<td class="py-2.5 px-2 text-right">
+<div class="inline-flex items-center gap-1 bg-surface-container-low rounded p-0.5">
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">-</button>
+<input class="w-10 text-center bg-transparent font-code-md text-code-md font-semibold focus:outline-none" type="text" value="100"/>
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">+</button>
+</div>
+</td>
+<td class="py-2.5 pl-2 pr-4 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-high text-primary font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>Sẵn sàng
+                  </span>
+</td>
+</tr>
+<!-- Dòng 6 (Chưa chọn) -->
+<tr class="hover:bg-surface-container-low transition-colors opacity-70">
+<td class="py-2.5 pl-4 pr-2">
+<input class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+</td>
+<td class="py-2.5 px-2">
+<div class="font-code-md text-code-md font-semibold text-primary">SP-DT-9841</div>
+<div class="font-code-sm text-code-sm text-outline">893501239841</div>
+</td>
+<td class="py-2.5 px-2 max-w-[180px]">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Biến tần Yaskawa GA700 3P 7.5kW</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Thiết bị động cơ công suất</div>
+</td>
+<td class="py-2.5 px-2">
+<span class="inline-flex px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-md text-label-md">Tem Pallet 100x150</span>
+<div class="font-code-sm text-code-sm text-secondary font-medium mt-0.5">Kệ: B2-01-01</div>
+</td>
+<td class="py-2.5 px-2 text-right">
+<div class="inline-flex items-center gap-1 bg-surface-container-low rounded p-0.5">
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">-</button>
+<input class="w-10 text-center bg-transparent font-code-md text-code-md font-semibold focus:outline-none" type="text" value="12"/>
+<button class="w-5 h-5 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container font-bold">+</button>
+</div>
+</td>
+<td class="py-2.5 pl-2 pr-4 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container text-outline font-label-md text-label-md">
+                    Chưa chọn
+                  </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Chân bảng tổng kết -->
+<div class="bg-surface-container-low px-space-md py-space-sm flex flex-col sm:flex-row items-center justify-between gap-space-xs font-body-sm text-body-sm text-on-surface">
+<div class="flex items-center gap-space-md">
+<span>Đã chọn: <strong class="text-primary font-bold">5 / 6 SKU</strong></span>
+<span>•</span>
+<span>Tổng số tem: <strong class="text-secondary font-bold font-code-md text-code-md">260 tem</strong></span>
+<span>•</span>
+<span class="text-on-surface-variant">Dự kiến tiêu hao: <strong class="text-on-surface font-medium font-code-sm text-code-sm">13.0 m decal</strong></span>
+</div>
+<div class="flex items-center gap-space-xs text-outline font-code-sm text-code-sm">
+<span class="material-symbols-outlined text-[16px]">sync</span>
+            Đồng bộ phiếu nhập: 10:48:15
+          </div>
+</div>
+</div>
+<!-- Quick Scanner Tester Widget (Góc dưới cột trái) -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-secondary text-[20px]">barcode_scanner</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Trạm Quét Kiểm Soát Barcode Tức Thì (Instant Scanner Tester)</h3>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-high text-primary font-code-sm text-code-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-ping"></span>READY PORT USB/HID
+          </span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-12 gap-space-sm items-center">
+<div class="md:col-span-8 relative">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-secondary text-[18px]">qr_code_scanner</span>
+<input class="w-full h-10 pl-10 pr-3 bg-surface-container-low rounded-lg font-code-md text-code-md text-primary placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest" placeholder="Đặt con trỏ vào đây để quét thử súng đọc Honeywell/Zebra..." type="text"/>
+</div>
+<div class="md:col-span-4 flex items-center gap-space-xs">
+<button class="w-full h-10 px-space-md rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[16px]">restart_alt</span>Xóa màn hình
+            </button>
+</div>
+</div>
+<!-- Log quét gần nhất -->
+<div class="bg-surface-container-low p-space-xs rounded-lg font-code-sm text-code-sm flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-space-xs truncate">
+<span class="text-outline">10:50:22</span>
+<span class="material-symbols-outlined text-secondary text-[14px]">check_circle</span>
+<span class="text-on-surface-variant">Quét khớp SKU:</span>
+<strong class="text-primary font-bold">SP-CK-0012</strong>
+<span class="text-outline truncate">(SKF 6204-2RSH • Decoded: 893501230012)</span>
+</div>
+<div class="flex items-center gap-space-xs whitespace-nowrap">
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-secondary font-semibold">42 ms</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-primary font-semibold">Đạt chuẩn GS1</span>
+</div>
+</div>
+</div>
+</div>
+<!-- CỘT PHẢI (40% ~ col-span-5) -->
+<div class="lg:col-span-5 flex flex-col gap-space-md">
+<!-- PANEL: TRỰC QUAN BẢN XEM TRƯỚC TEM NHÃN THỜI GIAN THỰC (1:1 PREVIEW) -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">view_in_ar</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Bản Xem Trước Tem Nhãn Thời Gian Thực</h2>
+</div>
+<span class="font-code-sm text-code-sm text-outline">Tỉ lệ 1:1 (50 x 30 mm)</span>
+</div>
+<!-- Mẫu tem switcher tab con -->
+<div class="flex items-center gap-1 p-0.5 bg-surface-container-low rounded-lg font-label-md text-label-md overflow-x-auto">
+<button class="px-space-sm py-1 rounded bg-surface-container-lowest text-primary font-semibold shadow-xs">
+            Tem SKU: SP-CK-0012
+          </button>
+<button class="px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface">
+            Tem QR: SP-DT-0312
+          </button>
+<button class="px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface">
+            Tem Thùng GS1
+          </button>
+</div>
+<!-- KHUNG MÔ PHỎNG CON TEM NHIỆT CÔNG NGHIỆP DECAL BÓC DÁN -->
+<div class="p-space-lg bg-surface-container-low rounded-xl flex items-center justify-center">
+<!-- Con tem nhiệt màu trắng -->
+<div class="w-full max-w-[340px] bg-surface-container-lowest rounded-sm shadow-md p-3.5 flex flex-col justify-between text-on-surface select-none relative overflow-hidden">
+<!-- Dòng tiêu đề công ty & hotline -->
+<div class="flex items-start justify-between pb-1">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-bold tracking-tight text-on-surface uppercase">TỔNG KHO VẬT TƯ KCN TÂN BÌNH</span>
+<span class="font-code-sm text-[10px] text-outline">Hotline Kho: 1900 6889 • WMS Station #08</span>
+</div>
+<div class="w-5 h-5 rounded-sm bg-primary-container text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[13px]">warehouse</span>
+</div>
+</div>
+<!-- Tên hàng hóa và quy cách -->
+<div class="py-1">
+<div class="font-headline-sm text-[14px] leading-tight font-bold text-on-surface">VÒNG BI SKF 6204-2RSH</div>
+<div class="font-body-sm text-[11px] text-on-surface-variant">Xuất xứ: Thụy Điển • Ø20x47x14mm</div>
+</div>
+<!-- Khu vực Mã vạch Code 128 & QR tra cứu song song -->
+<div class="flex items-center justify-between gap-2 py-1.5">
+<!-- Mã vạch Code 128 thuần SVG chính xác cao -->
+<div class="flex-1 flex flex-col items-center">
+<svg class="w-full h-11 text-on-surface" fill="currentColor" viewbox="0 0 160 44">
+<!-- Barcode stripes render -->
+<rect height="36" width="3" x="0" y="0"></rect>
+<rect height="36" width="1.5" x="5" y="0"></rect>
+<rect height="36" width="4.5" x="8" y="0"></rect>
+<rect height="36" width="1.5" x="15" y="0"></rect>
+<rect height="36" width="3" x="18" y="0"></rect>
+<rect height="36" width="1.5" x="23" y="0"></rect>
+<rect height="36" width="4.5" x="27" y="0"></rect>
+<rect height="36" width="3" x="33" y="0"></rect>
+<rect height="36" width="1.5" x="38" y="0"></rect>
+<rect height="36" width="3" x="42" y="0"></rect>
+<rect height="36" width="4.5" x="47" y="0"></rect>
+<rect height="36" width="1.5" x="54" y="0"></rect>
+<rect height="36" width="3" x="58" y="0"></rect>
+<rect height="36" width="4.5" x="63" y="0"></rect>
+<rect height="36" width="1.5" x="70" y="0"></rect>
+<rect height="36" width="3" x="74" y="0"></rect>
+<rect height="36" width="4.5" x="79" y="0"></rect>
+<rect height="36" width="1.5" x="86" y="0"></rect>
+<rect height="36" width="3" x="90" y="0"></rect>
+<rect height="36" width="1.5" x="95" y="0"></rect>
+<rect height="36" width="4.5" x="99" y="0"></rect>
+<rect height="36" width="3" x="106" y="0"></rect>
+<rect height="36" width="1.5" x="111" y="0"></rect>
+<rect height="36" width="3" x="115" y="0"></rect>
+<rect height="36" width="4.5" x="120" y="0"></rect>
+<rect height="36" width="1.5" x="127" y="0"></rect>
+<rect height="36" width="3" x="131" y="0"></rect>
+<rect height="36" width="4.5" x="136" y="0"></rect>
+<rect height="36" width="1.5" x="143" y="0"></rect>
+<rect height="36" width="3" x="147" y="0"></rect>
+<rect height="36" width="4.5" x="152" y="0"></rect>
+<rect height="36" width="2" x="158" y="0"></rect>
+</svg>
+<span class="font-code-md text-[11px] tracking-widest font-bold text-on-surface mt-0.5">893501230012</span>
+</div>
+<!-- Mã QR phụ tra cứu nhanh ngày nhập & lô -->
+<div class="flex flex-col items-center">
+<svg class="w-12 h-12 text-on-surface" fill="currentColor" viewbox="0 0 45 45">
+<!-- QR Finder 1 (Top Left) -->
+<rect fill="none" height="15" stroke="currentColor" stroke-width="2" width="15" x="0" y="0"></rect>
+<rect height="9" width="9" x="3" y="3"></rect>
+<!-- QR Finder 2 (Top Right) -->
+<rect fill="none" height="15" stroke="currentColor" stroke-width="2" width="15" x="30" y="0"></rect>
+<rect height="9" width="9" x="33" y="3"></rect>
+<!-- QR Finder 3 (Bottom Left) -->
+<rect fill="none" height="15" stroke="currentColor" stroke-width="2" width="15" x="0" y="30"></rect>
+<rect height="9" width="9" x="3" y="33"></rect>
+<!-- QR Data Payload Dots -->
+<rect height="3" width="3" x="18" y="3"></rect>
+<rect height="3" width="3" x="24" y="3"></rect>
+<rect height="3" width="3" x="18" y="9"></rect>
+<rect height="3" width="3" x="24" y="9"></rect>
+<rect height="3" width="3" x="3" y="18"></rect>
+<rect height="3" width="3" x="9" y="18"></rect>
+<rect height="3" width="3" x="15" y="18"></rect>
+<rect height="3" width="3" x="21" y="18"></rect>
+<rect height="3" width="3" x="27" y="18"></rect>
+<rect height="3" width="3" x="33" y="18"></rect>
+<rect height="3" width="3" x="39" y="18"></rect>
+<rect height="3" width="3" x="18" y="24"></rect>
+<rect height="3" width="3" x="24" y="24"></rect>
+<rect height="3" width="3" x="30" y="24"></rect>
+<rect height="3" width="3" x="18" y="30"></rect>
+<rect height="3" width="3" x="24" y="33"></rect>
+<rect height="3" width="3" x="33" y="33"></rect>
+<rect height="3" width="3" x="39" y="39"></rect>
+<rect height="3" width="3" x="24" y="39"></rect>
+</svg>
+<span class="font-code-sm text-[9px] text-outline mt-0.5">26/10/24</span>
+</div>
+</div>
+<!-- Footer thông số kỹ thuật con tem -->
+<div class="pt-1 flex items-center justify-between text-on-surface font-code-sm text-[10px]">
+<div>KỆ: <span class="font-bold text-primary">A1-03-02</span></div>
+<div>LÔ: <span class="font-semibold">L08-2024</span></div>
+<div>MAX: <span class="font-semibold">15,000 RPM</span></div>
+</div>
+</div>
+</div>
+</div>
+<!-- PANEL: CẤU HÌNH MÁY IN TRỰC TIẾP (PRINT ENGINE CONTROL) -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">tune</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Cấu Hình Lệnh In Công Nghiệp</h2>
+</div>
+<span class="inline-flex items-center gap-1 text-primary font-code-sm text-code-sm font-semibold">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>LAN TCP 9100
+          </span>
+</div>
+<div class="flex flex-col gap-space-sm">
+<!-- Chọn máy in đích -->
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface-variant font-medium">Thiết bị máy in công nghiệp đích</label>
+<div class="relative">
+<select class="w-full h-9 pl-3 pr-8 bg-surface-container-low text-on-surface font-body-sm text-body-sm rounded-lg appearance-none focus:outline-none focus:bg-surface-container-lowest">
+<option selected="">Zebra ZT411 (203 dpi) - Cửa xuất kho [192.168.1.185: ONLINE]</option>
+<option>Zebra ZD421 (300 dpi) - Bàn đóng gói lẻ [192.168.1.186: ONLINE]</option>
+<option>Bixolon TX403 (300 dpi) - Trạm KCS Kiểm Định [192.168.1.190: ONLINE]</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-2.5 text-on-surface-variant text-[16px] pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- Tốc độ in & Độ đậm -->
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface-variant font-medium">Tốc độ in (Print Speed)</label>
+<div class="relative">
+<select class="w-full h-9 pl-3 pr-8 bg-surface-container-low text-on-surface font-body-sm text-body-sm rounded-lg appearance-none focus:outline-none">
+<option selected="">6.0 ips (152 mm/giây)</option>
+<option>4.0 ips (102 mm/giây) - Nét cao</option>
+<option>8.0 ips (203 mm/giây) - Tốc độ</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-2.5 text-on-surface-variant text-[16px] pointer-events-none">expand_more</span>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface-variant font-medium">Độ đậm nét (Darkness)</label>
+<div class="relative">
+<select class="w-full h-9 pl-3 pr-8 bg-surface-container-low text-on-surface font-body-sm text-body-sm rounded-lg appearance-none focus:outline-none">
+<option selected="">18 / 30 (Resin Ribbon)</option>
+<option>15 / 30 (Wax/Resin)</option>
+<option>22 / 30 (Direct Thermal)</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-2.5 text-on-surface-variant text-[16px] pointer-events-none">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Tùy chọn nâng cao checkbox -->
+<div class="pt-space-xs flex flex-col gap-2">
+<label class="inline-flex items-center gap-2 cursor-pointer font-body-sm text-body-sm text-on-surface">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+<span>Chế độ cắt tự động sau mỗi lô (Auto-Cutter Active)</span>
+</label>
+<label class="inline-flex items-center gap-2 cursor-pointer font-body-sm text-body-sm text-on-surface">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+<span>Tự động nhảy số Seri liên tục (Sequential Serialization)</span>
+</label>
+<label class="inline-flex items-center gap-2 cursor-pointer font-body-sm text-body-sm text-on-surface">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+<span>Lưu vết mã vạch vào Audit Log kiểm tra nguồn gốc</span>
+</label>
+</div>
+</div>
+<!-- NHÓM NÚT BẤM HÀNH ĐỘNG CHỐT LỆNH -->
+<div class="flex flex-col gap-space-xs pt-space-xs">
+<button class="w-full h-11 rounded-lg bg-primary-container text-on-primary hover:bg-primary transition-all shadow-md font-headline-sm text-headline-sm flex items-center justify-center gap-space-xs">
+<span class="material-symbols-outlined text-[20px]">print</span>
+            IN HÀNG LOẠT 260 TEM (F9)
+          </button>
+<div class="grid grid-cols-3 gap-space-xs">
+<button class="h-9 px-space-xs rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-md text-label-md flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[16px]">receipt_long</span>
+              In thử 1 tem
+            </button>
+<button class="h-9 px-space-xs rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-md text-label-md flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[16px]">code</span>
+              Xuất .ZPL
+            </button>
+<button class="h-9 px-space-xs rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-md text-label-md flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[16px]">picture_as_pdf</span>
+              Tải PDF
+            </button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div></main></div></body></html>

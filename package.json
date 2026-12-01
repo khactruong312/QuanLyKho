@@ -1,0 +1,8 @@
+{
+  "name": "quanlykho-kcn-design",
+  "private": true,
+  "scripts": {
+    "build:css": "node scripts/build-theme-tokens.cjs && tailwindcss --config design/tailwind.config.cjs --content \"./Views/**/*.cshtml,./wwwroot/js/*.js\" --input design/tailwind.css --output wwwroot/css/tailwind.generated.css --minify"
+  },
+  "devDependencies": { "tailwindcss": "3.4.17" }
+}

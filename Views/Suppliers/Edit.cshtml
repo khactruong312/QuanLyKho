@@ -1,0 +1,13 @@
+@model SupplierEditViewModel
+@{ var creating = Model.Id == 0; ViewData["Title"] = creating ? "Thêm nhà cung cấp" : "Chỉnh sửa nhà cung cấp"; }
+<div class="page-heading"><div><span class="eyebrow">ĐỐI TÁC CUNG ỨNG</span><h1>@ViewData["Title"]</h1><p>Thông tin liên hệ dùng cho công việc nhập hàng.</p></div><a asp-action="Index" class="btn btn-light">← Danh sách</a></div>
+<section class="surface-card catalog-form-card"><form asp-action="@(creating ? "Create" : "Edit")" asp-route-id="@(creating ? null : (int?)Model.Id)" method="post" class="card-form" data-confirm="Lưu thông tin và trạng thái nhà cung cấp đã chọn?">
+<input asp-for="Id" type="hidden" /><input asp-for="RowVersion" type="hidden" /><div asp-validation-summary="All" class="validation-summary" role="alert"></div>
+@if (ViewData["Conflict"] is true) { <p><a asp-action="Edit" asp-route-id="@Model.Id">Tải lại dữ liệu mới nhất</a></p> }
+<div class="row g-4"><div class="col-md-5"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" autofocus /><span asp-validation-for="Code" class="field-validation"></span></div><div class="col-md-7"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /><span asp-validation-for="Name" class="field-validation"></span></div>
+<div class="col-12"><label asp-for="Address" class="form-label"></label><textarea asp-for="Address" class="form-control" rows="2"></textarea><span asp-validation-for="Address" class="field-validation"></span></div>
+<div class="col-md-6"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" type="tel" class="form-control" /><span asp-validation-for="Phone" class="field-validation"></span></div><div class="col-md-6"><label asp-for="Email" class="form-label"></label><input asp-for="Email" type="email" class="form-control" /><span asp-validation-for="Email" class="field-validation"></span></div>
+<div class="col-12"><label asp-for="Contact" class="form-label"></label><input asp-for="Contact" class="form-control" /><span asp-validation-for="Contact" class="field-validation"></span></div>
+<div class="col-12"><div class="form-check form-switch"><input asp-for="Active" class="form-check-input" /><label asp-for="Active" class="form-check-label"></label></div></div></div>
+<div class="form-actions mt-4"><button type="submit" class="btn btn-primary">Lưu nhà cung cấp</button><a asp-action="Index" class="btn btn-light">Hủy</a></div></form></section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

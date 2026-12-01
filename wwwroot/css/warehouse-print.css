@@ -1,0 +1,25 @@
+body { font-family: 'Inter', sans-serif; color: var(--on-surface); background: var(--surface); font-size: 12px; }
+.print-controls { max-width: 1100px; margin: 20px auto; display: flex; gap: 8px; }
+.print-controls .btn { border-radius: 4px; font-size: 12px; font-weight: 600; padding: 7px 12px; }
+.print-controls .btn-primary { background: var(--primary-container); border-color: var(--primary-container); }
+.print-controls .btn-light { background: var(--surface-container-low); border-color: var(--surface-container-low); }
+.print-sheet { max-width: 1100px; margin: 20px auto; background: var(--surface-container-lowest); padding: 35px; border-radius: 8px; box-shadow: 0 1px 8px rgb(0 0 0 / 4%); }
+h1 { font-size: 24px; text-align: center; }
+.document-code { overflow-wrap: anywhere; text-align: center; font-family: 'JetBrains Mono', monospace; }
+.document-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.table-subtext { display: block; font-size: 11px; color: var(--on-surface-variant); }
+.table th, .table td { padding: 8px; }
+.signature-row { display: flex; justify-content: space-around; text-align: center; margin-top: 35px; break-inside: avoid; }
+.signature-row > div { width: 30%; }
+.signature-row p { margin-top: 65px; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+@page { size: A4 landscape; margin: 14mm; }
+@media print {
+    body { background: white; color: black; }
+    .print-controls { display: none; }
+    .print-sheet { margin: 0; padding: 0; max-width: none; border-radius: 0; box-shadow: none; }
+    .table-responsive { overflow: visible; }
+    .table { font-size: 11px; }
+    a { color: inherit; text-decoration: none; }
+}

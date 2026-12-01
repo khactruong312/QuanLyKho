@@ -1,0 +1,4 @@
+﻿@model ErrorViewModel
+@{ ViewData["Title"] = "Không thể hoàn tất yêu cầu"; }
+<section class="surface-card state-card"><span class="state-icon" aria-hidden="true">!</span><span class="eyebrow">ĐÃ CÓ SỰ CỐ</span><h1>Không thể hoàn tất yêu cầu</h1><p>Vui lòng thử lại. Nếu sự cố tiếp tục, hãy cung cấp mã yêu cầu dưới đây cho người phụ trách hệ thống.</p>@if (Model.ShowRequestId) { <p class="request-reference">Mã yêu cầu: <code>@Model.RequestId</code></p> }<a asp-controller="Home" asp-action="Index" class="btn btn-primary">Về trang tổng quan</a></section>
+

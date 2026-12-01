@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+
+<html lang="vi"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"tertiary-fixed-dim":"#ffb77d","on-tertiary-fixed":"#2f1500","surface-dim":"#ccdbf3","tertiary":"#442100","on-error-container":"#93000a","outline-variant":"#c5c5d3","secondary-fixed":"#dbe1ff","secondary-fixed-dim":"#b4c5ff","on-surface":"#0d1c2e","error":"#ba1a1a","tertiary-fixed":"#ffdcc3","background":"#f8f9ff","on-error":"#ffffff","surface":"#f8f9ff","error-container":"#ffdad6","surface-container":"#e6eeff","inverse-primary":"#b6c4ff","surface-container-high":"#dce9ff","primary":"#00236f","on-secondary":"#ffffff","secondary-container":"#316bf3","on-background":"#0d1c2e","primary-fixed":"#dce1ff","surface-bright":"#f8f9ff","surface-container-highest":"#d5e3fc","on-primary-fixed-variant":"#264191","on-primary":"#ffffff","inverse-on-surface":"#eaf1ff","surface-tint":"#4059aa","on-tertiary-fixed-variant":"#6e3900","secondary":"#0051d5","primary-container":"#1e3a8a","on-surface-variant":"#444651","surface-container-lowest":"#ffffff","tertiary-container":"#653400","inverse-surface":"#233144","on-secondary-fixed":"#00174b","outline":"#757682","on-secondary-container":"#fefcff","surface-container-low":"#eff4ff","on-tertiary-container":"#fc922b","on-primary-container":"#90a8ff","on-secondary-fixed-variant":"#003ea8","surface-variant":"#d5e3fc","on-tertiary":"#ffffff","primary-fixed-dim":"#b6c4ff","on-primary-fixed":"#00164e"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"gutter":"1rem","space-xl":"1.5rem","space-lg":"1rem","space-md":"0.75rem","margin-mobile":"0.75rem","margin":"1.5rem","space-sm":"0.5rem","gutter-dense":"0.5rem","space-xs":"0.25rem"},"fontFamily":{"code-sm":["JetBrains Mono"],"body-sm":["Inter"],"headline-lg":["Inter"],"display-lg":["Inter"],"body-md":["Inter"],"headline-md":["Inter"],"headline-sm":["Inter"],"code-md":["JetBrains Mono"],"label-lg":["Inter"],"label-md":["Inter"],"body-lg":["Inter"],"display-lg-mobile":["Inter"]},"fontSize":{"code-sm":["11px",{"lineHeight":"14px","fontWeight":"400"}],"body-sm":["12px",{"lineHeight":"16px","fontWeight":"400"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.01em","fontWeight":"600"}],"display-lg":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"700"}],"body-md":["13px",{"lineHeight":"18px","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"28px","fontWeight":"600"}],"headline-sm":["16px",{"lineHeight":"24px","fontWeight":"600"}],"code-md":["12px",{"lineHeight":"16px","fontWeight":"500"}],"label-lg":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"label-md":["11px",{"lineHeight":"14px","letterSpacing":"0.01em","fontWeight":"500"}],"body-lg":["15px",{"lineHeight":"22px","fontWeight":"400"}],"display-lg-mobile":["24px",{"lineHeight":"32px","letterSpacing":"-0.01em","fontWeight":"700"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-64 bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between select-none"><div class="flex flex-col h-full overflow-hidden"><div class="h-16 px-space-lg flex items-center gap-space-sm bg-surface-container-low"><div class="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[20px]">warehouse</span></div><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary tracking-tight truncate">QuanLyKhoKCN</span><span class="font-code-sm text-code-sm text-on-surface-variant uppercase tracking-wider">WMS PRO V3.2</span></div></div><nav class="flex-1 px-space-sm py-space-sm space-y-space-xs overflow-y-auto" data-active-classes="bg-primary-container text-on-primary-container font-semibold"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="tong-quan" href="#"><span class="material-symbols-outlined text-[20px]">dashboard</span><span>1. Tổng quan</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="quan-ly-san-pham" href="#"><span class="material-symbols-outlined text-[20px]">inventory_2</span><span>2. Quản lý sản phẩm</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="nhap-kho" href="#"><span class="material-symbols-outlined text-[20px]">move_to_inbox</span><span>3. Nhập kho</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="don-mua-hang-po" href="#"><span class="material-symbols-outlined text-[20px]">receipt_long</span><span>4. Đơn mua hàng PO</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="xuat-kho" href="#"><span class="material-symbols-outlined text-[20px]">unarchive</span><span>5. Xuất kho</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="ton-kho" href="#"><span class="material-symbols-outlined text-[20px]">shelves</span><span>6. Tồn kho</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="nha-cung-cap" href="#"><span class="material-symbols-outlined text-[20px]">forklift</span><span>7. Nhà cung cấp</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="bao-cao-thong-ke" href="#"><span class="material-symbols-outlined text-[20px]">monitoring</span><span>8. Báo cáo &amp; Thống kê</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="in-quet-barcode-qr" href="#"><span class="material-symbols-outlined text-[20px]">qr_code_scanner</span><span>9. In &amp; Quét Barcode/QR</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="yeu-cau-cap-phat" href="#"><span class="material-symbols-outlined text-[20px]">assignment_turned_in</span><span>10. Yêu cầu cấp phát</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="nhat-ky-hoat-dong" href="#"><span class="material-symbols-outlined text-[20px]">history</span><span>11. Nhật ký hoạt động</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="quan-ly-nguoi-dung" href="#"><span class="material-symbols-outlined text-[20px]">manage_accounts</span><span>12. Quản lý người dùng</span></a></nav></div><div class="p-space-sm bg-surface-container"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-error hover:bg-error-container hover:text-on-error-container transition-colors font-body-md text-body-md font-medium" data-path="login" href="#"><span class="material-symbols-outlined text-[20px]">logout</span><span>13. Đăng xuất</span></a></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-margin"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs px-space-sm py-space-xs bg-surface-container-lowest rounded-full shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><span class="w-2.5 h-2.5 rounded-full bg-secondary-container animate-pulse"></span><span class="font-label-md text-label-md text-on-surface">Server Online</span><span class="font-code-sm text-code-sm text-on-surface-variant">99.98%</span></div><div class="relative flex items-center w-80"><span class="material-symbols-outlined absolute left-3 text-on-surface-variant text-[18px]">search</span><input class="w-full h-8 pl-9 pr-space-md bg-surface-container-lowest rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none shadow-[0_1px_8px_rgba(0,0,0,0.04)]" placeholder="Quét mã Barcode / SKU / Vị trí Bin..." type="text"/></div></div><div class="flex items-center gap-space-lg"><button aria-label="Notifications" class="relative p-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span></button><div class="flex items-center gap-space-md pl-space-md bg-surface-container-lowest py-space-xs px-space-md rounded-lg shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col text-right"><span class="font-label-lg text-label-lg text-on-surface">Nguyễn Văn Cường</span><span class="font-code-sm text-code-sm text-on-surface-variant">Thủ kho / Admin</span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="relative pt-16 bg-surface min-h-screen"><div class="flex flex-col w-full">
+<!-- Sub-Header / Breadcrumb & Status Navigation Strip -->
+<div class="bg-surface-container-low px-margin py-space-sm flex flex-wrap items-center justify-between gap-space-md shadow-sm">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="flex items-center gap-space-xs font-code-sm text-code-sm text-on-surface-variant">
+<span class="hover:text-primary cursor-pointer transition-colors">WMS PRO V3.2</span>
+<span class="text-outline-variant">/</span>
+<span class="hover:text-primary cursor-pointer transition-colors">Tồn Kho KCN</span>
+<span class="text-outline-variant">/</span>
+<span class="text-primary font-semibold">Safety Stock &amp; Auto-Reorder PO Engine</span>
+</div>
+<div class="hidden sm:flex items-center gap-space-xs ml-space-sm px-space-xs py-0.5 bg-surface-container-highest rounded-full text-primary font-label-md text-label-md">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container animate-pulse"></span>
+<span>Auto-Sync ROP: Enabled</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md">
+<div class="flex items-center gap-space-xs text-on-surface-variant font-code-sm text-code-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">memory</span>
+<span>Mô hình AI: Velocity-LSTM v4.1 (Tần suất quét: 15 phút/lần)</span>
+</div>
+<div class="h-3 w-[1px] bg-outline-variant"></div>
+<span class="font-code-sm text-code-sm text-on-surface font-medium">Lần quét cuối: 14:42:09 GMT+7</span>
+</div>
+</div>
+<!-- Main Viewport Container with Content Padding -->
+<div class="px-margin py-space-md space-y-space-md">
+<!-- Top Action Banner & Headline Block -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg relative overflow-hidden">
+<!-- Decorative faint industrial ambient gradient -->
+<div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-primary/10 via-secondary-container/5 to-transparent rounded-full blur-2xl pointer-events-none"></div>
+<div class="flex items-start gap-space-md relative z-10 max-w-4xl">
+<div class="w-12 h-12 rounded-xl bg-error-container text-on-error-container flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">warning</span>
+</div>
+<div class="space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">Cảnh Báo Tồn Kho Dưới Ngưỡng An Toàn &amp; Đề Xuất Đặt Hàng Tự Động</h1>
+<span class="px-space-xs py-0.5 bg-primary text-on-primary rounded font-code-sm text-code-sm uppercase tracking-wider font-semibold">Engine Live</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant">
+            Thuật toán AI tự động đối chiếu vận tốc tiêu hao thực tế (<span class="font-code-sm text-code-sm text-on-surface font-medium">Burn Rate / Velocity</span>), thời gian lead-time chuỗi cung ứng và định mức ROP (Reorder Point) để tự sinh <span class="font-semibold text-primary">Dự thảo Đơn Mua Hàng PO</span>, ngăn chặn 100% rủi ro đình trệ 42 dây chuyền sản xuất tại KCN Tân Bình.
+          </p>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm shrink-0 relative z-10">
+<button class="flex items-center gap-space-xs h-9 px-space-md bg-surface-container-high text-primary hover:bg-surface-container-highest rounded-lg font-label-lg text-label-lg transition-all active:scale-95 shadow-sm" id="triggerAlgorithmBtn">
+<span class="material-symbols-outlined text-[18px] text-secondary">bolt</span>
+<span>Chạy Quét Tồn Kho Ngay</span>
+</button>
+<button class="flex items-center gap-space-xs h-9 px-space-md bg-primary-container text-on-primary hover:bg-primary rounded-lg font-label-lg text-label-lg transition-all active:scale-95 shadow-sm" id="openBatchPoBtn">
+<span class="material-symbols-outlined text-[18px]">receipt_long</span>
+<span>Gom &amp; Tạo PO Hàng Loạt (3)</span>
+</button>
+</div>
+</div>
+<!-- 4 KPI Statistical Alert Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md">
+<!-- Card 1: Critical Stockout -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm relative overflow-hidden flex flex-col justify-between group hover:shadow-md transition-shadow">
+<div class="flex items-start justify-between">
+<div class="space-y-space-xs">
+<span class="font-label-md text-label-md uppercase tracking-wider text-error font-semibold flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-error animate-ping"></span>
+              Chạm Báo Động Đỏ (Stock &lt; Min)
+            </span>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-display-lg text-display-lg text-error">05</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">SKU khẩn cấp</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-lg bg-error-container text-on-error-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">error</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs bg-surface-container-low px-space-sm py-space-xs rounded-lg flex items-center justify-between text-on-surface">
+<span class="font-body-sm text-body-sm text-error font-medium">Hạn đặt hàng: &lt; 24h</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">5/48 Dây chuyền ảnh hưởng</span>
+</div>
+</div>
+<!-- Card 2: Approaching Safety Stock -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm relative overflow-hidden flex flex-col justify-between group hover:shadow-md transition-shadow">
+<div class="flex items-start justify-between">
+<div class="space-y-space-xs">
+<span class="font-label-md text-label-md uppercase tracking-wider text-on-tertiary-container font-semibold flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+              Cận Ngưỡng An Toàn (5-7 Ngày)
+            </span>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-display-lg text-display-lg text-on-tertiary-container">12</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">SKU vùng vàng</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">timelapse</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs bg-surface-container-low px-space-sm py-space-xs rounded-lg flex items-center justify-between text-on-surface">
+<span class="font-body-sm text-body-sm text-on-tertiary-container font-medium">Vận tốc hao: Tăng +18%</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">ROP tự điều chỉnh</span>
+</div>
+</div>
+<!-- Card 3: Auto-Generated PO Drafts -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm relative overflow-hidden flex flex-col justify-between group hover:shadow-md transition-shadow">
+<div class="flex items-start justify-between">
+<div class="space-y-space-xs">
+<span class="font-label-md text-label-md uppercase tracking-wider text-secondary font-semibold flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+              Dự Thảo PO Tự Động Khởi Tạo
+            </span>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-display-lg text-display-lg text-primary">03</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">PO chờ phê duyệt</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-lg bg-secondary-fixed text-on-secondary-fixed-variant flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">post_add</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs bg-surface-container-low px-space-sm py-space-xs rounded-lg flex items-center justify-between text-on-surface">
+<span class="font-code-sm text-code-sm text-primary font-bold">1,840,000,000 đ</span>
+<span class="font-code-sm text-code-sm text-secondary-container">Giao Inbound C02</span>
+</div>
+</div>
+<!-- Card 4: Dead Stock Warning -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm relative overflow-hidden flex flex-col justify-between group hover:shadow-md transition-shadow">
+<div class="flex items-start justify-between">
+<div class="space-y-space-xs">
+<span class="font-label-md text-label-md uppercase tracking-wider text-outline font-semibold flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+              Tồn Đọng Quá Hạn (&gt;120 Ngày)
+            </span>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-display-lg text-display-lg text-on-surface-variant">02</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">SKU chiếm Bin</span>
+</div>
+</div>
+<div class="w-9 h-9 rounded-lg bg-surface-container text-on-surface-variant flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">hourglass_disabled</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs bg-surface-container-low px-space-sm py-space-xs rounded-lg flex items-center justify-between text-on-surface">
+<span class="font-body-sm text-body-sm text-outline font-medium">Thể tích: 14.8 m³</span>
+<span class="font-code-sm text-code-sm text-primary underline cursor-pointer">Lập phiếu hủy/bán</span>
+</div>
+</div>
+</div>
+<!-- Algorithm Parameters & Live Intelligence Bar -->
+<div class="bg-surface-container-high/60 backdrop-blur rounded-xl p-space-sm px-space-md flex flex-wrap items-center justify-between gap-space-md shadow-sm">
+<div class="flex flex-wrap items-center gap-space-md text-on-surface">
+<div class="flex items-center gap-space-xs font-label-md text-label-md">
+<span class="material-symbols-outlined text-primary text-[18px]">tune</span>
+<span class="font-semibold text-primary">Công thức tính toán ROP:</span>
+<span class="font-code-sm text-code-sm bg-surface-container-lowest px-2 py-0.5 rounded text-on-surface font-medium">ROP = (Lead Time × Burn Rate) + Safety Buffer (Z × σL)</span>
+</div>
+<div class="hidden xl:flex items-center gap-space-xs font-body-sm text-body-sm text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+<span>Độ tin cậy dịch vụ: 99.2% (Z = 2.41)</span>
+</div>
+<div class="hidden xl:flex items-center gap-space-xs font-body-sm text-body-sm text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
+<span>Cảm biến Vi khí hậu Kho Zone A: 24.5°C | RH 54% (Ổn định)</span>
+</div>
+</div>
+<button class="flex items-center gap-space-xs font-label-md text-label-md text-primary hover:text-secondary-container font-semibold transition-colors">
+<span class="material-symbols-outlined text-[16px]">settings_suggest</span>
+<span>Hiệu chỉnh Tham số ROP &amp; Lead Time</span>
+</button>
+</div>
+<!-- Filter & Search Toolbar Strip -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-space-md">
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<!-- Segment Control Tabs -->
+<div class="flex items-center p-0.5 bg-surface-container rounded-lg overflow-x-auto max-w-full">
+<button class="px-space-md py-1 rounded bg-surface-container-lowest text-primary font-label-lg text-label-lg font-bold shadow-sm whitespace-nowrap">
+            Tất cả cảnh báo (17)
+          </button>
+<button class="px-space-md py-1 rounded text-error hover:text-on-surface font-label-md text-label-md font-semibold whitespace-nowrap flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+            Khẩn cấp chạm Min (5)
+          </button>
+<button class="px-space-md py-1 rounded text-on-tertiary-container hover:text-on-surface font-label-md text-label-md font-medium whitespace-nowrap">
+            Cận ngưỡng 5-7 ngày (12)
+          </button>
+<button class="px-space-md py-1 rounded text-on-surface-variant hover:text-on-surface font-label-md text-label-md font-medium whitespace-nowrap">
+            Chậm luân chuyển (2)
+          </button>
+</div>
+<!-- Filter Dropdowns & SKU Search -->
+<div class="flex flex-wrap items-center gap-space-sm flex-1 justify-end min-w-[280px]">
+<!-- Nhóm vật tư -->
+<div class="relative">
+<select class="h-8 pl-space-sm pr-7 bg-surface-container-low text-on-surface rounded-lg font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-secondary appearance-none cursor-pointer">
+<option>Nhóm: Tự động hóa &amp; Điều khiển</option>
+<option>Nhóm: Biến tần &amp; Động cơ Servo</option>
+<option>Nhóm: Linh kiện cảm biến &amp; Relay</option>
+<option>Nhóm: Cáp công nghiệp &amp; Phụ kiện</option>
+</select>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute right-2 top-2 pointer-events-none">expand_more</span>
+</div>
+<!-- Nhà cung cấp -->
+<div class="relative">
+<select class="h-8 pl-space-sm pr-7 bg-surface-container-low text-on-surface rounded-lg font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-secondary appearance-none cursor-pointer">
+<option>Tất cả Nhà Cung Cấp</option>
+<option>Siemens AG Vietnam</option>
+<option>Schneider Electric VN</option>
+<option>ABB Automation Logistics</option>
+<option>Phoenix Contact SEA</option>
+</select>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute right-2 top-2 pointer-events-none">expand_more</span>
+</div>
+<!-- Search Input -->
+<div class="relative w-56">
+<span class="material-symbols-outlined absolute left-2.5 top-1.5 text-on-surface-variant text-[16px]">search</span>
+<input class="w-full h-8 pl-8 pr- space-sm bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-secondary" placeholder="SKU / Tên linh kiện..." type="text"/>
+</div>
+<!-- Export / Config Buttons -->
+<button class="w-8 h-8 rounded-lg bg-surface-container-high text-on-surface flex items-center justify-center hover:bg-surface-container-highest transition-colors" title="Xuất file kiểm toán Excel">
+<span class="material-symbols-outlined text-[18px]">download</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Main Operational Grid & Integrated Side-Sheet Section -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md items-start">
+<!-- Left / Center: Smart Actionable Data Grid (Takes 8 cols when preview sheet is present, or 12) -->
+<div class="lg:col-span-8 bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">
+<!-- Table Control Topbar -->
+<div class="px-space-md py-space-sm bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="font-label-lg text-label-lg text-primary font-bold">Danh Sách SKU Đòi Hỏi Can Thiệp Cung Ứng</span>
+<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-code-sm text-code-sm font-semibold">5 Khẩn Cấp</span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-code-sm text-code-sm">
+<span>Hiển thị 5 / 17 bản ghi</span>
+</div>
+</div>
+<!-- Table Core -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container text-on-surface-variant font-label-md text-label-md uppercase tracking-wider">
+<th class="p-space-sm pl-space-md w-10">
+<input checked="" class="rounded border-outline-variant text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</th>
+<th class="p-space-sm">Mã SKU &amp; Tên Vật Tư / Hãng</th>
+<th class="p-space-sm">Vị Trí Lưu Kho</th>
+<th class="p-space-sm w-44">Tồn Kho / Gauge (Min - Max)</th>
+<th class="p-space-sm text-right">Vận Tốc Hao (Burn Rate)</th>
+<th class="p-space-sm">Nhà Cung Cấp &amp; Lead-time</th>
+<th class="p-space-sm w-28 text-right">Đề Xuất Mua (EOQ)</th>
+<th class="p-space-sm text-center">Dự Thảo PO</th>
+<th class="p-space-sm pr-space-md text-right">Thao Tác</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-high font-body-sm text-body-sm">
+<!-- ROW 1: CRITICAL - Siemens Sinamics G120 -->
+<tr class="hover:bg-surface-container-low transition-colors bg-error-container/10">
+<td class="p-space-sm pl-space-md align-middle">
+<input checked="" class="rounded border-outline-variant text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-code-md text-code-md text-primary font-bold">SIE-G120-15KW</span>
+<span class="px-1.5 py-0.2 bg-primary/10 text-primary rounded font-label-md text-label-md font-semibold">SIEMENS</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface font-semibold line-clamp-1">Biến tần Sinamics G120 15kW 380V Modbus-DP</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Model: 6SL3210-1KE23-8AB1</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">location_on</span>
+<span class="font-code-sm text-code-sm bg-surface-container px-1.5 py-0.5 rounded text-on-surface font-medium">Zone A / A1-04-B</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="space-y-1">
+<div class="flex justify-between items-center font-code-sm text-code-sm">
+<span class="text-error font-bold">2 Bộ</span>
+<span class="text-on-surface-variant">Min: 10 / Max: 30</span>
+</div>
+<!-- Visual Gauge Bar (2/30 = ~7%) -->
+<div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden flex">
+<div class="h-full bg-error rounded-full" style="width: 7%;"></div>
+</div>
+<span class="font-code-sm text-[10px] text-error font-semibold flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[11px]">arrow_downward</span> Thiếu 8 bộ so với Min
+                    </span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<div class="flex flex-col items-end">
+<span class="font-code-md text-code-md font-bold text-on-surface">2.0 bộ/ngày</span>
+<span class="px-1.5 py-0.5 bg-error text-on-error rounded font-code-sm text-code-sm font-bold animate-pulse">Còn 1.0 ngày</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Siemens AG Vietnam</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Lead-time: 7 ngày (Hỏa tốc)</span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<input class="w-16 h-7 text-right px-1.5 bg-surface-container-lowest font-code-md text-code-md text-primary font-bold rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-secondary" type="number" value="20"/>
+<span class="font-code-sm text-[10px] text-on-surface-variant block mt-0.5">~970 Tr VNĐ</span>
+</td>
+<td class="p-space-sm align-middle text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-code-sm text-code-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                    PO-DRAFT-091
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md align-middle text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded bg-primary text-on-primary hover:bg-secondary transition-colors" title="Kích hoạt duyệt &amp; gửi PO">
+<span class="material-symbols-outlined text-[16px]">send_and_archive</span>
+</button>
+<button class="p-1.5 rounded bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" title="Lịch sử tiêu hao">
+<span class="material-symbols-outlined text-[16px]">monitoring</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- ROW 2: CRITICAL - Schneider Altivar 320 -->
+<tr class="hover:bg-surface-container-low transition-colors bg-error-container/5">
+<td class="p-space-sm pl-space-md align-middle">
+<input checked="" class="rounded border-outline-variant text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-code-md text-code-md text-primary font-bold">SCH-ATV320-7KW</span>
+<span class="px-1.5 py-0.2 bg-surface-container text-on-surface rounded font-label-md text-label-md font-semibold">SCHNEIDER</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface font-semibold line-clamp-1">Biến tần Schneider Altivar ATV320 7.5kW 3P</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Model: ATV320U75N4B</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">location_on</span>
+<span class="font-code-sm text-code-sm bg-surface-container px-1.5 py-0.5 rounded text-on-surface font-medium">Zone A / A2-11-C</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="space-y-1">
+<div class="flex justify-between items-center font-code-sm text-code-sm">
+<span class="text-error font-bold">1 Bộ</span>
+<span class="text-on-surface-variant">Min: 8 / Max: 20</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden flex">
+<div class="h-full bg-error rounded-full" style="width: 5%;"></div>
+</div>
+<span class="font-code-sm text-[10px] text-error font-semibold flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[11px]">arrow_downward</span> Cảnh báo cạn kho
+                    </span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<div class="flex flex-col items-end">
+<span class="font-code-md text-code-md font-bold text-on-surface">0.8 bộ/ngày</span>
+<span class="px-1.5 py-0.5 bg-error text-on-error rounded font-code-sm text-code-sm font-bold">Còn 1.2 ngày</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Schneider Electric VN</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Lead-time: 12 ngày</span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<input class="w-16 h-7 text-right px-1.5 bg-surface-container-lowest font-code-md text-code-md text-primary font-bold rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-secondary" type="number" value="15"/>
+<span class="font-code-sm text-[10px] text-on-surface-variant block mt-0.5">~360 Tr VNĐ</span>
+</td>
+<td class="p-space-sm align-middle text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-code-sm text-code-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                    PO-DRAFT-092
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md align-middle text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded bg-primary text-on-primary hover:bg-secondary transition-colors">
+<span class="material-symbols-outlined text-[16px]">send_and_archive</span>
+</button>
+<button class="p-1.5 rounded bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[16px]">monitoring</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- ROW 3: WARNING - Siemens Simatic S7-1200 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="p-space-sm pl-space-md align-middle">
+<input checked="" class="rounded border-outline-variant text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-code-md text-code-md text-primary font-bold">SIE-S7-1200-CPU</span>
+<span class="px-1.5 py-0.2 bg-primary/10 text-primary rounded font-label-md text-label-md font-semibold">SIEMENS</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface font-semibold line-clamp-1">PLC Siemens Simatic S7-1200 CPU 1214C DC/DC/DC</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Model: 6ES7214-1AG40-0XB0</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">location_on</span>
+<span class="font-code-sm text-code-sm bg-surface-container px-1.5 py-0.5 rounded text-on-surface font-medium">Zone A / A1-02-A</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="space-y-1">
+<div class="flex justify-between items-center font-code-sm text-code-sm">
+<span class="text-on-tertiary-container font-bold">6 Bộ</span>
+<span class="text-on-surface-variant">Min: 8 / Max: 25</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden flex">
+<div class="h-full bg-on-tertiary-container rounded-full" style="width: 24%;"></div>
+</div>
+<span class="font-code-sm text-[10px] text-on-tertiary-container font-medium">Tiệm cận mức an toàn</span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<div class="flex flex-col items-end">
+<span class="font-code-md text-code-md font-bold text-on-surface">1.5 bộ/ngày</span>
+<span class="px-1.5 py-0.5 bg-tertiary-fixed text-on-tertiary-fixed-variant rounded font-code-sm text-code-sm font-semibold">Còn 4.0 ngày</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Siemens AG Vietnam</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Lead-time: 7 ngày</span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<input class="w-16 h-7 text-right px-1.5 bg-surface-container-lowest font-code-md text-code-md text-primary font-bold rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-secondary" type="number" value="12"/>
+<span class="font-code-sm text-[10px] text-on-surface-variant block mt-0.5">~174 Tr VNĐ</span>
+</td>
+<td class="p-space-sm align-middle text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-code-sm text-code-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                    PO-DRAFT-091
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md align-middle text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded bg-surface-container-high text-primary hover:bg-surface-container-highest transition-colors">
+<span class="material-symbols-outlined text-[16px]">visibility</span>
+</button>
+<button class="p-1.5 rounded bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[16px]">monitoring</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- ROW 4: WARNING - Phoenix Contact Relay -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="p-space-sm pl-space-md align-middle">
+<input checked="" class="rounded border-outline-variant text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-code-md text-code-md text-primary font-bold">PHO-RELAY-24V</span>
+<span class="px-1.5 py-0.2 bg-surface-container text-on-surface rounded font-label-md text-label-md font-semibold">PHOENIX</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface font-semibold line-clamp-1">Relay trung gian mỏng PLC-RSC-24DC/21 6A</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Mã hàng: 2966171</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">location_on</span>
+<span class="font-code-sm text-code-sm bg-surface-container px-1.5 py-0.5 rounded text-on-surface font-medium">Zone B / B2-01-D</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="space-y-1">
+<div class="flex justify-between items-center font-code-sm text-code-sm">
+<span class="text-on-tertiary-container font-bold">45 Chiếc</span>
+<span class="text-on-surface-variant">Min: 60 / Max: 300</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden flex">
+<div class="h-full bg-on-tertiary-container rounded-full" style="width: 15%;"></div>
+</div>
+<span class="font-code-sm text-[10px] text-on-tertiary-container font-medium">Thiếu 15 chiếc</span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<div class="flex flex-col items-end">
+<span class="font-code-md text-code-md font-bold text-on-surface">8.5 cái/ngày</span>
+<span class="px-1.5 py-0.5 bg-tertiary-fixed text-on-tertiary-fixed-variant rounded font-code-sm text-code-sm font-semibold">Còn 5.3 ngày</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Phoenix Contact SEA</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Lead-time: 5 ngày</span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<input class="w-16 h-7 text-right px-1.5 bg-surface-container-lowest font-code-md text-code-md text-primary font-bold rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-secondary" type="number" value="100"/>
+<span class="font-code-sm text-[10px] text-on-surface-variant block mt-0.5">~18 Tr VNĐ</span>
+</td>
+<td class="p-space-sm align-middle text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-code-sm text-code-sm">
+                    PO-DRAFT-093
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md align-middle text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded bg-surface-container-high text-primary hover:bg-surface-container-highest transition-colors">
+<span class="material-symbols-outlined text-[16px]">visibility</span>
+</button>
+<button class="p-1.5 rounded bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[16px]">monitoring</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- ROW 5: CRITICAL - Siemens Profinet Cable -->
+<tr class="hover:bg-surface-container-low transition-colors bg-error-container/5">
+<td class="p-space-sm pl-space-md align-middle">
+<input checked="" class="rounded border-outline-variant text-primary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-code-md text-code-md text-primary font-bold">CAB-PROFINET-100M</span>
+<span class="px-1.5 py-0.2 bg-primary/10 text-primary rounded font-label-md text-label-md font-semibold">SIEMENS</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface font-semibold line-clamp-1">Cuộn cáp mạng công nghiệp Industrial Ethernet FC TP CAT6</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Cuộn 100m - Vỏ xanh lá chuyên dụng</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">location_on</span>
+<span class="font-code-sm text-code-sm bg-surface-container px-1.5 py-0.5 rounded text-on-surface font-medium">Zone C / C1-08-A</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="space-y-1">
+<div class="flex justify-between items-center font-code-sm text-code-sm">
+<span class="text-error font-bold">3 Cuộn</span>
+<span class="text-on-surface-variant">Min: 15 / Max: 50</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden flex">
+<div class="h-full bg-error rounded-full" style="width: 6%;"></div>
+</div>
+<span class="font-code-sm text-[10px] text-error font-semibold flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[11px]">arrow_downward</span> Thiếu 12 cuộn so với Min
+                    </span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<div class="flex flex-col items-end">
+<span class="font-code-md text-code-md font-bold text-on-surface">1.2 cuộn/ngày</span>
+<span class="px-1.5 py-0.5 bg-error text-on-error rounded font-code-sm text-code-sm font-bold">Còn 2.5 ngày</span>
+</div>
+</td>
+<td class="p-space-sm align-middle">
+<div class="flex flex-col">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Siemens AG Vietnam</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Lead-time: 4 ngày</span>
+</div>
+</td>
+<td class="p-space-sm align-middle text-right">
+<input class="w-16 h-7 text-right px-1.5 bg-surface-container-lowest font-code-md text-code-md text-primary font-bold rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-secondary" type="number" value="20"/>
+<span class="font-code-sm text-[10px] text-on-surface-variant block mt-0.5">~96 Tr VNĐ</span>
+</td>
+<td class="p-space-sm align-middle text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-code-sm text-code-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                    PO-DRAFT-091
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md align-middle text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded bg-primary text-on-primary hover:bg-secondary transition-colors">
+<span class="material-symbols-outlined text-[16px]">send_and_archive</span>
+</button>
+<button class="p-1.5 rounded bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[16px]">monitoring</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer Pagination & Batch Action Floating Bar -->
+<div class="px-space-md py-space-sm bg-surface-container-low flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Đã chọn: <span class="font-bold text-primary">5</span> mặt hàng</span>
+<button class="px-space-sm py-1 bg-surface-container-high text-primary hover:bg-surface-container-highest rounded font-label-md text-label-md font-semibold transition-colors">
+              Hủy chọn tất cả
+            </button>
+</div>
+<div class="flex items-center gap-space-xs font-code-sm text-code-sm text-on-surface-variant">
+<span>Trang 1 / 4</span>
+<div class="flex items-center gap-1 ml-space-sm">
+<button class="w-7 h-7 rounded bg-surface-container text-outline flex items-center justify-center cursor-not-allowed" disabled="">
+<span class="material-symbols-outlined text-[16px]">chevron_left</span>
+</button>
+<button class="w-7 h-7 rounded bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface flex items-center justify-center transition-colors">
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Right: Auto-PO Draft Preview Side-Sheet / Command Inspector (Takes 4 cols) -->
+<div class="lg:col-span-4 bg-surface-container-lowest rounded-xl shadow-md p-space-md flex flex-col gap-space-md relative">
+<!-- Sheet Header with Badge -->
+<div class="flex items-start justify-between pb-space-sm bg-surface-container-low -mx-space-md -mt-space-md p-space-md rounded-t-xl">
+<div class="space-y-0.5">
+<div class="flex items-center gap-space-xs">
+<span class="font-code-md text-code-md font-bold text-primary">PO-DRAFT-202410-091</span>
+<span class="px-1.5 py-0.5 bg-secondary-fixed text-on-secondary-fixed font-code-sm text-code-sm rounded font-semibold">Tự Động Sinh</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Gom 3 mặt hàng cùng NCC để tối ưu chi phí vận chuyển</p>
+</div>
+<span class="p-1 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface cursor-pointer">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</span>
+</div>
+<!-- Supplier Details Box -->
+<div class="p-space-sm bg-surface-container-low rounded-lg space-y-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant font-semibold">Nhà Cung Cấp Phụ Trách</span>
+<span class="font-code-sm text-code-sm text-primary font-bold">NCC-SIEMENS-01</span>
+</div>
+<div class="font-headline-sm text-headline-sm text-primary font-bold">Siemens AG Vietnam</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Khu công nghệ cao TP.HCM, Quận 9 | Hợp đồng khung: HD-2024-SIE-KCN</div>
+<div class="pt-1 flex items-center justify-between font-code-sm text-code-sm text-on-surface">
+<span>Thời gian đáp ứng (SLA): <strong class="text-primary">7 Ngày</strong></span>
+<span>Hình thức: <strong class="text-primary">EDI / Hỏa tốc</strong></span>
+</div>
+</div>
+<!-- Visual Mini Line-Items Breakdown -->
+<div class="space-y-space-xs">
+<div class="flex items-center justify-between font-label-md text-label-md text-on-surface-variant uppercase tracking-wider font-semibold">
+<span>Chi tiết linh kiện gom trong PO</span>
+<span>3 Danh mục</span>
+</div>
+<!-- Item 1 -->
+<div class="p-space-sm bg-surface-container-low rounded-lg flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded bg-surface-container-highest text-primary font-code-sm text-code-sm font-bold flex items-center justify-center shrink-0">
+                20x
+              </div>
+<div class="truncate">
+<span class="font-body-sm text-body-sm text-on-surface font-semibold block truncate">Biến tần Sinamics G120 15kW</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">SIE-G120-15KW · Đơn giá: 48,500,000 đ</span>
+</div>
+</div>
+<span class="font-code-sm text-code-sm text-primary font-bold shrink-0">970,000,000 đ</span>
+</div>
+<!-- Item 2 -->
+<div class="p-space-sm bg-surface-container-low rounded-lg flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded bg-surface-container-highest text-primary font-code-sm text-code-sm font-bold flex items-center justify-center shrink-0">
+                12x
+              </div>
+<div class="truncate">
+<span class="font-body-sm text-body-sm text-on-surface font-semibold block truncate">PLC Simatic S7-1200 CPU 1214C</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">SIE-S7-1200 · Đơn giá: 14,500,000 đ</span>
+</div>
+</div>
+<span class="font-code-sm text-code-sm text-primary font-bold shrink-0">174,000,000 đ</span>
+</div>
+<!-- Item 3 -->
+<div class="p-space-sm bg-surface-container-low rounded-lg flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded bg-surface-container-highest text-primary font-code-sm text-code-sm font-bold flex items-center justify-center shrink-0">
+                20x
+              </div>
+<div class="truncate">
+<span class="font-body-sm text-body-sm text-on-surface font-semibold block truncate">Cuộn cáp Profinet CAT6 (100m)</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">CAB-PROFINET · Đơn giá: 4,800,000 đ</span>
+</div>
+</div>
+<span class="font-code-sm text-code-sm text-primary font-bold shrink-0">96,000,000 đ</span>
+</div>
+</div>
+<!-- Financial & Logistics Summary -->
+<div class="p-space-md bg-surface-container rounded-lg space-y-space-xs">
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Tiền hàng chưa thuế:</span>
+<span class="font-code-sm text-code-sm text-on-surface font-medium">1,240,000,000 đ</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Thuế GTGT (VAT 10%):</span>
+<span class="font-code-sm text-code-sm text-on-surface font-medium">124,000,000 đ</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Địa điểm giao dự kiến:</span>
+<span class="font-code-sm text-code-sm text-secondary-container font-semibold">Cửa Tiếp Nhận Inbound Dock C02</span>
+</div>
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Hạn giao hàng yêu cầu:</span>
+<span class="font-code-sm text-code-sm text-error font-bold">31/10/2024 (7 Ngày)</span>
+</div>
+<div class="pt-2 border-t border-outline-variant/30 flex justify-between items-baseline">
+<span class="font-label-lg text-label-lg font-bold text-primary">TỔNG GIÁ TRỊ PO:</span>
+<span class="font-headline-md text-headline-md font-bold text-primary">1,364,000,000 đ</span>
+</div>
+</div>
+<!-- Action Trigger Buttons -->
+<div class="space-y-space-xs pt-space-xs">
+<button class="w-full h-10 rounded-lg bg-primary text-on-primary hover:bg-secondary font-label-lg text-label-lg font-bold flex items-center justify-center gap-space-xs shadow-sm transition-all active:scale-[0.98]" id="approveDraftBtn">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+<span>Phê Duyệt &amp; Gửi PO Điện Tử (EDI / NCC)</span>
+</button>
+<div class="grid grid-cols-2 gap-space-xs">
+<button class="h-8 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md font-semibold flex items-center justify-center gap-1 transition-colors">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+<span>Chỉnh Sửa Điều Khoản</span>
+</button>
+<button class="h-8 rounded-lg bg-error-container/40 hover:bg-error-container text-on-error-container font-label-md text-label-md font-semibold flex items-center justify-center gap-1 transition-colors">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>Hủy Dự Thảo PO</span>
+</button>
+</div>
+</div>
+<!-- Human Sign-Off Telemetry -->
+<div class="text-center font-code-sm text-[11px] text-on-surface-variant pt-1">
+          Người đề xuất: <span class="font-semibold text-on-surface">Nguyễn Văn Cường (Thủ kho)</span> · Phê duyệt quyền: <span class="text-primary font-semibold">Giám Đốc Chuỗi Cung Ứng KCN</span>
+</div>
+</div>
+</div>
+<!-- Bottom Contextual Intelligence: Dynamic Consumption Velocity Visualizer -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-md">
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">show_chart</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-primary">Biểu Đồ Vận Tốc Tiêu Hao &amp; Mô Phỏng Nguy Cơ Đứt Gãy Chuỗi Cung Ứng (7 Ngày Tiếp Theo)</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Dữ liệu telemetry đối chiếu giữa tốc độ tiêu hao thực tế của dây chuyền và lượng hàng tồn kho dự phóng nếu không cấp PO kịp thời.</p>
+</div>
+</div>
+<div class="flex items-center gap-space-md font-code-sm text-code-sm">
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-3 rounded-sm bg-primary"></span>
+<span class="text-on-surface">Mức tồn kho an toàn</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-3 rounded-sm bg-error"></span>
+<span class="text-on-surface">Khu vực báo động đứt hàng</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-3 rounded-sm bg-secondary-container"></span>
+<span class="text-on-surface">Dự kiến PO-091 bù kho</span>
+</div>
+</div>
+</div>
+<!-- Compact Inline Visual Sparkline / Bar Visualization -->
+<div class="h-32 w-full bg-surface-container-low rounded-lg p-space-md flex flex-col justify-between">
+<!-- SVG Chart Visualization -->
+<svg class="w-full h-24 overflow-visible" fill="none" preserveaspectratio="none" viewbox="0 0 1000 80">
+<!-- Safety Line Guide -->
+<line class="text-on-tertiary-container/40" stroke="currentColor" stroke-dasharray="4 4" stroke-width="1.5" x1="0" x2="1000" y1="45" y2="45"></line>
+<text class="text-on-tertiary-container font-code-sm text-[10px]" fill="currentColor" x="10" y="40">Ngưỡng ROP An Toàn (Safety Stock Line)</text>
+<!-- Critical zero line -->
+<line class="text-error/30" stroke="currentColor" stroke-width="1" x1="0" x2="1000" y1="75" y2="75"></line>
+<text class="text-error font-code-sm text-[10px]" fill="currentColor" x="10" y="72">0 Tồn Kho (Đình Trệ Dây Chuyền)</text>
+<!-- Depletion curve without PO (dropping to zero in 2 days) -->
+<path class="text-error" d="M 0 50 Q 200 60, 320 75 L 1000 75" fill="none" stroke="currentColor" stroke-width="2.5"></path>
+<!-- Recovery curve with Auto-PO approval (inbound delivery on day 5) -->
+<path class="text-secondary-container" d="M 0 50 Q 200 60, 320 70 L 480 70 L 500 15 L 1000 20" fill="none" stroke="currentColor" stroke-dasharray="2 2" stroke-width="2.5"></path>
+<!-- Day markers points -->
+<circle class="text-primary" cx="0" cy="50" fill="currentColor" r="4"></circle>
+<circle class="text-error" cx="160" cy="58" fill="currentColor" r="3.5"></circle>
+<circle class="text-error animate-ping" cx="320" cy="70" fill="currentColor" r="4.5"></circle>
+<circle class="text-secondary-container" cx="500" cy="15" fill="currentColor" r="4.5"></circle>
+</svg>
+<div class="flex justify-between items-center font-code-sm text-code-sm text-on-surface-variant pt-space-xs border-t border-outline-variant/20">
+<span>Hôm nay (24/10) - 2 bộ</span>
+<span>Ngày mai (25/10) - 1 bộ</span>
+<span class="text-error font-bold">26/10 (Chạm đáy 0)</span>
+<span>27/10</span>
+<span>28/10</span>
+<span class="text-secondary-container font-bold">31/10 (Inbound PO-091 cập cảng: +20 bộ)</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Dynamic Notification Toast Trigger (Hidden by default, used for interaction) -->
+<div class="fixed bottom-6 right-6 bg-surface-container-highest text-on-surface border-l-4 border-secondary px-space-md py-space-sm rounded-lg shadow-xl hidden flex items-center gap-space-sm z-50 transition-all" id="toastNotification">
+<span class="material-symbols-outlined text-secondary text-[22px]">verified</span>
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg font-bold">Thành Công</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant" id="toastMessage">Đã kích hoạt quét thuật toán toàn bộ 14,200 ô Bin.</span>
+</div>
+</div>
+<script>
+    // Micro-interactions for Enterprise Logistics Console
+    const triggerAlgorithmBtn = document.getElementById('triggerAlgorithmBtn');
+    const approveDraftBtn = document.getElementById('approveDraftBtn');
+    const toast = document.getElementById('toastNotification');
+    const toastMessage = document.getElementById('toastMessage');
+
+    function showToast(msg) {
+      if (!toast) return;
+      toastMessage.textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 4000);
+    }
+
+    if (triggerAlgorithmBtn) {
+      triggerAlgorithmBtn.addEventListener('click', () => {
+        triggerAlgorithmBtn.disabled = true;
+        const icon = triggerAlgorithmBtn.querySelector('.material-symbols-outlined');
+        if (icon) icon.classList.add('animate-spin');
+        
+        setTimeout(() => {
+          if (icon) icon.classList.remove('animate-spin');
+          triggerAlgorithmBtn.disabled = false;
+          showToast('Hoàn tất quét ROP AI! Đã cập nhật lại vận tốc tiêu hao 17 mặt hàng.');
+        }, 1200);
+      });
+    }
+
+    if (approveDraftBtn) {
+      approveDraftBtn.addEventListener('click', () => {
+        showToast('Đã phê duyệt PO-DRAFT-202410-091 và chuyển giao diện EDI đến Siemens AG Vietnam!');
+        approveDraftBtn.innerHTML = '<span class="material-symbols-outlined text-[20px]">done_all</span><span>Đã Phê Duyệt & Gửi EDI</span>';
+        approveDraftBtn.classList.remove('bg-primary', 'hover:bg-secondary');
+        approveDraftBtn.classList.add('bg-surface-container-high', 'text-secondary-container', 'cursor-default');
+        approveDraftBtn.disabled = true;
+      });
+    }
+  </script>
+</div></main></div></body></html>

@@ -1,0 +1,122 @@
+@using System.Security.Claims
+@{
+    var title = ViewData["Title"] ?? "Tổng quan";
+    var today = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7));
+    var dashboardPage = ViewContext.RouteData.Values["controller"]?.ToString() == "Home"
+        && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
+    var productListPage = ViewContext.RouteData.Values["controller"]?.ToString() == "Products"
+        && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1e3a8a" />
+    <title>@title · QuanLyKhoKCN Enterprise WMS</title>
+
+    <partial name="_ThemeFonts" />
+    <link rel="stylesheet" href="~/css/tailwind.generated.css" asp-append-version="true" />
+
+    <!-- Bootstrap 5 CSS -->
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+
+    <!-- Application Design System CSS -->
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme-tokens.generated.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/enterprise-theme.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="enterprise-wms-body bg-surface font-body-md text-on-surface antialiased">
+    <!-- Accessibility Skip Link -->
+    <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
+
+    <!-- Enterprise Sidebar Navigation -->
+    <partial name="_Sidebar" />
+
+    <!-- Main Content Area -->
+    <div class="enterprise-main-layout">
+        <!-- Top Sticky Header -->
+        <partial name="_Header" />
+
+        <!-- Page Body Container -->
+        <main class="page-viewport-container @(dashboardPage ? "dashboard-viewport" : "")" id="main-content" tabindex="-1">
+            <!-- Breadcrumb Navigation -->
+            @if (!dashboardPage && !productListPage)
+            {
+                <partial name="_Breadcrumb" />
+            }
+
+            <!-- Global Toast / TempData Alerts -->
+            @if (TempData["Success"] is string success)
+            {
+                <div class="alert alert-success alert-dismissible fade show enterprise-alert" role="status">
+                    <span class="material-symbols-outlined alert-icon">check_circle</span>
+                    <div class="alert-content">@success</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
+                </div>
+            }
+            @if (TempData["Error"] is string error)
+            {
+                <div class="alert alert-danger alert-dismissible fade show enterprise-alert" role="alert">
+                    <span class="material-symbols-outlined alert-icon">error</span>
+                    <div class="alert-content">@error</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
+                </div>
+            }
+
+            <!-- Render Specific View Body -->
+            @RenderBody()
+        </main>
+
+        <!-- Enterprise Footer -->
+        <footer class="enterprise-footer">
+            <div class="footer-left">
+                <span>© @today.Year QuanLyKhoKCN · Enterprise WMS</span>
+                <span class="footer-dot-sep">·</span>
+                <span>Hệ thống Quản lý Kho Công Nghiệp</span>
+            </div>
+            <div class="footer-right">
+                <a asp-controller="Home" asp-action="Privacy" class="footer-link">Bảo mật thông tin</a>
+                <span class="footer-dot-sep">·</span>
+                <span class="text-muted small">Cập nhật: @today.ToString("dd/MM/yyyy HH:mm")</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Future Feature Modal for GĐ6, GĐ7, GĐ8 placeholders -->
+    <div class="modal fade" id="futureFeatureModal" tabindex="-1" aria-labelledby="futureFeatureModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title d-flex align-items-center gap-2 fw-bold text-navy" id="futureFeatureModalLabel">
+                        <span class="material-symbols-outlined text-primary">engineering</span>
+                        <span id="featureModalTitle">Tính năng phân hệ</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body py-4 text-center">
+                    <div class="modal-feature-icon-circle mb-3 mx-auto">
+                        <span class="material-symbols-outlined fs-1 text-primary">schedule</span>
+                    </div>
+                    <h6 class="fw-semibold text-dark mb-2" id="featureModalHeadline">Đang hoàn thiện theo lộ trình</h6>
+                    <p class="text-muted small mb-0 px-3" id="featureModalDescription">
+                        Phân hệ này được thiết kế theo kiến trúc chuẩn Enterprise WMS và đang nằm trong kế hoạch triển khai của giai đoạn tiếp theo.
+                    </p>
+                </div>
+                <div class="modal-footer border-top-0 pt-0 justify-content-center">
+                    <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Đã hiểu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core Scripts -->
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,22 @@
+@model CatalogListViewModel
+@{ ViewData["Title"] = CatalogNames.Label(Model.Kind); }
+<div class="page-heading"><div><span class="eyebrow">DỮ LIỆU DANH MỤC</span><h1>@ViewData["Title"]</h1><p>Thông tin dùng chung cho sản phẩm và chứng từ kho.</p></div>
+@if (Model.CanManage) { <a asp-action="Create" asp-route-kind="@Model.Kind" class="btn btn-primary">+ Thêm mới</a> }</div>
+<div class="catalog-tabs" aria-label="Nhóm danh mục">
+@foreach (var kind in Enum.GetValues<CatalogKind>()) { <a asp-action="Index" asp-route-kind="@kind" class="btn @(kind == Model.Kind ? "btn-primary" : "btn-light")" aria-current="@(kind == Model.Kind ? "page" : null)">@CatalogNames.Label(kind)</a> }
+</div>
+<section class="surface-card"><div class="table-toolbar"><form method="get" asp-action="Index" class="filter-form" role="search">
+<input name="kind" value="@Model.Kind" type="hidden" />
+<div class="filter-search"><label for="search" class="form-label">Tìm theo mã hoặc tên</label><input id="search" name="search" value="@Model.Search" class="form-control" type="search" maxlength="200" /></div>
+<div class="filter-select"><label for="active" class="form-label">Trạng thái</label><select id="active" name="active" class="form-select"><option value="">Tất cả trạng thái</option><option value="true" selected="@(Model.Active == true)">Đang sử dụng</option><option value="false" selected="@(Model.Active == false)">Ngừng sử dụng</option></select></div>
+@if (Model.Kind == CatalogKind.Locations) { <div class="filter-select"><label for="warehouseId" class="form-label">Kho hàng</label><select id="warehouseId" name="warehouseId" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name", Model.WarehouseId))" class="form-select"><option value="">Tất cả kho</option></select></div> }
+<button class="btn btn-primary" type="submit">Tìm kiếm</button><a asp-action="Index" asp-route-kind="@Model.Kind" class="btn btn-light">Đặt lại</a></form></div>
+@if (Model.Results.Items.Count == 0) { <div class="empty-state"><span class="empty-state-icon" aria-hidden="true">▦</span><h2>Chưa có dữ liệu phù hợp</h2><p>Thêm dữ liệu mới hoặc thay đổi từ khóa và bộ lọc.</p></div> }
+else
+{
+<div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Mã</th><th>Tên</th><th>Thông tin bổ sung</th><th>Trạng thái</th>@if (Model.CanManage) { <th class="text-end">Thao tác</th> }</tr></thead><tbody>
+@foreach (var row in Model.Results.Items) { <tr><td><strong>@row.Code</strong></td><td>@row.Name</td><td class="catalog-description">@(row.Extra ?? "—")</td><td><span class="status-badge @(row.Active ? "status-active" : "status-inactive")">@(row.Active ? "Đang sử dụng" : "Ngừng sử dụng")</span></td>@if (Model.CanManage) { <td class="text-end"><a asp-action="Edit" asp-route-id="@row.Id" asp-route-kind="@Model.Kind" class="btn btn-light btn-sm">Chỉnh sửa</a></td> }</tr> }
+</tbody></table></div>
+}
+<partial name="_CatalogPagination" model="new PaginationViewModel(Model.Results.Page, Model.Results.TotalPages, Model.Results.TotalCount)" />
+</section>

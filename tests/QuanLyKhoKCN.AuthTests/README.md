@@ -1,0 +1,21 @@
+# Kiểm thử Identity và phân quyền
+
+Đây là project console .NET 10, không thêm test framework hoặc NuGet package ngoài dependency của ứng dụng.
+
+Chạy từ thư mục gốc, bằng tài khoản Windows có quyền tạo/xóa database trên SQL Server Express cục bộ:
+
+```powershell
+dotnet restore tests/QuanLyKhoKCN.AuthTests/QuanLyKhoKCN.AuthTests.csproj --locked-mode
+dotnet build tests/QuanLyKhoKCN.AuthTests/QuanLyKhoKCN.AuthTests.csproj --configuration Release --no-restore --warnaserror
+dotnet tests/QuanLyKhoKCN.AuthTests/bin/Release/net10.0/QuanLyKhoKCN.AuthTests.dll --isolated-database
+```
+
+Chương trình đọc cấu hình kết nối hiện có từ User Secrets/môi trường để xác định SQL Server, sau đó luôn thay tên database bằng `QuanLyKhoKCN_AuthTests_<GUID32>`. Chỉ chấp nhận máy chủ Windows cục bộ và Windows Authentication. Tên tạm phải khớp regex chính xác và khác `QuanLyKhoKCN` trước khi tạo/xóa.
+
+Migration đã có được áp dụng vào database tạm. Tài khoản và mật khẩu kiểm thử được sinh ngẫu nhiên trong bộ nhớ. Bộ thử chạy ứng dụng thật bằng Kestrel trên cổng localhost tạm, kiểm tra HTTP, cookie, anti-forgery và các thay đổi Identity. Tiến trình con chỉ nhận kết nối tạm qua môi trường, không truyền mật khẩu trên dòng lệnh hoặc ghi tệp. Database ứng dụng không nhận fixture kiểm thử.
+
+Các nhóm kiểm tra gồm khởi tạo Admin/vai trò và chạy lặp, quyền tại service/controller, đăng nhập ba vai trò, lỗi đăng nhập chung, cookie an toàn, CSRF, quản lý tài khoản, email trùng, mật khẩu yếu, vai trò không hợp lệ, concurrency stamp, reset/đổi mật khẩu, thu hồi phiên, khóa đăng nhập, tài khoản nhiều vai trò, redirect nội bộ và logout POST. Nhật ký được kiểm tra không chứa mật khẩu/hash.
+
+Kết quả đã chạy ngày 11/11/2026: **30 nhóm đạt**, build Release **0 warning/0 error**, mã thoát `0`. Có kiểm tra hai Admin đồng thời vô hiệu hóa nhau qua service: chỉ một thao tác thành công và vẫn giữ một Admin hoạt động. Các request thật cũng kiểm tra trang tổng quan được render từ database cho cả ba vai trò. Đây là kiểm thử HTTP/tầng nghiệp vụ, không thay thế kiểm tra hình ảnh trình duyệt hoặc chứng chỉ HTTPS.
+
+Khối `finally` dừng đúng tiến trình ứng dụng vừa tạo, dispose service/connection pool rồi xóa đúng database tạm đã xác thực tên. Nếu việc dọn dẹp thất bại, chương trình trả lỗi và nêu tên database tạm để người vận hành kiểm tra; không chuyển sang xóa database khác.

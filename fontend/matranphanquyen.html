@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+
+<html lang="vi"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-primary-fixed": "#00164e", "on-primary": "#ffffff", "error": "#ba1a1a", "surface": "#f8f9ff", "primary-container": "#1e3a8a", "surface-container-highest": "#d5e3fc", "inverse-on-surface": "#eaf1ff", "on-error-container": "#93000a", "tertiary-fixed": "#ffdcc3", "surface-bright": "#f8f9ff", "on-error": "#ffffff", "outline": "#757682", "on-background": "#0d1c2e", "on-primary-fixed-variant": "#264191", "secondary": "#0051d5", "on-tertiary-container": "#fc922b", "outline-variant": "#c5c5d3", "on-secondary-container": "#fefcff", "on-secondary": "#ffffff", "on-tertiary-fixed": "#2f1500", "on-primary-container": "#90a8ff", "on-secondary-fixed": "#00174b", "primary": "#00236f", "secondary-fixed": "#dbe1ff", "tertiary-fixed-dim": "#ffb77d", "surface-container-low": "#eff4ff", "tertiary-container": "#653400", "surface-container-lowest": "#ffffff", "on-tertiary": "#ffffff", "primary-fixed": "#dce1ff", "surface-container": "#e6eeff", "background": "#f8f9ff", "on-tertiary-fixed-variant": "#6e3900", "error-container": "#ffdad6", "surface-dim": "#ccdbf3", "secondary-container": "#316bf3", "surface-tint": "#4059aa", "primary-fixed-dim": "#b6c4ff", "inverse-primary": "#b6c4ff", "on-surface": "#0d1c2e", "on-surface-variant": "#444651", "secondary-fixed-dim": "#b4c5ff", "tertiary": "#442100", "surface-container-high": "#dce9ff", "surface-variant": "#d5e3fc", "on-secondary-fixed-variant": "#003ea8", "inverse-surface": "#233144" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "margin-mobile": "0.75rem", "gutter": "1rem", "space-xl": "1.5rem", "space-lg": "1rem", "margin": "1.5rem", "space-sm": "0.5rem", "gutter-dense": "0.5rem", "space-md": "0.75rem", "space-xs": "0.25rem" }, "fontFamily": { "display-lg-mobile": ["Inter"], "body-md": ["Inter"], "label-lg": ["Inter"], "headline-md": ["Inter"], "body-sm": ["Inter"], "headline-sm": ["Inter"], "label-md": ["Inter"], "body-lg": ["Inter"], "display-lg": ["Inter"], "code-sm": ["JetBrains Mono"], "code-md": ["JetBrains Mono"], "headline-lg": ["Inter"] }, "fontSize": { "display-lg-mobile": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700"}], "body-md": ["13px", {"lineHeight": "18px", "fontWeight": "400"}], "label-lg": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600"}], "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}], "body-sm": ["12px", {"lineHeight": "16px", "fontWeight": "400"}], "headline-sm": ["16px", {"lineHeight": "24px", "fontWeight": "600"}], "label-md": ["11px", {"lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "500"}], "body-lg": ["15px", {"lineHeight": "22px", "fontWeight": "400"}], "display-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}], "code-sm": ["11px", {"lineHeight": "14px", "fontWeight": "400"}], "code-md": ["12px", {"lineHeight": "16px", "fontWeight": "500"}], "headline-lg": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600"}] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between select-none"><div class="flex flex-col"><div class="h-16 px-space-lg flex items-center gap-space-sm bg-primary-container text-on-primary shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><span class="material-symbols-outlined text-[24px]">warehouse</span><div class="flex flex-col"><span class="font-headline-sm text-headline-sm leading-tight font-bold tracking-tight text-on-primary">QuanLyKhoKCN</span><span class="font-code-sm text-code-sm uppercase tracking-wider text-on-primary-container">Enterprise WMS</span></div></div><div class="px-space-md py-space-sm"><div class="px-space-sm py-space-xs font-label-md text-label-md uppercase tracking-wider text-outline">Hệ thống quản lý</div></div><nav class="flex flex-col gap-space-xs px-space-sm overflow-y-auto max-h-[calc(100vh-140px)]" data-active-classes="bg-primary-container text-on-primary font-semibold"><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="tong-quan" href="#">1. Tổng quan</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="quan-ly-san-pham" href="#">2. Quản lý sản phẩm</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="nhap-kho" href="#">3. Nhập kho</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="xuat-kho" href="#">4. Xuất kho</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="ton-kho" href="#">5. Tồn kho</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="nha-cung-cap" href="#">6. Nhà cung cấp</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="bao-cao-thong-ke" href="#">7. Báo cáo &amp; Thống kê</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="in-quet-barcode-qr" href="#">8. In &amp; Quét Barcode/QR</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="yeu-cau-cap-phat" href="#">9. Yêu cầu cấp phát</a><a class="flex items-center px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md font-medium" data-path="nhat-ky-hoat-dong" href="#">10. Nhật ký hoạt động</a><a class="flex items-center px-space-md py-space-sm rounded-lg bg-primary-container text-on-primary transition-colors font-body-md text-body-md font-semibold" data-path="quan-ly-nguoi-dung" href="#">11. Quản lý người dùng</a></nav></div><div class="p-space-sm bg-surface-container-low"><a class="flex items-center px-space-md py-space-sm rounded-lg text-error hover:bg-error-container hover:text-on-error-container transition-colors font-body-md text-body-md font-semibold" data-path="dang-xuat" href="#">12. Đăng xuất</a></div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-xl"><div class="flex items-center gap-space-lg"><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-high"><span class="w-2.5 h-2.5 rounded-full bg-[#16a34a] animate-pulse"></span><span class="font-code-sm text-code-sm font-medium text-on-surface-variant">SQL Server: ONLINE</span></div><div class="hidden md:flex items-center gap-space-xs font-body-sm text-body-sm text-on-surface-variant"><span class="text-outline">Hệ thống</span><span class="material-symbols-outlined text-[14px] text-outline">chevron_right</span><span class="font-medium text-primary">Phân quyền</span><span class="material-symbols-outlined text-[14px] text-outline">chevron_right</span><span class="font-semibold text-on-surface">Quản lý người dùng</span></div><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-3 text-on-surface-variant text-[20px]">barcode_scanner</span><input class="w-80 pl-10 pr-4 py-1.5 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all" placeholder="Tra cứu tài khoản, mã nhân viên, vai trò..." type="text"/></div></div><div class="flex items-center gap-space-lg"><button class="relative p-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span></button><div class="h-6 w-[1px] bg-surface-container-highest"></div><div class="flex items-center gap-space-md"><div class="text-right"><div class="font-label-lg text-label-lg text-on-surface leading-tight">Nguyễn Văn Cường</div><div class="font-code-sm text-code-sm text-on-surface-variant">Thủ kho / Admin</div></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="w-full pt-16 bg-surface px-space-xl py-space-lg flex-1"><div class="flex flex-col w-full">
+<!-- Top Command Header & Breadcrumb -->
+<div class="flex flex-col gap-space-sm mb-space-lg">
+<!-- Breadcrumb Bar -->
+<div class="flex items-center gap-space-xs font-body-sm text-body-sm text-outline">
+<a class="hover:text-primary transition-colors flex items-center gap-space-xs" href="#">
+<span class="material-symbols-outlined text-[16px]">home</span>
+<span>Trang chủ</span>
+</a>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span>Hệ thống &amp; Bảo mật</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<a class="hover:text-primary transition-colors" href="#">Quản lý Người dùng &amp; RBAC</a>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span class="font-semibold text-primary">Ma trận phân quyền vai trò (Matrix View)</span>
+</div>
+<!-- Title & Action Command Area -->
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-space-md">
+<div class="flex flex-col">
+<div class="flex items-center gap-space-md flex-wrap">
+<h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">Ma Trận Phân Quyền Vai Trò (RBAC &amp; Claims Matrix)</h1>
+<span class="px-space-sm py-0.5 rounded-full bg-surface-container-high text-primary font-code-sm text-code-sm font-semibold flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[14px] text-secondary">verified_user</span>
+            ASP.NET Core Identity &amp; Role-Based Access Control • Granular Claims ISO/IEC 27001
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+          Thiết lập giới hạn đặc quyền, ngăn chặn xung đột lợi ích (Separation of Duties - SOD) trên cụm cơ sở dữ liệu WMS KCN.
+        </p>
+</div>
+<!-- Action Button Group -->
+<div class="flex items-center gap-space-xs flex-wrap">
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest hover:bg-surface-container text-on-surface font-body-sm text-body-sm font-medium flex items-center gap-space-xs transition-colors shadow-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">file_download</span>
+<span>Xuất file (.xlsx)</span>
+</button>
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest hover:bg-surface-container text-on-surface font-body-sm text-body-sm font-medium flex items-center gap-space-xs transition-colors shadow-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">content_copy</span>
+<span>Sao chép Vai trò (Clone)</span>
+</button>
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest hover:bg-surface-container text-on-surface font-body-sm text-body-sm font-medium flex items-center gap-space-xs transition-colors shadow-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">history</span>
+<span>Lịch sử biến động (Audit)</span>
+</button>
+<button class="h-8 px-space-md rounded-lg bg-primary-container hover:bg-primary text-on-primary font-body-sm text-body-sm font-semibold flex items-center gap-space-xs transition-colors shadow-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">add_moderator</span>
+<span>+ Tạo Vai Trò Mới (F2)</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Primary Sub-Navigation Tabs -->
+<div class="flex items-center gap-space-xs bg-surface-container-low p-space-xs rounded-xl mb-space-md max-w-fit">
+<a class="px-space-md py-1.5 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors font-medium" href="#">
+      1. Danh sách Người dùng (42)
+    </a>
+<a class="px-space-md py-1.5 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors font-medium" href="#">
+      2. Quản lý Vai trò &amp; Nhóm quyền (6)
+    </a>
+<a class="px-space-md py-1.5 rounded-lg font-body-sm text-body-sm bg-surface-container-lowest text-primary shadow-sm font-semibold flex items-center gap-space-xs" href="#">
+<span class="material-symbols-outlined text-[16px]">grid_view</span>
+<span>3. Ma trận Quyền hạn RBAC (Matrix View)</span>
+</a>
+<a class="px-space-md py-1.5 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors font-medium" href="#">
+      4. Lịch sử Cấp quyền &amp; Audit Logs
+    </a>
+</div>
+<!-- Control & Filter Toolbar Card -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md mb-space-md shadow-sm flex flex-col gap-space-md">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<!-- Search Input -->
+<div class="relative flex-1 max-w-xl">
+<span class="material-symbols-outlined absolute left-3 top-2 text-outline text-[18px]">search</span>
+<input class="w-full h-8 pl-9 pr-3 rounded-lg bg-surface-container-low font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest focus:shadow-[0_0_0_2px_rgba(0,81,213,0.3)] transition-all" id="matrix-search" placeholder="Tìm kiếm hành động, quyền hạn, claims (VD: Nhập kho, Xuất âm, FIFO, In tem)..." type="text"/>
+</div>
+<!-- View Options & Mode -->
+<div class="flex items-center gap-space-md flex-wrap">
+<div class="flex items-center bg-surface-container-low rounded-lg p-0.5">
+<button class="px-space-sm py-1 rounded font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" id="btn-collapse" type="button">
+            Thu gọn Module
+          </button>
+<button class="px-space-sm py-1 rounded bg-surface-container-lowest text-primary shadow-xs font-label-md text-label-md font-semibold transition-colors" id="btn-expand" type="button">
+            Mở rộng tất cả (26 Quyền)
+          </button>
+</div>
+<div class="h-4 w-[1px] bg-surface-container-highest hidden sm:block"></div>
+<div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-secondary">filter_alt</span>
+<span>Hiển thị: <strong>6 / 6</strong> vai trò</span>
+</div>
+</div>
+</div>
+<!-- Role Filter Chips & Matrix Legend Strip -->
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-space-sm pt-space-xs">
+<!-- Role Toggle Chips -->
+<div class="flex items-center gap-space-xs flex-wrap">
+<span class="font-label-md text-label-md text-outline uppercase tracking-wider mr-1">Bộ lọc vai trò:</span>
+<span class="px-space-sm py-1 rounded-full bg-primary-container text-on-primary font-code-sm text-code-sm font-medium flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[14px]">shield_person</span>
+          SuperAdmin
+        </span>
+<span class="px-space-sm py-1 rounded-full bg-surface-container text-on-surface font-code-sm text-code-sm font-medium flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[14px]">warehouse</span>
+          Thủ kho trưởng
+        </span>
+<span class="px-space-sm py-1 rounded-full bg-surface-container text-on-surface font-code-sm text-code-sm font-medium flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[14px]">receipt_long</span>
+          Kế toán kho
+        </span>
+<span class="px-space-sm py-1 rounded-full bg-surface-container text-on-surface font-code-sm text-code-sm font-medium flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[14px]">fact_check</span>
+          Kỹ sư KCS &amp; Kiểm kê
+        </span>
+<span class="px-space-sm py-1 rounded-full bg-surface-container text-on-surface font-code-sm text-code-sm font-medium flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[14px]">precision_manufacturing</span>
+          Quản lý Phân xưởng
+        </span>
+<span class="px-space-sm py-1 rounded-full bg-surface-container text-on-surface font-code-sm text-code-sm font-medium flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[14px]">barcode_scanner</span>
+          Nhân viên RFID / Picking
+        </span>
+</div>
+<!-- Legend Indicator Badges -->
+<div class="flex items-center gap-space-md flex-wrap font-label-md text-label-md">
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="w-4 h-4 rounded bg-primary text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[12px]">check</span>
+</span>
+<span>Toàn quyền (Full)</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="w-4 h-4 rounded bg-secondary-fixed text-primary flex items-center justify-center font-bold text-[10px]">
+            R
+          </span>
+<span>Có điều kiện (Scoped/Read)</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="w-4 h-4 rounded bg-surface-container-high text-outline flex items-center justify-center">
+<span class="material-symbols-outlined text-[12px]">close</span>
+</span>
+<span>Nghiêm cấm (Denied)</span>
+</div>
+<div class="flex items-center gap-1.5 text-tertiary-container font-semibold">
+<span class="w-4 h-4 rounded bg-tertiary-fixed text-tertiary flex items-center justify-center font-bold text-[11px]">
+            !
+          </span>
+<span>Xung đột SOD (Nhạy cảm)</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Interactive High-Density RBAC Grid Container -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden mb-space-lg">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse min-w-[1240px]">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant font-label-md text-label-md uppercase tracking-wider select-none">
+<!-- Sticky Module & Actions Left Column -->
+<th class="py-space-md px-space-lg w-[380px] sticky left-0 bg-surface-container-low z-20 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+              Phân hệ chức năng &amp; Claims vận hành
+            </th>
+<!-- Role Column 1 -->
+<th class="py-space-md px-space-md w-[145px] text-center bg-primary-container text-on-primary">
+<div class="flex flex-col items-center">
+<span class="font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">shield</span> SuperAdmin
+                </span>
+<span class="font-code-sm text-code-sm text-on-primary-container">42/42 quyền (100%)</span>
+</div>
+</th>
+<!-- Role Column 2 -->
+<th class="py-space-md px-space-md w-[145px] text-center">
+<div class="flex flex-col items-center">
+<span class="font-bold text-on-surface">Thủ kho trưởng</span>
+<span class="font-code-sm text-code-sm text-outline">34/42 quyền (81%)</span>
+</div>
+</th>
+<!-- Role Column 3 -->
+<th class="py-space-md px-space-md w-[145px] text-center">
+<div class="flex flex-col items-center">
+<span class="font-bold text-on-surface">Kế toán kho</span>
+<span class="font-code-sm text-code-sm text-outline">28/42 quyền (67%)</span>
+</div>
+</th>
+<!-- Role Column 4 -->
+<th class="py-space-md px-space-md w-[145px] text-center">
+<div class="flex flex-col items-center">
+<span class="font-bold text-on-surface">Kỹ sư KCS</span>
+<span class="font-code-sm text-code-sm text-outline">21/42 quyền (50%)</span>
+</div>
+</th>
+<!-- Role Column 5 -->
+<th class="py-space-md px-space-md w-[145px] text-center">
+<div class="flex flex-col items-center">
+<span class="font-bold text-on-surface">QL Phân xưởng</span>
+<span class="font-code-sm text-code-sm text-outline">14/42 quyền (33%)</span>
+</div>
+</th>
+<!-- Role Column 6 -->
+<th class="py-space-md px-space-md w-[145px] text-center">
+<div class="flex flex-col items-center">
+<span class="font-bold text-on-surface">NV RFID/Pick</span>
+<span class="font-code-sm text-code-sm text-outline">9/42 quyền (21%)</span>
+</div>
+</th>
+</tr>
+</thead>
+<tbody class="font-body-sm text-body-sm divide-y-0 text-on-surface">
+<!-- MODULE 1: QUẢN LÝ DANH MỤC & VẬT TƯ -->
+<tr class="bg-surface-container font-headline-sm text-headline-sm font-semibold text-primary">
+<td class="py-2.5 px-space-lg sticky left-0 z-10 bg-surface-container flex items-center justify-between" colspan="7">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">inventory_2</span>
+<span class="text-[13px] tracking-wide uppercase">PHÂN HỆ 1: QUẢN LÝ DANH MỤC &amp; VẬT TƯ (SKU &amp; BARCODE)</span>
+</div>
+<span class="font-code-sm text-code-sm font-normal text-on-surface-variant lowercase">module.sku.catalog</span>
+</td>
+</tr>
+<!-- 1.1 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">1.1 Xem danh mục sản phẩm, cấu trúc vị trí kệ (Bin/Rack)</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Catalog.Read</div>
+</div>
+</div>
+</td>
+<!-- SA -->
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+</td>
+<!-- TK -->
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+</td>
+<!-- KT -->
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+</td>
+<!-- KCS -->
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</span>
+</td>
+<!-- QL PX -->
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-secondary-fixed text-primary items-center justify-center font-bold text-[11px]" title="Chỉ xem SKU vật tư phân xưởng quản lý">
+                R*
+              </span>
+</td>
+<!-- RFID -->
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-secondary-fixed text-primary items-center justify-center font-bold text-[11px]" title="Chỉ đọc mã vị trí và barcode">
+                R
+              </span>
+</td>
+</tr>
+<!-- 1.2 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">1.2 Thêm mới SKU &amp; Thiết lập định mức tồn an toàn (Min-Max)</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Catalog.CreateThreshold</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+</tr>
+<!-- 1.3 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">1.3 Chỉnh sửa thông số kỹ thuật, quy cách đóng gói &amp; giá vốn</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Catalog.UpdateFinancialParams</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-secondary-fixed text-primary items-center justify-center font-bold text-[11px]" title="Chỉ sửa quy cách đóng thùng, không sửa giá">
+                R*
+              </span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+</tr>
+<!-- 1.4 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-error flex items-center gap-1">
+<span>1.4 Xóa vĩnh viễn SKU khỏi hệ thống dữ liệu</span>
+<span class="px-1.5 py-0.2 rounded bg-error-container text-on-error-container font-code-sm text-[10px]">Restricted</span>
+</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Catalog.HardDelete</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 1.5 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">1.5 Tạo &amp; In tem nhãn Barcode / QR Code GS1-128</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Catalog.PrintTagGS1</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+</tr>
+<!-- MODULE 2: NGHIỆP VỤ NHẬP KHO -->
+<tr class="bg-surface-container font-headline-sm text-headline-sm font-semibold text-primary">
+<td class="py-2.5 px-space-lg sticky left-0 z-10 bg-surface-container flex items-center justify-between" colspan="7">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">input</span>
+<span class="text-[13px] tracking-wide uppercase">PHÂN HỆ 2: NGHIỆP VỤ NHẬP KHO (INBOUND LOGISTICS)</span>
+</div>
+<span class="font-code-sm text-code-sm font-normal text-on-surface-variant lowercase">module.inbound.ops</span>
+</td>
+</tr>
+<!-- 2.1 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">2.1 Lập phiếu nhập kho tạm tính (Draft PNK) &amp; Tiếp nhận xe tải</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Inbound.DraftCreate</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+</tr>
+<!-- 2.2 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">2.2 Kiểm tra chất lượng KCS, ký xác nhận lô hàng đạt chuẩn AQL</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Inbound.QualityInspect</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+</tr>
+<!-- 2.3 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">2.3 Phê duyệt nhập kho &amp; Tăng tồn thẻ kho (ACID Lock Transaction)</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Inbound.ApproveStockIn</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 2.4 - SOD Warning -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-tertiary-container flex items-center gap-1.5 font-semibold">
+<span class="w-4 h-4 rounded-full bg-tertiary-fixed text-tertiary flex items-center justify-center text-[10px]">!</span>
+<span>2.4 Hủy / Hoàn tác phiếu nhập kho đã hạch toán sổ cái (Rollback)</span>
+</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Inbound.RevertPostedEntry</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<!-- SOD Conflict alert -->
+<span class="inline-flex w-6 h-6 rounded bg-tertiary-fixed text-tertiary items-center justify-center font-bold text-[11px]" title="Cần 2 chữ ký: Thủ kho và Kế toán kho trưởng">
+                2P
+              </span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-tertiary-fixed text-tertiary items-center justify-center font-bold text-[11px]" title="Cần 2 chữ ký: Thủ kho và Kế toán kho trưởng">
+                2P
+              </span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- MODULE 3: NGHIỆP VỤ XUẤT KHO -->
+<tr class="bg-surface-container font-headline-sm text-headline-sm font-semibold text-primary">
+<td class="py-2.5 px-space-lg sticky left-0 z-10 bg-surface-container flex items-center justify-between" colspan="7">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">output</span>
+<span class="text-[13px] tracking-wide uppercase">PHÂN HỆ 3: NGHIỆP VỤ XUẤT KHO (OUTBOUND LOGISTICS)</span>
+</div>
+<span class="font-code-sm text-code-sm font-normal text-on-surface-variant lowercase">module.outbound.ops</span>
+</td>
+</tr>
+<!-- 3.1 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">3.1 Tạo yêu cầu cấp phát vật tư / thiết bị dự phòng (YCCP)</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Outbound.CreateMaterialReq</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-secondary-fixed text-primary items-center justify-center font-bold text-[11px]" title="Chỉ xin cấp mẫu thí nghiệm">
+                R*
+              </span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+</tr>
+<!-- 3.2 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">3.2 Phê duyệt lệnh xuất kho &amp; Trừ tồn thẻ kho theo FIFO/FEFO</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Outbound.ApproveDispatchFIFO</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 3.3 - SOD CRITICAL -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-error flex items-center gap-1.5 font-semibold">
+<span class="w-4 h-4 rounded-full bg-error-container text-on-error-container flex items-center justify-center text-[10px]">!</span>
+<span>3.3 Cho phép xuất âm kho (Negative Stock Override) [Chỉ ca khẩn cấp]</span>
+</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Outbound.NegativeStockOverride</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 3.4 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">3.4 In phiếu xuất kho 3 liên &amp; Biên bản bàn giao ca vận hành</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Outbound.PrintPickSlip</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+</tr>
+<!-- MODULE 4: KIỂM KÊ & XỬ LÝ CHÊNH LỆCH -->
+<tr class="bg-surface-container font-headline-sm text-headline-sm font-semibold text-primary">
+<td class="py-2.5 px-space-lg sticky left-0 z-10 bg-surface-container flex items-center justify-between" colspan="7">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">difference</span>
+<span class="text-[13px] tracking-wide uppercase">PHÂN HỆ 4: KIỂM KÊ &amp; XỬ LÝ CHÊNH LỆCH TỒN KHO</span>
+</div>
+<span class="font-code-sm text-code-sm font-normal text-on-surface-variant lowercase">module.inventory.audit</span>
+</td>
+</tr>
+<!-- 4.1 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">4.1 Khởi tạo đợt kiểm kê &amp; Đóng băng số dư (Snapshot Freeze)</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Stocktake.InitiateFreeze</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 4.2 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">4.2 Quét mã đối soát thực tế qua thiết bị Zebra/RFID cầm tay</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Stocktake.ScanAuditLive</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+</tr>
+<!-- 4.3 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">4.3 Ký số biên bản chênh lệch 3 bên (Thủ kho, Kế toán, Giám đốc)</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Stocktake.DigitalSignVariance</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 4.4 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">4.4 Phê duyệt tự động điều chỉnh sổ cái &amp; Thẻ kho (F9 Execute)</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Stocktake.AutoAdjustLedger</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- MODULE 5: NHÀ CUNG CẤP & ĐƠN HÀNG PO -->
+<tr class="bg-surface-container font-headline-sm text-headline-sm font-semibold text-primary">
+<td class="py-2.5 px-space-lg sticky left-0 z-10 bg-surface-container flex items-center justify-between" colspan="7">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">local_shipping</span>
+<span class="text-[13px] tracking-wide uppercase">PHÂN HỆ 5: QUẢN LÝ NHÀ CUNG CẤP &amp; ĐƠN HÀNG PO</span>
+</div>
+<span class="font-code-sm text-code-sm font-normal text-on-surface-variant lowercase">module.procurement.vendors</span>
+</td>
+</tr>
+<!-- 5.1 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">5.1 Xem hồ sơ nhà cung cấp &amp; Điểm đánh giá SLA giao hàng</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Vendors.ViewProfileSLA</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-secondary-fixed text-primary items-center justify-center font-bold text-[11px]">R</span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+</tr>
+<!-- 5.2 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">5.2 Tạo đơn mua hàng PO &amp; Lịch hẹn giao xe tải KCN</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Vendors.CreatePOAppointment</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 5.3 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">5.3 Phê duyệt hạn mức công nợ &amp; Mở khóa giải ngân nhà cung cấp</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Vendors.ApproveCreditLine</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- MODULE 6: BÁO CÁO & THỐNG KÊ CHI PHÍ KHO -->
+<tr class="bg-surface-container font-headline-sm text-headline-sm font-semibold text-primary">
+<td class="py-2.5 px-space-lg sticky left-0 z-10 bg-surface-container flex items-center justify-between" colspan="7">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">query_stats</span>
+<span class="text-[13px] tracking-wide uppercase">PHÂN HỆ 6: BÁO CÁO &amp; THỐNG KÊ CHI PHÍ KHO</span>
+</div>
+<span class="font-code-sm text-code-sm font-normal text-on-surface-variant lowercase">module.analytics.reporting</span>
+</td>
+</tr>
+<!-- 6.1 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">6.1 Xem Dashboard KPI thời gian thực &amp; Cảnh báo tồn an toàn</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Reports.LiveDashboard</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-secondary-fixed text-primary items-center justify-center font-bold text-[11px]">R</span>
+</td>
+</tr>
+<!-- 6.2 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">6.2 Xuất báo cáo tài chính tồn kho (Sổ chi tiết TK 152 / 153)</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Reports.ExportLedger152</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 6.3 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">6.3 Trích xuất báo cáo Kiểm toán thuế &amp; Hải quan khu chế xuất</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Reports.ExportCustomsTax</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- MODULE 7: HỆ THỐNG, BẢO MẬT & AUDIT TRAIL -->
+<tr class="bg-surface-container font-headline-sm text-headline-sm font-semibold text-primary">
+<td class="py-2.5 px-space-lg sticky left-0 z-10 bg-surface-container flex items-center justify-between" colspan="7">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">admin_panel_settings</span>
+<span class="text-[13px] tracking-wide uppercase">PHÂN HỆ 7: HỆ THỐNG, BẢO MẬT &amp; AUDIT TRAIL</span>
+</div>
+<span class="font-code-sm text-code-sm font-normal text-on-surface-variant lowercase">module.security.auditcore</span>
+</td>
+</tr>
+<!-- 7.1 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">7.1 Xem nhật ký hoạt động &amp; Cryptographic Audit Log bất biến</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Security.ReadAuditTrail</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">lock</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 7.2 -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-on-surface">7.2 Quản lý tài khoản kho, reset mật khẩu nhân viên, mở khóa IP</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Security.AccountAdmin</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-secondary-fixed text-primary items-center justify-center font-bold text-[11px]" title="Chỉ reset mật khẩu cấp nhân viên kho sàn">
+                R*
+              </span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+<!-- 7.3 - CRITICAL RBAC EDIT -->
+<tr class="hover:bg-surface-container-low transition-colors group">
+<td class="py-2 px-space-lg sticky left-0 bg-surface-container-lowest group-hover:bg-surface-container-low z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-medium text-error flex items-center gap-1.5 font-semibold">
+<span class="w-4 h-4 rounded-full bg-error-container text-on-error-container flex items-center justify-center text-[10px]">!</span>
+<span>7.3 Thay đổi ma trận phân quyền &amp; Gán đặc quyền Claims (RBAC Master)</span>
+</div>
+<div class="font-code-sm text-code-sm text-outline">WMS.Security.ConfigureRBACPolicy</div>
+</div>
+</div>
+</td>
+<td class="text-center py-2 bg-surface-container-low/40">
+<span class="inline-flex w-6 h-6 rounded bg-primary text-on-primary items-center justify-center shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+<td class="text-center py-2">
+<span class="inline-flex w-6 h-6 rounded bg-surface-container-high text-outline items-center justify-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- SOD Compliance & Governance Analysis Card -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-space-md mb-space-lg">
+<!-- SOD Status Panel -->
+<div class="lg:col-span-2 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-secondary text-[22px]">policy</span>
+<h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Kiểm tra Nguyên tắc Bất kiêm nhiệm (SOD Compliance Check)</h2>
+</div>
+<span class="px-space-sm py-0.5 rounded-full bg-[#ecfdf5] text-[#065f46] font-code-sm text-code-sm font-bold flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-[#10b981]"></span>
+            ĐẠT CHUẨN ISO/IEC 27001
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-space-md">
+          Thuật toán tự động quét 42 điểm chốt ma trận đảm bảo không có bất kỳ người dùng nào có thể tự phê duyệt giao dịch do chính mình tạo ra:
+        </p>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-sm">
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-1">
+<div class="flex items-center gap-1.5 font-label-md text-label-md font-bold text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-secondary">verified</span>
+              Thủ kho trưởng
+            </div>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-[11px] leading-tight">
+              Bị chặn hoàn toàn quyền hạch toán sổ cái Kế toán (TK 152) và không thể tự ý định giá vốn hàng nhập.
+            </p>
+</div>
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-1">
+<div class="flex items-center gap-1.5 font-label-md text-label-md font-bold text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-secondary">verified</span>
+              Kế toán kho
+            </div>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-[11px] leading-tight">
+              Bị chặn quyền can thiệp xuất âm kho vật lý và không thể trực tiếp tạo yêu cầu mua sắm thiết bị.
+            </p>
+</div>
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-1">
+<div class="flex items-center gap-1.5 font-label-md text-label-md font-bold text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-secondary">verified</span>
+              Quản lý Phân xưởng
+            </div>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-[11px] leading-tight">
+              Chỉ có quyền tạo yêu cầu vật tư cho bộ phận phụ trách; không có quyền duyệt phiếu xuất hay tác động thẻ kho.
+            </p>
+</div>
+</div>
+</div>
+<!-- Live SOD Matrix Verification Status -->
+<div class="mt-space-md pt-space-sm border-t-0 flex items-center justify-between text-outline font-code-sm text-code-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">lock_clock</span>
+          Chu kỳ thẩm duyệt quyền kế tiếp: 30/06/2025 (Kỳ đánh giá an ninh định kỳ 6 tháng)
+        </span>
+<span class="text-primary font-medium">0 Xung đột phát hiện</span>
+</div>
+</div>
+<!-- Matrix Execution & Deployment Box -->
+<div class="bg-surface-container rounded-xl p-space-lg flex flex-col justify-between shadow-sm">
+<div>
+<div class="font-headline-sm text-headline-sm font-bold text-on-surface mb-1 flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[20px] text-primary">published_with_changes</span>
+          Lưu &amp; Phổ biến Chính sách
+        </div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-space-md">
+          Sau khi lưu, chính sách quyền sẽ được nạp lại tức thì vào token JWT của 42 tài khoản đang đăng nhập trong vòng 10 giây.
+        </p>
+<div class="flex flex-col gap-space-xs mb-space-md">
+<label class="flex items-center gap-space-xs font-body-sm text-body-sm text-on-surface cursor-pointer select-none">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+<span>Tự động ghi Log vào Cryptographic Audit Trail</span>
+</label>
+<label class="flex items-center gap-space-xs font-body-sm text-body-sm text-on-surface cursor-pointer select-none">
+<input checked="" class="rounded text-primary focus:ring-0 w-4 h-4 cursor-pointer" type="checkbox"/>
+<span>Gửi thông báo Push Notification đến quản đốc ca</span>
+</label>
+</div>
+</div>
+<div class="flex flex-col gap-space-xs">
+<button class="w-full h-10 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-headline-sm text-headline-sm font-semibold flex items-center justify-center gap-space-xs transition-colors shadow-md" id="btn-save-matrix" type="button">
+<span class="material-symbols-outlined text-[18px]">save</span>
+<span>Lưu Cấu Hình Ma Trận (F9)</span>
+</button>
+<button class="w-full h-8 rounded-lg bg-surface-container-lowest hover:bg-surface-container-high text-on-surface font-body-sm text-body-sm font-medium flex items-center justify-center gap-space-xs transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">restart_alt</span>
+<span>Khôi phục mặc định (Reset RBAC)</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Operational Cluster Sync Status Footer -->
+<div class="bg-surface-container-lowest rounded-xl px-space-md py-space-sm flex flex-col md:flex-row md:items-center justify-between text-outline font-code-sm text-code-sm gap-space-xs shadow-sm">
+<div class="flex items-center gap-space-md flex-wrap">
+<span class="flex items-center gap-1.5 text-on-surface-variant font-medium">
+<span class="w-2 h-2 rounded-full bg-[#16a34a] animate-pulse"></span>
+        ASP.NET Core Identity DbContext v8.0.4
+      </span>
+<span>•</span>
+<span>Policy-based Claims Authorization</span>
+<span>•</span>
+<span>Database: SQL Server WMS_SECURITY_CLUSTER</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+<span>Đồng bộ lần cuối: Hôm nay, 14:38:22 (Bởi: Nguyễn Văn Cường)</span>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    // Quick search filter for matrix rows
+    const searchInput = document.getElementById('matrix-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', function(e) {
+        const query = e.target.value.toLowerCase().trim();
+        const rows = document.querySelectorAll('tbody tr:not(.bg-surface-container)');
+        rows.forEach(row => {
+          const text = row.textContent.toLowerCase();
+          if (text.includes(query)) {
+            row.style.display = '';
+          } else {
+            row.style.display = 'none';
+          }
+        });
+      });
+    }
+
+    // Expand/Collapse toggle mock behavior
+    const btnExpand = document.getElementById('btn-expand');
+    const btnCollapse = document.getElementById('btn-collapse');
+    if (btnExpand && btnCollapse) {
+      btnCollapse.addEventListener('click', function() {
+        btnCollapse.classList.add('bg-surface-container-lowest', 'text-primary', 'shadow-xs', 'font-semibold');
+        btnCollapse.classList.remove('text-on-surface-variant');
+        btnExpand.classList.remove('bg-surface-container-lowest', 'text-primary', 'shadow-xs', 'font-semibold');
+        btnExpand.classList.add('text-on-surface-variant');
+        
+        // Hide standard rows to simulate grouped view
+        const rows = document.querySelectorAll('tbody tr:not(.bg-surface-container)');
+        rows.forEach((r, idx) => {
+          if (idx % 2 === 1) r.style.display = 'none';
+        });
+      });
+
+      btnExpand.addEventListener('click', function() {
+        btnExpand.classList.add('bg-surface-container-lowest', 'text-primary', 'shadow-xs', 'font-semibold');
+        btnExpand.classList.remove('text-on-surface-variant');
+        btnCollapse.classList.remove('bg-surface-container-lowest', 'text-primary', 'shadow-xs', 'font-semibold');
+        btnCollapse.classList.add('text-on-surface-variant');
+
+        const rows = document.querySelectorAll('tbody tr');
+        rows.forEach(r => r.style.display = '');
+      });
+    }
+
+    // Save action feedback
+    const btnSave = document.getElementById('btn-save-matrix');
+    if (btnSave) {
+      btnSave.addEventListener('click', function() {
+        const originalText = btnSave.innerHTML;
+        btnSave.innerHTML = '<span class="material-symbols-outlined text-[18px] animate-spin">refresh</span><span>Đang cập nhật Claims DbContext...</span>';
+        btnSave.classList.add('opacity-90');
+        setTimeout(function() {
+          btnSave.innerHTML = '<span class="material-symbols-outlined text-[18px]">check_circle</span><span>Đã lưu thành công!</span>';
+          btnSave.classList.remove('opacity-90');
+          setTimeout(function() {
+            btnSave.innerHTML = originalText;
+          }, 2000);
+        }, 800);
+      });
+    }
+  })();
+</script></main></div></body></html>

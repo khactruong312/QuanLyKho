@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+
+<html lang="vi"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"tertiary-fixed-dim":"#ffb77d","on-tertiary-fixed":"#2f1500","surface-dim":"#ccdbf3","tertiary":"#442100","on-error-container":"#93000a","outline-variant":"#c5c5d3","secondary-fixed":"#dbe1ff","secondary-fixed-dim":"#b4c5ff","on-surface":"#0d1c2e","error":"#ba1a1a","tertiary-fixed":"#ffdcc3","background":"#f8f9ff","on-error":"#ffffff","surface":"#f8f9ff","error-container":"#ffdad6","surface-container":"#e6eeff","inverse-primary":"#b6c4ff","surface-container-high":"#dce9ff","primary":"#00236f","on-secondary":"#ffffff","secondary-container":"#316bf3","on-background":"#0d1c2e","primary-fixed":"#dce1ff","surface-bright":"#f8f9ff","surface-container-highest":"#d5e3fc","on-primary-fixed-variant":"#264191","on-primary":"#ffffff","inverse-on-surface":"#eaf1ff","surface-tint":"#4059aa","on-tertiary-fixed-variant":"#6e3900","secondary":"#0051d5","primary-container":"#1e3a8a","on-surface-variant":"#444651","surface-container-lowest":"#ffffff","tertiary-container":"#653400","inverse-surface":"#233144","on-secondary-fixed":"#00174b","outline":"#757682","on-secondary-container":"#fefcff","surface-container-low":"#eff4ff","on-tertiary-container":"#fc922b","on-primary-container":"#90a8ff","on-secondary-fixed-variant":"#003ea8","surface-variant":"#d5e3fc","on-tertiary":"#ffffff","primary-fixed-dim":"#b6c4ff","on-primary-fixed":"#00164e"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"gutter":"1rem","space-xl":"1.5rem","space-lg":"1rem","space-md":"0.75rem","margin-mobile":"0.75rem","margin":"1.5rem","space-sm":"0.5rem","gutter-dense":"0.5rem","space-xs":"0.25rem"},"fontFamily":{"code-sm":["JetBrains Mono"],"body-sm":["Inter"],"headline-lg":["Inter"],"display-lg":["Inter"],"body-md":["Inter"],"headline-md":["Inter"],"headline-sm":["Inter"],"code-md":["JetBrains Mono"],"label-lg":["Inter"],"label-md":["Inter"],"body-lg":["Inter"],"display-lg-mobile":["Inter"]},"fontSize":{"code-sm":["11px",{"lineHeight":"14px","fontWeight":"400"}],"body-sm":["12px",{"lineHeight":"16px","fontWeight":"400"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.01em","fontWeight":"600"}],"display-lg":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"700"}],"body-md":["13px",{"lineHeight":"18px","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"28px","fontWeight":"600"}],"headline-sm":["16px",{"lineHeight":"24px","fontWeight":"600"}],"code-md":["12px",{"lineHeight":"16px","fontWeight":"500"}],"label-lg":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"label-md":["11px",{"lineHeight":"14px","letterSpacing":"0.01em","fontWeight":"500"}],"body-lg":["15px",{"lineHeight":"22px","fontWeight":"400"}],"display-lg-mobile":["24px",{"lineHeight":"32px","letterSpacing":"-0.01em","fontWeight":"700"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-64 bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between select-none"><div class="flex flex-col h-full overflow-hidden"><div class="h-16 px-space-lg flex items-center gap-space-sm bg-surface-container-low"><div class="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[20px]">warehouse</span></div><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary tracking-tight truncate">QuanLyKhoKCN</span><span class="font-code-sm text-code-sm text-on-surface-variant uppercase tracking-wider">WMS PRO V3.2</span></div></div><nav class="flex-1 px-space-sm py-space-sm space-y-space-xs overflow-y-auto" data-active-classes="bg-primary-container text-on-primary-container font-semibold"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="tong-quan" href="#"><span class="material-symbols-outlined text-[20px]">dashboard</span><span>1. Tổng quan</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="quan-ly-san-pham" href="#"><span class="material-symbols-outlined text-[20px]">inventory_2</span><span>2. Quản lý sản phẩm</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="nhap-kho" href="#"><span class="material-symbols-outlined text-[20px]">move_to_inbox</span><span>3. Nhập kho</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="don-mua-hang-po" href="#"><span class="material-symbols-outlined text-[20px]">receipt_long</span><span>4. Đơn mua hàng PO</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="xuat-kho" href="#"><span class="material-symbols-outlined text-[20px]">unarchive</span><span>5. Xuất kho</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="ton-kho" href="#"><span class="material-symbols-outlined text-[20px]">shelves</span><span>6. Tồn kho</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="nha-cung-cap" href="#"><span class="material-symbols-outlined text-[20px]">forklift</span><span>7. Nhà cung cấp</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="bao-cao-thong-ke" href="#"><span class="material-symbols-outlined text-[20px]">monitoring</span><span>8. Báo cáo &amp; Thống kê</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="in-quet-barcode-qr" href="#"><span class="material-symbols-outlined text-[20px]">qr_code_scanner</span><span>9. In &amp; Quét Barcode/QR</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="yeu-cau-cap-phat" href="#"><span class="material-symbols-outlined text-[20px]">assignment_turned_in</span><span>10. Yêu cầu cấp phát</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="nhat-ky-hoat-dong" href="#"><span class="material-symbols-outlined text-[20px]">history</span><span>11. Nhật ký hoạt động</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-md text-body-md" data-path="quan-ly-nguoi-dung" href="#"><span class="material-symbols-outlined text-[20px]">manage_accounts</span><span>12. Quản lý người dùng</span></a></nav></div><div class="p-space-sm bg-surface-container"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-error hover:bg-error-container hover:text-on-error-container transition-colors font-body-md text-body-md font-medium" data-path="login" href="#"><span class="material-symbols-outlined text-[20px]">logout</span><span>13. Đăng xuất</span></a></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-margin"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs px-space-sm py-space-xs bg-surface-container-lowest rounded-full shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><span class="w-2.5 h-2.5 rounded-full bg-secondary-container animate-pulse"></span><span class="font-label-md text-label-md text-on-surface">Server Online</span><span class="font-code-sm text-code-sm text-on-surface-variant">99.98%</span></div><div class="relative flex items-center w-80"><span class="material-symbols-outlined absolute left-3 text-on-surface-variant text-[18px]">search</span><input class="w-full h-8 pl-9 pr-space-md bg-surface-container-lowest rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none shadow-[0_1px_8px_rgba(0,0,0,0.04)]" placeholder="Quét mã Barcode / SKU / Vị trí Bin..." type="text"/></div></div><div class="flex items-center gap-space-lg"><button aria-label="Notifications" class="relative p-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span></button><div class="flex items-center gap-space-md pl-space-md bg-surface-container-lowest py-space-xs px-space-md rounded-lg shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col text-right"><span class="font-label-lg text-label-lg text-on-surface">Nguyễn Văn Cường</span><span class="font-code-sm text-code-sm text-on-surface-variant">Thủ kho / Admin</span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="relative pt-16 bg-surface min-h-screen"><div class="flex flex-col w-full space-y-space-md p-space-md bg-surface text-on-surface">
+<!-- Top Operational Banner & Breadcrumbs -->
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-space-sm bg-surface-container-lowest p-space-md rounded-xl shadow-sm">
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center gap-space-xs text-on-surface-variant font-code-sm text-code-sm uppercase tracking-wider">
+<span class="hover:text-primary cursor-pointer transition-colors">WMS-CANVAS</span>
+<span>/</span>
+<span class="hover:text-primary cursor-pointer transition-colors">ZONE-A-DRIVEIN</span>
+<span>/</span>
+<span class="text-secondary font-semibold">HEATMAP-ANALYTICS</span>
+<span class="px-space-xs py-0.5 rounded bg-surface-container font-label-md text-label-md text-primary">LIVE SENSORS &amp; LOGISTICS AI</span>
+</div>
+<div class="flex items-center gap-space-md flex-wrap pt-space-xs">
+<div class="flex items-center gap-space-xs px-space-sm py-1 rounded-full bg-surface-container-low text-on-surface">
+<span class="w-2 h-2 rounded-full bg-secondary-container animate-ping"></span>
+<span class="font-label-md text-label-md">Mesh 16 Nodes: 100% Online</span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-code-sm text-code-sm">
+<span class="material-symbols-outlined text-[16px] text-secondary">sync</span>
+<span>Chu kỳ IoT: 5s/lần</span>
+<span class="text-outline">|</span>
+<span>Gateway: GW-IND-A04 (Latency 8ms)</span>
+</div>
+</div>
+</div>
+<!-- Quick Action Toolbars -->
+<div class="flex items-center gap-space-xs flex-wrap">
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-lg text-label-lg transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[18px]">photo_camera</span>
+<span>Chụp ảnh nhiệt</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-lg text-label-lg transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+<span>Ngưỡng cảnh báo</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg hover:bg-primary-container transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[18px]">refresh</span>
+<span>Làm mới tức thì</span>
+</button>
+</div>
+</div>
+<!-- Heatmap View Switcher & Layer Control Ribbons -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-md items-center">
+<!-- View Mode Switcher -->
+<div class="xl:col-span-6 flex items-center p-1 bg-surface-container-low rounded-xl shadow-sm gap-1">
+<button class="flex-1 flex items-center justify-center gap-space-xs py-2 px-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all">
+<span class="material-symbols-outlined text-[18px]">grid_view</span>
+<span>1. Sơ đồ Kệ &amp; Bin</span>
+</button>
+<button class="flex-1 flex items-center justify-center gap-space-xs py-2 px-space-sm rounded-lg font-label-lg text-label-lg bg-surface-container-lowest text-primary shadow-sm transition-all">
+<span class="material-symbols-outlined text-[18px] text-tertiary-fixed-dim" style="font-variation-settings: 'FILL' 1;">thermostat</span>
+<span class="font-bold">2. Bản đồ Nhiệt Vi khí hậu</span>
+</button>
+<button class="flex-1 flex items-center justify-center gap-space-xs py-2 px-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all">
+<span class="material-symbols-outlined text-[18px]">speed</span>
+<span>3. Tần suất Pick (ABC)</span>
+</button>
+</div>
+<!-- Active Layers Toggle Chips -->
+<div class="xl:col-span-6 flex items-center justify-start xl:justify-end gap-space-xs flex-wrap bg-surface-container-lowest p-2 rounded-xl shadow-sm">
+<span class="font-label-md text-label-md text-on-surface-variant px-space-xs">Lớp phủ:</span>
+<label class="flex items-center gap-1.5 px-space-sm py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed cursor-pointer font-label-md text-label-md select-none transition-transform hover:scale-95">
+<input checked="" class="w-3.5 h-3.5 rounded text-secondary accent-secondary cursor-pointer" type="checkbox"/>
+<span>Nhiệt độ (°C)</span>
+</label>
+<label class="flex items-center gap-1.5 px-space-sm py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed cursor-pointer font-label-md text-label-md select-none transition-transform hover:scale-95">
+<input checked="" class="w-3.5 h-3.5 rounded text-secondary accent-secondary cursor-pointer" type="checkbox"/>
+<span>Tần suất Pick/Ngày</span>
+</label>
+<label class="flex items-center gap-1.5 px-space-sm py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface cursor-pointer font-label-md text-label-md select-none transition-transform hover:scale-95">
+<input class="w-3.5 h-3.5 rounded accent-secondary cursor-pointer" type="checkbox"/>
+<span>Luồng gió HVAC</span>
+</label>
+<label class="flex items-center gap-1.5 px-space-sm py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed cursor-pointer font-label-md text-label-md select-none transition-transform hover:scale-95">
+<input checked="" class="w-3.5 h-3.5 rounded text-secondary accent-secondary cursor-pointer" type="checkbox"/>
+<span>Đường đi AGV</span>
+</label>
+</div>
+</div>
+<!-- Heatmap Scale & Legend Micro-Strips -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-space-md">
+<!-- Thermal Scale -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-space-xs">
+<div class="flex justify-between items-center text-on-surface-variant">
+<span class="font-label-lg text-label-lg text-on-surface flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-error">device_thermostat</span>
+          Thang Nhiệt Độ Vi Khí Hậu (°C)
+        </span>
+<span class="font-code-sm text-code-sm">Mesh Target: 21°C - 24°C</span>
+</div>
+<div class="h-3 w-full rounded-full bg-gradient-to-r from-blue-600 via-teal-400 via-emerald-400 via-amber-300 to-rose-600 shadow-inner"></div>
+<div class="flex justify-between font-code-sm text-code-sm text-on-surface-variant">
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-blue-600"></span>
+<span>&lt;20°C (Lạnh đệm)</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+<span>21°C-24°C (Chuẩn vi mạch)</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-amber-400"></span>
+<span>25°C-27°C (Cận ngưỡng)</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span>
+<span>&gt;28°C (Quá nhiệt)</span>
+</div>
+</div>
+</div>
+<!-- Velocity Scale -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-space-xs">
+<div class="flex justify-between items-center text-on-surface-variant">
+<span class="font-label-lg text-label-lg text-on-surface flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-secondary">trending_up</span>
+          Thang Tần Suất Luân Chuyển ABC (Picks/Day)
+        </span>
+<span class="font-code-sm text-code-sm">Chu kỳ phân tích: 30 Ngày</span>
+</div>
+<div class="h-3 w-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-500 to-red-600 shadow-inner"></div>
+<div class="flex justify-between font-code-sm text-code-sm text-on-surface-variant">
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-sky-400"></span>
+<span>Nhóm C (&lt;15 picks/d - Dự trữ)</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+<span>Nhóm B (15-50 picks/d - Tiêu chuẩn)</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-red-600"></span>
+<span>Nhóm A (&gt;50 picks/d - Siêu tốc)</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Main Canvas Workspace: 2D Heatmap & Inspector Split -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-md items-start">
+<!-- Left/Center 2D Thermal Plan Viewport -->
+<div class="xl:col-span-8 flex flex-col gap-space-sm bg-surface-container-lowest p-space-md rounded-xl shadow-sm relative overflow-hidden">
+<!-- Floor Plan Canvas Header -->
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-sm">
+<span class="w-3 h-3 rounded-full bg-secondary"></span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Mặt bằng Zone A — Drive-in &amp; Flow Heatmap (4,800 m²)</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="px-space-xs py-0.5 rounded bg-surface-container font-code-sm text-code-sm text-on-surface-variant">Tọa độ: X: 112 - Y: 440</span>
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">fit_screen</span></button>
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">zoom_in</span></button>
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">zoom_out</span></button>
+</div>
+</div>
+<!-- Interactive Floor Plan Visualization Container -->
+<div class="relative w-full aspect-[16/10] bg-slate-900 rounded-lg overflow-hidden select-none shadow-inner p-4 text-white">
+<!-- SVG Thermal Layer Overlays (Radiant Heat & Traffic Glows) -->
+<svg class="absolute inset-0 w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- Inbound Dock Thermal Glow -->
+<radialgradient cx="20%" cy="12%" id="dockGlow" r="28%">
+<stop offset="0%" stop-color="#ef4444" stop-opacity="0.55"></stop>
+<stop offset="50%" stop-color="#f59e0b" stop-opacity="0.3"></stop>
+<stop offset="100%" stop-color="#10b981" stop-opacity="0"></stop>
+</radialgradient>
+<!-- Hotspot Mesh 04 Glow -->
+<radialgradient cx="34%" cy="42%" id="hotspotGlow" r="18%">
+<stop offset="0%" stop-color="#dc2626" stop-opacity="0.8"></stop>
+<stop offset="45%" stop-color="#ea580c" stop-opacity="0.4"></stop>
+<stop offset="100%" stop-color="#0284c7" stop-opacity="0"></stop>
+</radialgradient>
+<!-- Outbound Dock Velocity Radiance -->
+<radialgradient cx="82%" cy="85%" id="outboundGlow" r="26%">
+<stop offset="0%" stop-color="#f97316" stop-opacity="0.6"></stop>
+<stop offset="60%" stop-color="#059669" stop-opacity="0.25"></stop>
+<stop offset="100%" stop-color="#0284c7" stop-opacity="0"></stop>
+</radialgradient>
+<!-- Forklift Artery Path Glow -->
+<lineargradient id="arteryHeat" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#f43f5e" stop-opacity="0.7"></stop>
+<stop offset="50%" stop-color="#eab308" stop-opacity="0.5"></stop>
+<stop offset="100%" stop-color="#06b6d4" stop-opacity="0.2"></stop>
+</lineargradient>
+</defs>
+<!-- Ambient Ambient Temperature Backdrop -->
+<rect fill="#0a192f" height="100%" opacity="0.95" width="100%"></rect>
+<circle cx="20%" cy="12%" fill="url(#dockGlow)" r="26%"></circle>
+<circle cx="34%" cy="42%" fill="url(#hotspotGlow)" r="20%"></circle>
+<circle cx="82%" cy="85%" fill="url(#outboundGlow)" r="28%"></circle>
+<!-- AGV Forklift Highway Guided Lines with Heat Trace -->
+<path class="animate-pulse" d="M 90 70 L 90 380 L 720 380 L 720 180" fill="none" opacity="0.85" stroke="url(#arteryHeat)" stroke-dasharray="10 6" stroke-linecap="round" stroke-width="8"></path>
+<path d="M 230 70 L 230 460 L 520 460" fill="none" opacity="0.6" stroke="#38bdf8" stroke-dasharray="6 4" stroke-width="3"></path>
+</svg>
+<!-- Structural Canvas Overlays -->
+<div class="relative z-10 w-full h-full flex flex-col justify-between">
+<!-- Top Docks Row (Inbound Traffic) -->
+<div class="flex items-center justify-between border-b border-slate-700/60 pb-2">
+<div class="flex items-center gap-space-sm">
+<span class="font-code-md text-code-md bg-rose-950/80 text-rose-300 px-2 py-0.5 rounded border border-rose-500/40 flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] animate-spin">cyclone</span>
+                INBOUND DOCKS (C01 - C03)
+              </span>
+<span class="font-code-sm text-code-sm text-rose-400">Nhiệt độ ngoài trời: 31.5°C • Tải xe nâng: 14 lượt/h</span>
+</div>
+<div class="flex gap-space-xs font-code-sm text-code-sm">
+<div class="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-slate-300">Dock C01 [XE TẢI XANH]</div>
+<div class="px-2 py-1 rounded bg-slate-800 border border-amber-500/50 text-amber-300">Dock C02 [DỠ HÀNG]</div>
+<div class="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-slate-300">Dock C03 [TRỐNG]</div>
+</div>
+</div>
+<!-- Central Racking System Area -->
+<div class="grid grid-cols-4 gap-4 py-4 flex-1 my-2">
+<!-- Rack Row A1 (Focus Object) -->
+<div class="flex flex-col gap-2 bg-slate-800/80 p-2.5 rounded-lg border border-slate-700 relative backdrop-blur-sm">
+<div class="flex justify-between items-center text-xs">
+<span class="font-bold text-sky-400">RACK A1 (Drive-in 4 Tầng)</span>
+<span class="px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 text-[10px] font-code-sm border border-rose-700 animate-pulse">NODE #04 ALERT</span>
+</div>
+<div class="grid grid-cols-2 gap-1.5 flex-1 text-[11px] font-code-sm">
+<!-- Bin A1-01 -->
+<div class="p-1.5 rounded bg-emerald-950/60 border border-emerald-500/40 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A1-01</span><span>22.1°C</span></div>
+<span class="text-[9px] text-slate-400">SKU-B01 (Class C)</span>
+</div>
+<!-- Bin A1-02 -->
+<div class="p-1.5 rounded bg-emerald-900/50 border border-emerald-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A1-02</span><span>22.8°C</span></div>
+<span class="text-[9px] text-slate-400">SKU-B04 (Class B)</span>
+</div>
+<!-- Bin A1-03 -->
+<div class="p-1.5 rounded bg-amber-950/60 border border-amber-500/40 flex flex-col justify-between">
+<div class="flex justify-between text-amber-300"><span>A1-03</span><span>24.9°C</span></div>
+<span class="text-[9px] text-amber-200">SKU-A88 (Class B)</span>
+</div>
+<!-- Bin A1-04-B (ACTIVE INSPECTED BIN) -->
+<div class="p-2 rounded bg-amber-500/25 border-2 border-amber-400 flex flex-col justify-between relative shadow-lg shadow-amber-500/20 cursor-pointer transition-transform hover:scale-105">
+<span class="absolute -top-2 -right-1 w-3 h-3 bg-red-500 rounded-full animate-ping"></span>
+<div class="flex justify-between text-amber-200 font-bold">
+<span>A1-04-B ★</span>
+<span>25.8°C</span>
+</div>
+<div class="text-[10px] text-amber-100 font-sans font-medium line-clamp-1">Siemens G120 (10 Bộ)</div>
+<div class="flex items-center justify-between text-[9px] text-white pt-1">
+<span class="bg-red-700 px-1 rounded font-bold">A: Fast</span>
+<span class="font-code-sm">68 p/w</span>
+</div>
+</div>
+<!-- Bin A1-05 (HOTSPOT NEAR TRANSFORMER) -->
+<div class="p-1.5 rounded bg-rose-950/80 border border-rose-500 flex flex-col justify-between col-span-2 shadow-sm">
+<div class="flex justify-between text-rose-300 font-bold">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px] text-rose-400">warning</span>
+                      A1-05 (HVAC #3 DEFECT)
+                    </span>
+<span class="text-rose-200 font-code-sm">28.4°C [QUÁ NHIỆT]</span>
+</div>
+<div class="text-[10px] text-rose-300/80">Khu vực bức xạ nhiệt tủ điện biến tần</div>
+</div>
+</div>
+</div>
+<!-- Rack Row A2 -->
+<div class="flex flex-col gap-2 bg-slate-800/80 p-2.5 rounded-lg border border-slate-700 backdrop-blur-sm">
+<div class="flex justify-between items-center text-xs">
+<span class="font-bold text-slate-300">RACK A2 (Medium Flow)</span>
+<span class="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 text-[10px] font-code-sm border border-emerald-700">NODE #05 OK</span>
+</div>
+<div class="grid grid-cols-2 gap-1.5 flex-1 text-[11px] font-code-sm">
+<div class="p-1.5 rounded bg-emerald-950/50 border border-emerald-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A2-01</span><span>22.4°C</span></div>
+<span class="text-[9px] text-slate-400">Class B (32 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-emerald-950/50 border border-emerald-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A2-02</span><span>22.6°C</span></div>
+<span class="text-[9px] text-slate-400">Class B (28 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-emerald-950/50 border border-emerald-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A2-03</span><span>23.0°C</span></div>
+<span class="text-[9px] text-slate-400">Class C (12 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-emerald-950/50 border border-emerald-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A2-04</span><span>23.2°C</span></div>
+<span class="text-[9px] text-slate-400">Class C (09 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-emerald-950/50 border border-emerald-500/30 flex flex-col justify-between col-span-2">
+<div class="flex justify-between text-emerald-300"><span>A2-05/06</span><span>22.9°C</span></div>
+<span class="text-[9px] text-slate-400">Khay linh kiện Schneider • Class B</span>
+</div>
+</div>
+</div>
+<!-- Rack Row A3 -->
+<div class="flex flex-col gap-2 bg-slate-800/80 p-2.5 rounded-lg border border-slate-700 backdrop-blur-sm">
+<div class="flex justify-between items-center text-xs">
+<span class="font-bold text-slate-300">RACK A3 (Cold Zone)</span>
+<span class="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 text-[10px] font-code-sm border border-emerald-700">NODE #06 OK</span>
+</div>
+<div class="grid grid-cols-2 gap-1.5 flex-1 text-[11px] font-code-sm">
+<div class="p-1.5 rounded bg-sky-950/60 border border-sky-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-sky-300"><span>A3-01</span><span>21.2°C</span></div>
+<span class="text-[9px] text-slate-400">Class C (4 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-sky-950/60 border border-sky-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-sky-300"><span>A3-02</span><span>21.0°C</span></div>
+<span class="text-[9px] text-slate-400">Class C (6 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-sky-950/60 border border-sky-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-sky-300"><span>A3-03</span><span>21.5°C</span></div>
+<span class="text-[9px] text-slate-400">Class C (2 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-sky-950/60 border border-sky-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-sky-300"><span>A3-04</span><span>21.8°C</span></div>
+<span class="text-[9px] text-slate-400">Class B (18 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-sky-950/60 border border-sky-500/30 flex flex-col justify-between col-span-2">
+<div class="flex justify-between text-sky-300"><span>A3-05/06</span><span>21.4°C</span></div>
+<span class="text-[9px] text-slate-400">Dự trữ dài hạn ABB Modules</span>
+</div>
+</div>
+</div>
+<!-- Rack Row A4 -->
+<div class="flex flex-col gap-2 bg-slate-800/80 p-2.5 rounded-lg border border-slate-700 backdrop-blur-sm">
+<div class="flex justify-between items-center text-xs">
+<span class="font-bold text-slate-300">RACK A4 (Buffer Stock)</span>
+<span class="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 text-[10px] font-code-sm border border-emerald-700">NODE #07 OK</span>
+</div>
+<div class="grid grid-cols-2 gap-1.5 flex-1 text-[11px] font-code-sm">
+<div class="p-1.5 rounded bg-emerald-950/40 border border-emerald-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A4-01</span><span>22.3°C</span></div>
+<span class="text-[9px] text-slate-400">Class C (05 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-emerald-950/40 border border-emerald-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A4-02</span><span>22.5°C</span></div>
+<span class="text-[9px] text-slate-400">Class B (22 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-emerald-950/40 border border-emerald-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A4-03</span><span>22.8°C</span></div>
+<span class="text-[9px] text-slate-400">Class B (24 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-emerald-950/40 border border-emerald-500/30 flex flex-col justify-between">
+<div class="flex justify-between text-emerald-300"><span>A4-04</span><span>23.1°C</span></div>
+<span class="text-[9px] text-slate-400">Class B (19 p/d)</span>
+</div>
+<div class="p-1.5 rounded bg-emerald-950/40 border border-emerald-500/30 flex flex-col justify-between col-span-2">
+<div class="flex justify-between text-emerald-300"><span>A4-05/06</span><span>22.7°C</span></div>
+<span class="text-[9px] text-slate-400">Cáp điện lực LS &amp; Phụ kiện</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Bottom Outbound Docks & AGV Staging -->
+<div class="flex items-center justify-between border-t border-slate-700/60 pt-2">
+<div class="flex items-center gap-space-sm font-code-sm text-code-sm text-sky-300">
+<span class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                AGV Path #02 Active
+              </span>
+<span>•</span>
+<span class="text-amber-300">Forklift FL-03 Speed: 8.5 km/h</span>
+</div>
+<div class="flex items-center gap-space-xs font-code-sm text-code-sm">
+<span class="px-2 py-0.5 rounded bg-orange-950 text-orange-300 border border-orange-500/50">OUTBOUND DOCK D01 (VINFAST TRUCK STAGED)</span>
+<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">DOCK D02 (READY)</span>
+</div>
+</div>
+</div>
+<!-- Sensor Node Interactive Floating Pins -->
+<div class="absolute top-1/3 left-1/4 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center">
+<div class="w-6 h-6 rounded-full bg-rose-600 border-2 border-white flex items-center justify-center text-white shadow-lg animate-bounce">
+<span class="material-symbols-outlined text-[14px]">sensors</span>
+</div>
+<span class="mt-1 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-code-sm text-rose-300 border border-rose-500 backdrop-blur-sm">Mesh Node #04 (28.4°C)</span>
+</div>
+<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center">
+<div class="w-5 h-5 rounded-full bg-emerald-500 border border-white flex items-center justify-center text-white shadow">
+<span class="material-symbols-outlined text-[12px]">sensors</span>
+</div>
+<span class="mt-1 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-code-sm text-emerald-300 backdrop-blur-sm">Node #05 (22.6°C)</span>
+</div>
+<div class="absolute top-2/3 right-1/4 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center">
+<div class="w-5 h-5 rounded-full bg-sky-500 border border-white flex items-center justify-center text-white shadow">
+<span class="material-symbols-outlined text-[12px]">sensors</span>
+</div>
+<span class="mt-1 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-code-sm text-sky-300 backdrop-blur-sm">Node #07 (21.4°C)</span>
+</div>
+</div>
+<!-- Quick Canvas Footnotes -->
+<div class="flex items-center justify-between text-on-surface-variant font-code-sm text-code-sm pt-space-xs">
+<div class="flex items-center gap-space-md">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-amber-500">heat</span>
+            Điểm nóng cục bộ: 01 vị trí (A1-05)
+          </span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-secondary">alt_route</span>
+            Xung đột lộ trình xe nâng: 0%
+          </span>
+</div>
+<span>Thuật toán nội suy nhiệt: Kriging Spatial Interpolation v2.4</span>
+</div>
+</div>
+<!-- Right Heatmap & Microclimate Inspector Panel -->
+<div class="xl:col-span-4 flex flex-col gap-space-md">
+<!-- Target Inspection Object Card -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary-fixed-dim"></span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Chi tiết Vị trí &amp; Cảm biến</span>
+</div>
+<span class="px-space-xs py-0.5 rounded bg-error-container text-on-error-container font-code-sm text-code-sm font-semibold">CẬN CẢNH BÁO</span>
+</div>
+<!-- Identity & Node Summary -->
+<div class="flex items-center gap-space-md p-space-sm bg-surface-container-low rounded-lg">
+<div class="w-12 h-12 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary text-[28px]">pallet</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-sm text-headline-sm text-primary">BIN: A1-04-B</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant truncate">Gắn kèm cảm biến IoT Mesh Node #04</span>
+<span class="font-label-md text-label-md text-secondary">Phân khu Drive-in Tầng 2 • Cách Dock D01 18m</span>
+</div>
+</div>
+<!-- Telemetry Meters Grid (4 Gauges) -->
+<div class="grid grid-cols-2 gap-space-xs">
+<div class="p-space-sm bg-surface-container-low rounded-lg flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Nhiệt độ thực tế</span>
+<div class="flex items-baseline gap-1 my-0.5">
+<span class="font-headline-lg text-headline-lg text-amber-600">25.8</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">°C</span>
+</div>
+<span class="font-code-sm text-code-sm text-amber-600 flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[12px]">arrow_upward</span>
+              +1.8°C (Tỏa nhiệt máy)
+            </span>
+</div>
+<div class="p-space-sm bg-surface-container-low rounded-lg flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Độ ẩm tương đối</span>
+<div class="flex items-baseline gap-1 my-0.5">
+<span class="font-headline-lg text-headline-lg text-primary">56.4</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">% RH</span>
+</div>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Chuẩn 40-65% GSP</span>
+</div>
+<div class="p-space-sm bg-surface-container-low rounded-lg flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Điểm sương (Dew Pt.)</span>
+<div class="flex items-baseline gap-1 my-0.5">
+<span class="font-headline-lg text-headline-lg text-on-surface">16.2</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">°C</span>
+</div>
+<span class="font-code-sm text-code-sm text-emerald-600">Không ngưng tụ</span>
+</div>
+<div class="p-space-sm bg-surface-container-low rounded-lg flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Lưu lượng gió HVAC</span>
+<div class="flex items-baseline gap-1 my-0.5">
+<span class="font-headline-lg text-headline-lg text-on-surface">0.8</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">m/s</span>
+</div>
+<span class="font-code-sm text-code-sm text-error flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[12px]">arrow_downward</span>
+              Quạt số 3 yếu 35%
+            </span>
+</div>
+</div>
+<!-- Inventory Velocity Analysis Box -->
+<div class="p-space-md bg-surface-container-low rounded-lg flex flex-col gap-space-xs">
+<div class="flex justify-between items-center">
+<span class="font-label-lg text-label-lg text-primary">Phân tích Luân chuyển Hàng (Velocity)</span>
+<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-code-sm text-code-sm font-bold">Class A: Fast-Moving</span>
+</div>
+<div class="flex flex-col gap-0.5 pt-1">
+<span class="font-body-md text-body-md font-semibold text-on-surface">Biến tần Siemens Sinamics G120 15kW</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Mã Lô: LOT-2024-SIE-B09 • Số lượng: 10 Bộ</span>
+</div>
+<div class="flex items-center justify-between pt-space-xs border-t border-surface-container text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Tần suất lấy hàng:</span>
+<span class="font-code-md text-code-md font-bold text-on-surface">68 lượt quét / tuần</span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Khoảng cách tới Dock D01:</span>
+<span class="font-code-md text-code-md text-secondary font-semibold">18 m (Tối ưu 42% travel-time)</span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Kế hoạch xuất:</span>
+<span class="font-body-sm text-body-sm text-rose-700 font-medium">VinFast Phase 2 (7 ngày tới)</span>
+</div>
+</div>
+<!-- AI Logistics Recommendation Block -->
+<div class="p-space-md rounded-lg bg-surface-container flex flex-col gap-space-xs shadow-sm">
+<div class="flex items-center gap-space-xs text-primary font-label-lg text-label-lg">
+<span class="material-symbols-outlined text-[18px] text-secondary">psychology</span>
+<span>Khuyến nghị AI Logistics &amp; Kỹ Thuật</span>
+</div>
+<div class="space-y-space-xs text-body-sm font-body-sm pt-space-xs">
+<div class="flex items-start gap-space-xs">
+<span class="material-symbols-outlined text-[16px] text-error shrink-0 mt-0.5">warning</span>
+<p class="text-on-surface"><strong>Kỹ thuật HVAC:</strong> Cần chỉnh cánh gió Quạt số 3 hướng về Rack A1-05 nhằm hạ 2.1°C bức xạ nhiệt máy biến áp.</p>
+</div>
+<div class="flex items-start gap-space-xs">
+<span class="material-symbols-outlined text-[16px] text-emerald-600 shrink-0 mt-0.5">check_circle</span>
+<p class="text-on-surface"><strong>Vận hành Kho:</strong> Giữ nguyên vị trí A1-04-B cho đợt xuất VinFast. Không cần điều chuyển (Relocate), tránh lãng phí chi phí nâng hạ.</p>
+</div>
+</div>
+</div>
+<!-- Control Action Buttons -->
+<div class="flex flex-col gap-space-xs pt-space-xs">
+<button class="w-full flex items-center justify-center gap-space-xs py-2 rounded-lg bg-secondary text-on-secondary font-label-lg text-label-lg hover:bg-secondary-container transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[18px]">auto_fix_high</span>
+<span>Tối ưu hóa vị trí cất hàng (AI Auto-Slotting)</span>
+</button>
+<div class="grid grid-cols-2 gap-space-xs">
+<button class="flex items-center justify-center gap-space-xs py-2 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">mode_fan</span>
+<span>Kích hoạt làm mát cưỡng bức</span>
+</button>
+<button class="flex items-center justify-center gap-space-xs py-2 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">description</span>
+<span>Xuất thẩm định ISO/GSP</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Bottom Telemetry & Warehouse Health Global Bar -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-space-md items-center">
+<!-- Stat 1 -->
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Nhiệt độ TB Zone A</span>
+<div class="flex items-baseline gap-1">
+<span class="font-headline-md text-headline-md text-on-surface">23.8</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">°C</span>
+<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold ml-1">ĐẠT CHUẨN</span>
+</div>
+</div>
+<!-- Stat 2 -->
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Độ ẩm TB Zone A</span>
+<div class="flex items-baseline gap-1">
+<span class="font-headline-md text-headline-md text-on-surface">57.2</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">% RH</span>
+</div>
+</div>
+<!-- Stat 3 -->
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Cảm biến MESH IoT</span>
+<div class="flex items-baseline gap-1">
+<span class="font-headline-md text-headline-md text-primary">16 / 16</span>
+<span class="font-code-sm text-code-sm text-emerald-600 font-semibold">(100%)</span>
+</div>
+</div>
+<!-- Stat 4 -->
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Điểm quá nhiệt (Hotspot)</span>
+<div class="flex items-baseline gap-1">
+<span class="font-headline-md text-headline-md text-amber-600">01</span>
+<span class="font-label-sm text-body-sm text-on-surface-variant">Điểm nhẹ (Kệ A1-05)</span>
+</div>
+</div>
+<!-- Stat 5 -->
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Điểm đọng lạnh (Coldspot)</span>
+<div class="flex items-baseline gap-1">
+<span class="font-headline-md text-headline-md text-on-surface">00</span>
+<span class="font-body-sm text-body-sm text-emerald-600">Ổn định</span>
+</div>
+</div>
+<!-- Stat 6 -->
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Hiệu suất Lộ trình Xe Nâng</span>
+<div class="flex items-baseline gap-1">
+<span class="font-headline-md text-headline-md text-secondary">91.4</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">%</span>
+<span class="text-emerald-600 font-code-sm text-code-sm ml-1">+4.2%</span>
+</div>
+</div>
+</div>
+</div></main></div></body></html>

@@ -1,0 +1,114 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using QuanLyKhoKCN.Infrastructure;
+using QuanLyKhoKCN.Models.Entities;
+
+namespace QuanLyKhoKCN.Models.ViewModels;
+
+public enum WarehouseDocumentKind { Receipt, Issue }
+public static class WarehouseLabels
+{
+    public static string Name(WarehouseDocumentKind kind) => kind == WarehouseDocumentKind.Receipt ? "Nhập kho" : "Xuất kho";
+    public static string Controller(WarehouseDocumentKind kind) => kind == WarehouseDocumentKind.Receipt ? "Receipts" : "Issues";
+    public static string Status(TrangThaiChungTu status) => status switch
+    { TrangThaiChungTu.Nhap => "Nháp", TrangThaiChungTu.DaXacNhan => "Đã xác nhận", TrangThaiChungTu.DaHuy => "Đã hủy", _ => "Không hợp lệ" };
+}
+public sealed class WarehouseLineInput
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn sản phẩm.")]
+    public int ProductId { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn vị trí.")]
+    public int LocationId { get; set; }
+    [DecimalValue(15, 3), ModelBinder(BinderType = typeof(DecimalInputBinder))]
+    public decimal Quantity { get; set; }
+    [DecimalValue(14, 4), ModelBinder(BinderType = typeof(DecimalInputBinder))]
+    public decimal Price { get; set; }
+}
+public sealed record WarehouseLocationChoice(int Id, int WarehouseId, string Name);
+public sealed class WarehouseDocumentEdit
+{
+    public int Id { get; set; }
+    [StringLength(24)] public string? RowVersion { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn kho.")]
+    public int WarehouseId { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn nhà cung cấp hoặc bộ phận.")]
+    public int PartnerId { get; set; }
+    [StringLength(2000, ErrorMessage = "Ghi chú tối đa 2.000 ký tự.")]
+    public string? Notes { get; set; }
+    [MinLength(1, ErrorMessage = "Phiếu cần ít nhất một dòng hàng."), MaxLength(100, ErrorMessage = "Mỗi phiếu tối đa 100 dòng.")]
+    public List<WarehouseLineInput> Lines { get; set; } = [];
+    [BindNever, ValidateNever] public WarehouseDocumentKind Kind { get; set; }
+    [BindNever, ValidateNever] public string? Code { get; set; }
+    [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Warehouses { get; set; } = [];
+    [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Partners { get; set; } = [];
+    [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Products { get; set; } = [];
+    [BindNever, ValidateNever] public IReadOnlyList<WarehouseLocationChoice> Locations { get; set; } = [];
+}
+public sealed class WarehouseDocumentRow
+{
+    public int Id { get; init; }
+    public string Code { get; init; } = "";
+    public int WarehouseId { get; init; }
+    public string Warehouse { get; init; } = "";
+    public string Partner { get; init; } = "";
+    public TrangThaiChungTu Status { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset? ConfirmedAt { get; init; }
+    public decimal Total { get; init; }
+}
+public sealed class WarehouseDocumentList
+{
+    public WarehouseDocumentKind Kind { get; init; }
+    public string? Search { get; init; }
+    public int? WarehouseId { get; init; }
+    public TrangThaiChungTu? Status { get; init; }
+    public DateOnly? From { get; init; }
+    public DateOnly? To { get; init; }
+    public IReadOnlyList<ChoiceItem> Warehouses { get; init; } = [];
+    public PageResult<WarehouseDocumentRow> Results { get; init; } = new();
+}
+public sealed record WarehouseDocumentLine(int ProductId, string Code, string Name, string Unit, string Location, decimal Quantity, decimal Price, decimal Total);
+public sealed record WarehouseDocumentEvent(DateTimeOffset At, string Actor, string Action);
+public sealed class WarehouseDocumentDetails
+{
+    public WarehouseDocumentKind Kind { get; init; }
+    public WarehouseDocumentRow Header { get; init; } = new();
+    public string RowVersion { get; init; } = "";
+    public string? Notes { get; init; }
+    public string Creator { get; init; } = "";
+    public string? Confirmer { get; init; }
+    public IReadOnlyList<WarehouseDocumentLine> Lines { get; init; } = [];
+    public IReadOnlyList<WarehouseDocumentEvent> Events { get; init; } = [];
+    public bool CanEdit { get; init; }
+}
+public sealed class StockRow
+{
+    public int ProductId { get; init; }
+    public string Code { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string? Barcode { get; init; }
+    public string Unit { get; init; } = "";
+    public string Category { get; init; } = "";
+    public decimal Quantity { get; init; }
+    public decimal Minimum { get; init; }
+    public decimal Value { get; init; }
+    public bool Active { get; init; }
+}
+public sealed class StockList
+{
+    public string? Search { get; init; }
+    public int? WarehouseId { get; init; }
+    public int? LocationId { get; init; }
+    public bool LowOnly { get; init; }
+    public IReadOnlyList<ChoiceItem> Warehouses { get; init; } = [];
+    public IReadOnlyList<WarehouseLocationChoice> Locations { get; init; } = [];
+    public PageResult<StockRow> Results { get; init; } = new();
+}
+public sealed record StockPositionRow(string Warehouse, string Location, decimal Quantity, decimal AveragePrice, decimal Value);
+public sealed class StockDetails
+{
+    public StockRow Product { get; init; } = new();
+    public IReadOnlyList<StockPositionRow> Positions { get; init; } = [];
+}

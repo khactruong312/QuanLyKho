@@ -1,0 +1,379 @@
+@model QuanLyKhoKCN.Models.ViewModels.DashboardViewModel
+@using System.Globalization
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Tổng quan";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var now = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7));
+    var months = Model.MonthlyTurnovers;
+    var hasChartData = months.Any(month => month.ImportValue > 0 || month.ExportValue > 0);
+    var monthRange = months.Count > 0 ? $" ({months[0].MonthLabel} - {months[^1].MonthLabel})" : "";
+    var occupancy = Model.Occupancy;
+    var lowItems = Model.DetailedLowStockItems.Take(5).ToList();
+    var hasLow = Model.LowStockCount > 0;
+    var periodName = Model.Period switch
+    {
+        DashboardPeriod.Week => "7 ngày qua", DashboardPeriod.Month => "tháng này",
+        DashboardPeriod.Custom => "trong kỳ", _ => "hôm nay"
+    };
+    // Bản in và tệp CSV luôn ghi rõ ngày của kỳ.
+    var periodDates = Model.From == Model.To ? Model.From.ToString("dd/MM/yyyy", vi) : $"{Model.From.ToString("dd/MM/yyyy", vi)} - {Model.To.ToString("dd/MM/yyyy", vi)}";
+    // Chỉ hiện phần thập phân khi có: "300,000" dễ bị đọc nhầm thành 300 nghìn.
+    string Quantity(decimal value) => value.ToString("#,##0.###", vi);
+    string Whole(decimal value) => value.ToString("N0", vi);
+    string Two(int value) => value.ToString("00", vi);
+    (string Number, string Unit) Short(decimal value) => value switch
+    {
+        >= 1_000_000_000m => ((value / 1_000_000_000m).ToString("#,##0.##", vi), "Tỷ"),
+        >= 1_000_000m => ((value / 1_000_000m).ToString("#,##0.#", vi), "Triệu"),
+        _ => (value.ToString("N0", vi), "đ")
+    };
+    string ShortText(decimal value) { var part = Short(value); return $"{part.Number} {part.Unit}"; }
+    var stockValue = Short(Model.StockValue);
+}
+
+<div class="ov">
+    <header class="ov-card ov-head">
+        <div>
+            <nav class="ov-crumb" aria-label="Đường dẫn trang">
+                <span>Trang chủ</span>
+                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                <span aria-current="page">Dashboard Tổng quan</span>
+            </nav>
+            <div class="ov-title">
+                <h1>Tổng quan Hệ thống Kho KCN</h1>
+                <span class="ov-sync"><i aria-hidden="true"></i>Cập nhật: @now.ToString("HH:mm:ss", vi)</span>
+            </div>
+            @if (Model.CanViewWarehouseMetrics) { <p class="ov-print-only">In ngày @now.ToString("dd/MM/yyyy", vi). Kỳ của phiếu nhập và phiếu xuất: @periodDates</p> }
+        </div>
+        @if (Model.CanViewWarehouseMetrics)
+        {
+            <div class="ov-controls">
+                <nav class="ov-filter" aria-label="Kỳ thống kê phiếu nhập và phiếu xuất">
+                    <span class="ov-filter-name">Phiếu:</span>
+                    <a asp-action="Index" asp-route-period="Today" aria-current="@(Model.Period == DashboardPeriod.Today ? "true" : null)">Hôm nay</a>
+                    <a asp-action="Index" asp-route-period="Week" aria-current="@(Model.Period == DashboardPeriod.Week ? "true" : null)">7 ngày qua</a>
+                    <a asp-action="Index" asp-route-period="Month" aria-current="@(Model.Period == DashboardPeriod.Month ? "true" : null)">Tháng này (T@(now.Month)/@(now.Year))</a>
+                    <details class="ov-custom" id="customPeriod">
+                        <summary class="@(Model.Period == DashboardPeriod.Custom ? "ov-selected" : "")">
+                            <span>@(Model.Period == DashboardPeriod.Custom ? $"{Model.From.ToString("dd/MM/yyyy", vi)} - {Model.To.ToString("dd/MM/yyyy", vi)}" : "Tùy chọn")</span>
+                            <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+                        </summary>
+                        <form asp-action="Index" method="get" id="customPeriodForm">
+                            <input type="hidden" name="period" value="Custom" />
+                            <label>Từ ngày<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" min="2000-01-01" max="2100-12-31" required /></label>
+                            <label>Đến ngày<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" min="2000-01-01" max="2100-12-31" required /></label>
+                            <button type="submit" class="ov-button ov-button-main">Xem số liệu</button>
+                        </form>
+                    </details>
+                </nav>
+                <div class="ov-tools">
+                    <button type="button" class="ov-button" id="btnExportCsv"><span class="material-symbols-outlined" aria-hidden="true">table_view</span>Xuất Excel (.csv)</button>
+                    <button type="button" class="ov-button ov-button-main" id="btnPrintOverview"><span class="material-symbols-outlined" aria-hidden="true">print</span>In Tổng hợp PDF</button>
+                </div>
+            </div>
+        }
+    </header>
+
+    @if (Model.CanViewWarehouseMetrics)
+    {
+        <section class="ov-kpis" aria-label="Số liệu chính">
+            <article class="ov-card ov-kpi" data-name="Mã sản phẩm" data-value="@Model.TotalProductCount">
+                <div class="ov-kpi-top">
+                    <h2><a asp-controller="Products" asp-action="Index">Mã sản phẩm</a></h2>
+                    <span class="ov-icon material-symbols-outlined" aria-hidden="true">category</span>
+                </div>
+                <div>
+                    <p class="ov-number">@Whole(Model.TotalProductCount)</p>
+                    <p class="ov-text"><b class="ov-blue">+@Whole(Model.NewProductCount) mới</b> tháng này</p>
+                </div>
+                <p class="ov-foot"><span>Đang dùng:</span><b>@Whole(Model.ProductCount) mã</b></p>
+            </article>
+            <article class="ov-card ov-kpi" data-name="Mã hàng còn tồn" data-value="@Model.StockedProductCount">
+                <div class="ov-kpi-top">
+                    <h2><a asp-controller="Stocks" asp-action="Index">Mã hàng còn tồn</a></h2>
+                    <span class="ov-icon ov-icon-blue material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                </div>
+                <div>
+                    <p class="ov-number">@Whole(Model.StockedProductCount)</p>
+                    <p class="ov-text"><b>Có số lượng trong kho</b></p>
+                </div>
+                <p class="ov-foot">
+                    @if (Model.StockedByWarehouse.Count == 0) { <span>Chưa có hàng tồn</span> }
+                    @foreach (var row in Model.StockedByWarehouse) { <span>@row.Code: <b>@Whole(row.Products)</b></span> }
+                </p>
+            </article>
+            <article class="ov-card ov-kpi" data-name="Giá trị tồn kho (đ)" data-value="@Model.StockValue.ToString("0.####", CultureInfo.InvariantCulture)">
+                <div class="ov-kpi-top">
+                    <h2><a asp-controller="Stocks" asp-action="Index">Giá trị tồn kho</a></h2>
+                    <span class="ov-icon material-symbols-outlined" aria-hidden="true">payments</span>
+                </div>
+                <div>
+                    <p class="ov-number ov-navy">@stockValue.Number <small>@stockValue.Unit</small></p>
+                    <p class="ov-text ov-mono">@Whole(Model.StockValue) đ</p>
+                </div>
+                <p class="ov-foot"><span>Giá vốn:</span><b class="ov-blue">Bình quân</b></p>
+            </article>
+            <article class="ov-card ov-kpi" data-name="Phiếu nhập (@periodDates)" data-value="@(Model.ReceiptCount + Model.ReceiptDraftCount)">
+                <div class="ov-kpi-top">
+                    <h2><a asp-controller="Receipts" asp-action="Index">Phiếu nhập @periodName</a></h2>
+                    <span class="ov-icon ov-icon-blue material-symbols-outlined" aria-hidden="true">archive</span>
+                </div>
+                <div>
+                    <p class="ov-number">@Two(Model.ReceiptCount + Model.ReceiptDraftCount) <small class="ov-unit">phiếu</small></p>
+                    <p class="ov-text">Trị giá: <b class="ov-mono">@ShortText(Model.ReceiptValue)</b></p>
+                </div>
+                <p class="ov-foot"><span class="ov-dark">Đã nhập: <b>@Two(Model.ReceiptCount)</b></span><span class="ov-blue">Nháp: <b>@Two(Model.ReceiptDraftCount)</b></span></p>
+            </article>
+            <article class="ov-card ov-kpi" data-name="Phiếu xuất (@periodDates)" data-value="@(Model.IssueCount + Model.IssueDraftCount)">
+                <div class="ov-kpi-top">
+                    <h2><a asp-controller="Issues" asp-action="Index">Phiếu xuất @periodName</a></h2>
+                    <span class="ov-icon ov-icon-bright material-symbols-outlined" aria-hidden="true">unarchive</span>
+                </div>
+                <div>
+                    <p class="ov-number">@Two(Model.IssueCount + Model.IssueDraftCount) <small class="ov-unit">phiếu</small></p>
+                    <p class="ov-text">Trị giá: <b class="ov-mono">@ShortText(Model.IssueValue)</b></p>
+                </div>
+                <p class="ov-foot"><span class="ov-dark">Đã xuất: <b>@Two(Model.IssueCount)</b></span><span class="ov-amber">Nháp: <b>@Two(Model.IssueDraftCount)</b></span></p>
+            </article>
+            <article class="ov-card ov-kpi @(hasLow ? "ov-kpi-alert" : "")" data-name="Mã dưới mức tối thiểu" data-value="@Model.LowStockCount">
+                <div class="ov-kpi-top">
+                    <h2><a asp-controller="Stocks" asp-action="Index" asp-route-lowOnly="true">Cảnh báo Min-Stock</a></h2>
+                    <span class="ov-icon material-symbols-outlined" aria-hidden="true">@(hasLow ? "crisis_alert" : "verified")</span>
+                </div>
+                <div>
+                    <p class="ov-number">@Two(Model.LowStockCount) <small class="ov-unit">mặt hàng</small></p>
+                    <p class="ov-text">@(hasLow ? "Cần nhập bổ sung" : "Không có mã nào thiếu")</p>
+                </div>
+                <p class="ov-foot"><span>Đã hết sạch:</span><b>@Two(Model.OutOfStockCount) mã</b></p>
+            </article>
+        </section>
+
+        <div class="ov-row ov-row-chart">
+            <section class="ov-card ov-panel" aria-labelledby="turnover-title">
+                <div class="ov-chart-head">
+                    <div>
+                        <h2 id="turnover-title">Xu hướng Xuất - Nhập Vật tư@(monthRange)</h2>
+                        <p>So sánh giá trị các phiếu đã xác nhận trong 6 tháng</p>
+                    </div>
+                    <ul class="ov-legend">
+                        <li><i class="ov-key" aria-hidden="true"></i>Giá trị Nhập</li>
+                        <li><i class="ov-key ov-key-out" aria-hidden="true"></i>Giá trị Xuất</li>
+                        <li><i class="ov-key ov-key-line" aria-hidden="true"></i>Trung bình Nhập - Xuất</li>
+                    </ul>
+                </div>
+                <div class="ov-chart">
+                    @if (hasChartData)
+                    {
+                        <canvas id="turnoverChartCanvas" role="img" aria-label="Giá trị nhập và xuất theo tháng: @string.Join("; ", months.Select(month => $"{month.MonthLabel} nhập {Whole(month.ImportValue)} đồng, xuất {Whole(month.ExportValue)} đồng"))"
+                                data-labels="@JsonSerializer.Serialize(months.Select(month => month.MonthLabel))"
+                                data-imports="@JsonSerializer.Serialize(months.Select(month => month.ImportValue))"
+                                data-exports="@JsonSerializer.Serialize(months.Select(month => month.ExportValue))"
+                                data-averages="@JsonSerializer.Serialize(months.Select(month => month.AverageValue))"></canvas>
+                    }
+                    else
+                    {
+                        <div class="ov-empty">
+                            <h3>Chưa có giá trị nhập hoặc xuất</h3>
+                            <p>Biểu đồ sẽ xuất hiện sau khi bạn xác nhận phiếu đầu tiên có giá trị.</p>
+                            <a asp-controller="Receipts" asp-action="Create" class="ov-button ov-button-main">Tạo phiếu nhập</a>
+                        </div>
+                    }
+                </div>
+                <dl class="ov-totals">
+                    <div><dt>Tổng giá trị nhập 6 tháng:</dt><dd class="ov-navy">@Whole(months.Sum(month => month.ImportValue)) đ</dd></div>
+                    <div><dt>Tổng giá trị xuất 6 tháng:</dt><dd class="ov-amber">@Whole(months.Sum(month => month.ExportValue)) đ</dd></div>
+                    <div><dt>Phiếu đã xác nhận 6 tháng:</dt><dd class="ov-blue">@Whole(months.Sum(month => month.ImportCount + month.ExportCount)) phiếu</dd></div>
+                </dl>
+            </section>
+
+            <section class="ov-card ov-panel" aria-labelledby="occupancy-title">
+                <div class="ov-panel-head">
+                    <div>
+                        <h2 id="occupancy-title">Tỷ lệ Sử dụng Vị trí Kho</h2>
+                        <p>Số vị trí đang có hàng, không tính theo m³</p>
+                    </div>
+                    <span class="ov-shelves material-symbols-outlined" aria-hidden="true">shelves</span>
+                </div>
+                <div class="ov-gauge">
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                        <circle cx="60" cy="60" r="50" />
+                        @if (occupancy.UsedLocations > 0)
+                        {
+                            <circle class="ov-gauge-used" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="@(occupancy.UsedLocations == occupancy.TotalLocations ? null : occupancy.Percentage.ToString("0.##", CultureInfo.InvariantCulture) + " 100")" />
+                        }
+                    </svg>
+                    <div>
+                        <strong>@(occupancy.TotalLocations == 0 ? "—" : occupancy.Percentage.ToString("0.#", vi) + "%")</strong>
+                        <span>@(occupancy.TotalLocations == 0 ? "Chưa có vị trí" : $"{Whole(occupancy.UsedLocations)} / {Whole(occupancy.TotalLocations)} vị trí")</span>
+                    </div>
+                </div>
+                @if (occupancy.Zones.Count > 0)
+                {
+                    <ul class="ov-zones">
+                        @foreach (var zone in occupancy.Zones)
+                        {
+                            var level = zone.Percentage >= 80m ? "high" : zone.Percentage >= 50m ? "medium" : "low";
+                            <li class="ov-zone-@level">
+                                <div class="ov-zone-top">
+                                    <span title="@zone.Name">@zone.Name</span>
+                                    <em>@(zone.Total == 0 ? "Chưa có vị trí" : zone.Free == 0 ? "Hết vị trí" : level == "high" ? "Ít vị trí trống" : level == "medium" ? "Vừa phải" : "Còn trống")</em>
+                                    <b>@zone.Percentage.ToString("0.#", vi)%</b>
+                                </div>
+                                <div class="ov-bar" aria-hidden="true"><span style="width:@zone.Percentage.ToString("0.##", CultureInfo.InvariantCulture)%"></span></div>
+                                <div class="ov-zone-foot"><span>Có hàng: @Whole(zone.Used)</span><span>Trống: @Whole(zone.Free)</span></div>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="ov-zone-none">Chưa có kho đang sử dụng.</p>
+                }
+                <a class="ov-more" asp-controller="Catalogs" asp-action="Index" asp-route-kind="Locations">
+                    @(occupancy.WarehouseCount > occupancy.Zones.Count ? $"Hiện {occupancy.Zones.Count}/{occupancy.WarehouseCount} kho, xem các vị trí" : "Xem danh sách vị trí kho")
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </a>
+            </section>
+        </div>
+
+        <div class="ov-row ov-row-work">
+            <section class="ov-card ov-work" aria-labelledby="low-title">
+                <div class="ov-work-head">
+                    <span class="ov-red material-symbols-outlined" aria-hidden="true">warning</span>
+                    <h2 id="low-title">Cảnh báo Chạm ngưỡng An toàn (Min-Stock)</h2>
+                    <span class="ov-count @(hasLow ? "" : "ov-count-ok")">@Whole(Model.LowStockCount) mục</span>
+                    <a asp-controller="Stocks" asp-action="Index" asp-route-lowOnly="true">Xem tất cả</a>
+                </div>
+                @if (lowItems.Count > 0)
+                {
+                    <div class="ov-table-wrap" tabindex="0" role="region" aria-labelledby="low-title">
+                        <table class="ov-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Mã &amp; Tên Vật tư</th>
+                                    <th scope="col">Vị trí</th>
+                                    <th scope="col" class="ov-right">Hiện tại</th>
+                                    <th scope="col" class="ov-right">Min</th>
+                                    <th scope="col" class="ov-right">Thiếu</th>
+                                    <th scope="col">NCC Chính</th>
+                                    <th scope="col" class="ov-center">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in lowItems)
+                                {
+                                    var empty = item.CurrentQuantity <= 0m;
+                                    <tr class="@(empty ? "ov-out" : "")">
+                                        <td class="ov-product">
+                                            <a asp-controller="Products" asp-action="Details" asp-route-id="@item.ProductId" title="@item.Code">@item.Code</a>
+                                            <span title="@item.Name">@item.Name</span>
+                                        </td>
+                                        <td class="ov-place" title="@item.LocationName">@item.LocationName</td>
+                                        <td class="ov-current ov-right">@Quantity(item.CurrentQuantity)</td>
+                                        <td class="ov-min ov-right">@Quantity(item.MinimumQuantity)</td>
+                                        <td class="ov-need ov-right">-@Quantity(item.DeficitQuantity) @item.UnitName</td>
+                                        <td class="ov-supplier" title="@item.SupplierName">@item.SupplierName</td>
+                                        <td class="ov-center"><a asp-controller="Receipts" asp-action="Create" class="ov-order" aria-label="Tạo phiếu nhập, đang thiếu @item.Code">@(empty ? "Nhập gấp" : "Nhập hàng")</a></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="ov-empty">
+                        <h3>Không có mã nào dưới mức tối thiểu</h3>
+                        <p>Sản phẩm có mức tối thiểu bằng 0 không được cảnh báo.</p>
+                    </div>
+                }
+                <div class="ov-work-foot">
+                    <span>Cảnh báo khi Tồn &lt; Mức tối thiểu@(Model.LowStockCount > lowItems.Count ? $", hiện {lowItems.Count}/{Whole(Model.LowStockCount)} mã" : "")</span>
+                    <a asp-controller="Receipts" asp-action="Create">Tạo phiếu nhập</a>
+                </div>
+            </section>
+
+            <section class="ov-card ov-work" id="section-timeline" aria-labelledby="activity-title">
+                <div class="ov-work-head">
+                    <span class="ov-blue material-symbols-outlined" aria-hidden="true">update</span>
+                    <h2 id="activity-title">Nhật ký Hoạt động</h2>
+                    @if (Model.RecentActivities.Count > 0) { <span class="ov-latest"><i aria-hidden="true"></i>@Model.RecentActivities.Count gần nhất</span> }
+                </div>
+                @if (Model.RecentActivities.Count > 0)
+                {
+                    <div class="ov-feed-wrap" tabindex="0" role="region" aria-labelledby="activity-title">
+                        <ol class="ov-feed">
+                            @foreach (var log in Model.RecentActivities)
+                            {
+                                var at = log.Timestamp.ToOffset(TimeSpan.FromHours(7));
+                                <li class="ov-feed-@log.ActivityTypeKey">
+                                    <span class="ov-dot material-symbols-outlined" aria-hidden="true">@(log.ActivityTypeKey == "receipt" ? "archive" : log.ActivityTypeKey == "issue" ? "unarchive" : log.Icon)</span>
+                                    <div class="ov-entry">
+                                        <div class="ov-entry-top">
+                                            <strong title="@log.DocumentCode">[@log.ActivityType.ToUpper(vi)] @log.DocumentCode</strong>
+                                            <time datetime="@at.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture)">@at.ToString(at.Date == now.Date ? "HH:mm" : "dd/MM HH:mm", vi)</time>
+                                        </div>
+                                        <p>@log.Description@if (!log.Succeeded) { <b class="ov-red"> (@log.Status)</b> }</p>
+                                        <small>Người thực hiện: @log.ActorName</small>
+                                    </div>
+                                </li>
+                            }
+                        </ol>
+                    </div>
+                }
+                else
+                {
+                    <div class="ov-empty">
+                        <h3>Chưa có hoạt động</h3>
+                        <p>Các thay đổi về phiếu và danh mục sẽ hiện ở đây.</p>
+                    </div>
+                }
+            </section>
+        </div>
+    }
+    else
+    {
+        <section class="ov-kpis ov-kpis-staff" aria-label="Truy cập nhanh">
+            <article class="ov-card ov-kpi">
+                <div class="ov-kpi-top">
+                    <h2><a asp-controller="Products" asp-action="Index">Mã sản phẩm</a></h2>
+                    <span class="ov-icon material-symbols-outlined" aria-hidden="true">category</span>
+                </div>
+                <div>
+                    <p class="ov-number">@Whole(Model.ProductCount)</p>
+                    <p class="ov-text">Đang sử dụng</p>
+                </div>
+                <p class="ov-foot"><span>Xem danh sách sản phẩm</span></p>
+            </article>
+            <article class="ov-card ov-kpi">
+                <div class="ov-kpi-top">
+                    <h2><a asp-controller="Account" asp-action="ChangePassword">Tài khoản</a></h2>
+                    <span class="ov-icon ov-icon-blue material-symbols-outlined" aria-hidden="true">lock</span>
+                </div>
+                <div>
+                    <p class="ov-number">@Model.RoleLabel</p>
+                    <p class="ov-text">Vai trò của bạn</p>
+                </div>
+                <p class="ov-foot"><span>Đổi mật khẩu</span></p>
+            </article>
+        </section>
+        <section class="ov-card ov-panel ov-search">
+            <form asp-controller="Products" asp-action="Index" method="get" role="search">
+                <h2><label for="ov-search">Tìm vật tư</label></h2>
+                <div>
+                    <input id="ov-search" name="search" type="search" maxlength="200" placeholder="Mã, tên hoặc barcode" autocomplete="off" />
+                    <button type="submit" class="ov-button ov-button-main">Tìm</button>
+                </div>
+            </form>
+        </section>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/dashboard-reference.css" asp-append-version="true" />
+}

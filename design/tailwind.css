@@ -1,0 +1,4 @@
+/* Nạp trước Bootstrap; lớp bridge phía sau giữ các form MVC hoạt động. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

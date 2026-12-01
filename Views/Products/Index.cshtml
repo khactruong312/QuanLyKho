@@ -1,0 +1,300 @@
+@model ProductListViewModel
+@using System.Globalization
+@using System.Text.Json
+@using QuanLyKhoKCN.Services
+@{
+    ViewData["Title"] = "Quản lý sản phẩm";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var now = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7));
+    var results = Model.Results;
+    var inactiveProducts = Model.TotalProducts - Model.ActiveProducts;
+    var barcodePercent = Model.TotalProducts == 0 ? 0d : Model.ProductsWithBarcode * 100d / Model.TotalProducts;
+    var preview = results.Items.FirstOrDefault();
+    var unfiltered = !(Model.Stock.HasValue || Model.Active.HasValue || Model.CategoryId.HasValue || Model.SupplierId.HasValue
+        || Model.WarehouseId.HasValue || !string.IsNullOrWhiteSpace(Model.Search));
+    var first = results.TotalCount == 0 ? 0 : (results.Page - 1) * results.PageSize + 1;
+    var last = Math.Min(results.Page * results.PageSize, results.TotalCount);
+    var returnUrl = $"{Context.Request.PathBase}{Context.Request.Path}{Context.Request.QueryString}";
+
+    string Number(decimal value) => value.ToString("#,##0.####", vi);
+    string Whole(int value) => value.ToString("N0", vi);
+    (string Value, string Unit) Money(decimal value) => value switch
+    {
+        >= 1_000_000_000m => ((value / 1_000_000_000m).ToString("#,##0.##", vi), "Tỷ ₫"),
+        >= 1_000_000m => ((value / 1_000_000m).ToString("#,##0.#", vi), "Triệu ₫"),
+        _ => (value.ToString("N0", vi), "₫")
+    };
+    // Giữ nguyên bộ lọc hiện tại, chỉ bỏ hoặc thay số trang.
+    Dictionary<string, string> Query(int? page = null)
+    {
+        var routes = Context.Request.Query.Where(pair => !pair.Key.Equals("page", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(pair => pair.Key, pair => pair.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+        if (page.HasValue) routes["page"] = page.Value.ToString(CultureInfo.InvariantCulture);
+        return routes;
+    }
+    string Positions(int id) => JsonSerializer.Serialize(Model.Positions[id].Select(item => new { warehouse = item.Warehouse, code = item.Location, quantity = Number(item.Quantity) }));
+    // Trên tem 100 × 60 mm in cả hai mã; barcode quá dài sẽ không quét được.
+    bool HasBarcode(ProductRow row) => LabelCodes.BarcodeFits(row.BarcodeText, LabelSize.Large, LabelCode.Both);
+    var pages = new SortedSet<int> { 1, results.TotalPages };
+    for (var number = Math.Max(1, results.Page - 1); number <= Math.Min(results.TotalPages, results.Page + 1); number++) { pages.Add(number); }
+    var money = Money(Model.StockValue ?? 0m);
+}
+
+<div class="products-reference-page">
+    <header class="products-page-header">
+        <div class="products-heading-copy">
+            <nav class="products-breadcrumb" aria-label="Đường dẫn trang">
+                <a asp-controller="Home" asp-action="Index"><span class="material-symbols-outlined" aria-hidden="true">home</span>Trang chủ</a>
+                <span aria-hidden="true">/</span><span>Quản lý kho</span><span aria-hidden="true">/</span><strong>Danh mục Vật tư &amp; Sản phẩm</strong>
+            </nav>
+            <div class="products-title-line"><h1>Quản lý Vật tư - Sản phẩm &amp; Barcode/QR</h1><span class="products-context-tag">@Whole(Model.WarehouseCount) KHO ĐANG DÙNG</span></div>
+        </div>
+        <div class="products-header-actions">
+            <a asp-action="Export" asp-all-route-data="Query()" class="products-quiet-action"><span class="material-symbols-outlined" aria-hidden="true">download</span>Xuất dữ liệu Excel</a>
+            <button type="button" class="products-print-action" data-bs-toggle="modal" data-bs-target="#labelModal"><span class="material-symbols-outlined" aria-hidden="true">print</span>In tem Barcode / QR hàng loạt<span class="products-selected-count" data-selected-badge hidden></span></button>
+            @if (Model.CanManage)
+            {
+                <a asp-action="Create" class="products-create-action"><span class="material-symbols-outlined" aria-hidden="true">add_circle</span>Thêm sản phẩm mới</a>
+            }
+        </div>
+    </header>
+
+    <section class="products-kpi-grid @(Model.CanManage ? "" : "products-kpi-grid-three")" aria-label="Tổng hợp sản phẩm">
+        <article class="products-kpi-card">
+            <div class="products-kpi-top"><div><span class="products-kpi-label">Tổng mã vật tư</span><strong class="products-kpi-value">@Whole(Model.TotalProducts)</strong></div><span class="products-kpi-icon"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span></span></div>
+            <div class="products-kpi-foot"><span><i class="products-dot products-dot-on" aria-hidden="true"></i>Hoạt động: <strong>@Whole(Model.ActiveProducts)</strong></span><span><i class="products-dot" aria-hidden="true"></i>Ngừng: <strong>@Whole(inactiveProducts)</strong></span></div>
+        </article>
+        <article class="products-kpi-card">
+            <div class="products-kpi-top"><div><span class="products-kpi-label products-kpi-label-error"><span class="material-symbols-outlined" aria-hidden="true">warning</span>Dưới tồn kho tối thiểu</span><strong class="products-kpi-value products-kpi-error">@Whole(Model.LowStockProducts) <small>mã SKU</small></strong></div><span class="products-kpi-icon products-kpi-icon-error"><span class="material-symbols-outlined" aria-hidden="true">notification_important</span></span></div>
+            <a asp-action="Index" asp-route-stock="Low" class="products-kpi-foot products-kpi-foot-error"><span>@(Model.LowStockProducts > 0 ? "Cần nhập bổ sung" : "Không có mã nào thiếu")</span><strong>Xem ngay</strong></a>
+        </article>
+        <article class="products-kpi-card">
+            <div class="products-kpi-top"><div><span class="products-kpi-label">Đã gán Barcode riêng</span><strong class="products-kpi-value products-kpi-blue">@barcodePercent.ToString("0.#", vi)%</strong></div><span class="products-kpi-icon products-kpi-icon-blue"><span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span></span></div>
+            <div class="products-kpi-foot products-kpi-foot-mono"><span>QR tự động: <strong>@Whole(Model.ProductsWithScanCode)</strong></span><strong class="products-kpi-blue">@Whole(Model.ProductsWithBarcode) / @Whole(Model.TotalProducts)</strong></div>
+        </article>
+        @if (Model.CanManage)
+        {
+            <article class="products-kpi-card">
+                <div class="products-kpi-top"><div><span class="products-kpi-label">Định giá tồn kho (Bình quân)</span><strong class="products-kpi-value products-kpi-money">@money.Value <small>@money.Unit</small></strong></div><span class="products-kpi-icon"><span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span></span></div>
+                <div class="products-kpi-foot"><span>Số liệu lúc tải trang</span><strong class="products-kpi-navy">@now.ToString("HH:mm:ss", vi) hôm nay</strong></div>
+            </article>
+        }
+    </section>
+
+    <section class="products-filter-panel" aria-label="Tìm kiếm và lọc sản phẩm">
+        <form asp-action="Index" method="get" role="search" class="products-filter-form" id="productsFilter">
+            <div class="products-search-field">
+                <label for="search" class="visually-hidden">Mã, tên, thông số hoặc barcode sản phẩm</label>
+                <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                <input id="search" name="search" value="@Model.Search" type="search" maxlength="200" autocomplete="off" placeholder="Tìm theo mã, tên, thông số hoặc quét Barcode/QR..." aria-describedby="scanHint" />
+                <button type="submit" title="Tìm kiếm" aria-label="Tìm kiếm"><span class="material-symbols-outlined" aria-hidden="true">keyboard_return</span></button>
+            </div>
+            <div><label for="categoryId" class="visually-hidden">Danh mục</label><select id="categoryId" name="categoryId" data-auto-submit asp-items="@(new SelectList(Model.Categories, "Id", "Name", Model.CategoryId))"><option value="">Tất cả danh mục</option></select></div>
+            <div><label for="warehouseId" class="visually-hidden">Kho đang có hàng</label><select id="warehouseId" name="warehouseId" data-auto-submit asp-items="@(new SelectList(Model.Warehouses, "Id", "Name", Model.WarehouseId))"><option value="">Tất cả kho có hàng</option></select></div>
+            <div><label for="stock" class="visually-hidden">Trạng thái tồn</label><select id="stock" name="stock" data-auto-submit>
+                <option value="">Tất cả trạng thái tồn</option>
+                <option value="Safe" selected="@(Model.Stock == ProductStockFilter.Safe)">An toàn (từ mức tối thiểu)</option>
+                <option value="Low" selected="@(Model.Stock == ProductStockFilter.Low)">Dưới mức tối thiểu</option>
+                <option value="Out" selected="@(Model.Stock == ProductStockFilter.Out)">Hết hàng (tồn bằng 0)</option>
+                <option value="High" selected="@(Model.Stock == ProductStockFilter.High)">Vượt mức tối đa</option>
+            </select></div>
+            <div class="products-filter-actions">
+                <a asp-action="Index" class="products-reset-action" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc"><span class="material-symbols-outlined" aria-hidden="true">restart_alt</span></a>
+                <button type="button" class="products-search-action" id="scanButton"><span class="material-symbols-outlined" aria-hidden="true">barcode_scanner</span>Quét Scanner</button>
+            </div>
+        </form>
+        <p class="products-scan-hint" id="scanHint" role="status"></p>
+        <div class="products-quick-filters">
+            <span>Lọc nhanh:</span>
+            <a asp-action="Index" class="products-chip @(unfiltered ? "products-chip-active" : "")" aria-current="@(unfiltered ? "true" : null)">Tất cả (@Whole(Model.TotalProducts))</a>
+            <a asp-action="Index" asp-route-stock="Low" class="products-chip products-chip-alert @(Model.LowOnly ? "products-chip-active" : "")" aria-current="@(Model.LowOnly ? "true" : null)"><i aria-hidden="true"></i>Cảnh báo thiếu (@Whole(Model.LowStockProducts))</a>
+            @foreach (var item in Model.WarehouseProducts)
+            {
+                var selected = Model.WarehouseId == item.Id;
+                <a asp-action="Index" asp-route-warehouseId="@item.Id" class="products-chip @(selected ? "products-chip-active" : "")" aria-current="@(selected ? "true" : null)">@item.Code: @Whole(item.Products) SP</a>
+            }
+            <div class="products-more-filters">
+                <label for="supplierId" class="visually-hidden">Nhà cung cấp</label>
+                <select id="supplierId" name="supplierId" form="productsFilter" data-auto-submit asp-items="@(new SelectList(Model.Suppliers, "Id", "Name", Model.SupplierId))"><option value="">Tất cả nhà cung cấp</option></select>
+                <label for="active" class="visually-hidden">Trạng thái sử dụng</label>
+                <select id="active" name="active" form="productsFilter" data-auto-submit><option value="">Đang dùng và ngừng dùng</option><option value="true" selected="@(Model.Active == true)">Đang dùng</option><option value="false" selected="@(Model.Active == false)">Ngừng dùng</option></select>
+            </div>
+        </div>
+    </section>
+
+    <div class="products-content-grid">
+        <section class="products-table-card" aria-label="Danh sách sản phẩm">
+            @if (results.Items.Count == 0)
+            {
+                <div class="empty-state">
+                    <span class="material-symbols-outlined empty-state-icon" aria-hidden="true">inventory_2</span>
+                    <h2>@(Model.TotalProducts == 0 ? "Chưa có sản phẩm" : "Không tìm thấy sản phẩm phù hợp")</h2>
+                    @if (Model.TotalProducts > 0) { <p>Thử đổi từ khóa hoặc <a asp-action="Index">làm mới bộ lọc</a>.</p> }
+                    else if (Model.CanManage) { <p>Bắt đầu bằng cách <a asp-action="Create">thêm sản phẩm mới</a>.</p> }
+                </div>
+            }
+            else
+            {
+                <div class="products-table-scroll" tabindex="0" role="region" aria-label="Bảng sản phẩm">
+                    <table class="products-table @(Model.CanManage ? "" : "products-table-staff")">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="text-center"><input type="checkbox" id="selectAll" aria-label="Chọn tất cả sản phẩm trên trang này" /></th>
+                                <th scope="col">Mã SKU &amp; Barcode</th>
+                                <th scope="col">Tên sản phẩm &amp; Quy cách</th>
+                                <th scope="col">Danh mục</th>
+                                <th scope="col" class="text-center">ĐVT</th>
+                                <th scope="col">Vị trí lưu kho</th>
+                                @if (Model.CanManage) { <th scope="col" class="text-end">Giá nhập tham khảo</th> }
+                                <th scope="col" class="text-center">Tồn / Tối thiểu</th>
+                                <th scope="col" class="text-center">Trạng thái</th>
+                                <th scope="col" class="text-center">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in results.Items)
+                            {
+                                var empty = row.Quantity <= 0m;
+                                var low = row.Active && row.Quantity < row.Minimum;
+                                var high = row.Maximum.HasValue && row.Quantity > row.Maximum;
+                                var percent = low ? Math.Clamp(row.Quantity / row.Minimum * 100m, 0m, 100m) : empty ? 0m : 100m;
+                                var level = low ? "low" : empty ? "none" : high ? "high" : "safe";
+                                var note = low && empty ? "HẾT HÀNG" : low ? $"Thiếu {Number(row.Minimum - row.Quantity)} {row.Unit}" : empty ? "Chưa có tồn" : high ? "Vượt mức tối đa" : "An toàn";
+                                <tr class="@(low && empty ? "products-row-out" : low ? "products-row-low" : "")">
+                                    <td class="text-center"><input type="checkbox" data-select-product value="@row.Id" aria-label="Chọn @row.Code" /></td>
+                                    <td>
+                                        <div class="products-sku-cell">
+                                            <button type="button" class="products-preview-trigger" data-product-preview data-id="@row.Id" data-code="@row.Code" data-name="@row.Name" data-category="@row.Category" data-unit="@row.Unit" data-barcode="@row.BarcodeText" data-has-barcode="@(HasBarcode(row) ? "true" : "false")" data-location="@row.FirstLocation" data-positions="@Positions(row.Id)" title="Xem tem @row.Code" aria-label="Xem tem @row.Code"><span class="material-symbols-outlined" aria-hidden="true">barcode</span></button>
+                                            <div><a asp-action="Details" asp-route-id="@row.Id" class="products-sku-code">@row.Code</a><small title="@row.Barcode">@(row.Barcode is null ? "Chưa gán barcode" : $"BC: {row.Barcode}")</small></div>
+                                        </div>
+                                    </td>
+                                    <td class="products-name-cell"><a asp-action="Details" asp-route-id="@row.Id" class="products-name" title="@row.Name">@row.Name</a><small class="products-table-subtext products-spec" title="@row.Specification">@(row.Specification ?? row.Supplier ?? "Chưa có quy cách")</small></td>
+                                    <td><span class="products-category-badge">@row.Category</span></td>
+                                    <td class="text-center products-code-text">@row.Unit</td>
+                                    <td>
+                                        @if (row.FirstLocation is null) { <span class="products-table-subtext">Chưa có vị trí</span> }
+                                        else { <span class="products-location-badge" title="@row.FirstLocation"><span class="material-symbols-outlined" aria-hidden="true">location_on</span><span>@row.FirstLocation</span></span> }
+                                        @if (row.LocationCount > 1) { <small class="products-table-subtext">+@(row.LocationCount - 1) vị trí khác</small> }
+                                    </td>
+                                    @if (Model.CanManage) { <td class="text-end products-price">@Number(row.Price ?? 0m) ₫</td> }
+                                    <td><div class="products-stock-cell products-stock-@level"><div><strong>@Number(row.Quantity)</strong><span>/</span><span>@Number(row.Minimum)</span></div><span class="products-stock-track" aria-hidden="true"><span style="width:@percent.ToString("0.##", CultureInfo.InvariantCulture)%"></span></span><small>@note</small></div></td>
+                                    <td class="text-center">
+                                        @if (!row.Active) { <span class="products-state products-state-inactive"><i aria-hidden="true"></i>Ngừng dùng</span> }
+                                        else if (empty) { <span class="products-state products-state-out">Hết hàng</span> }
+                                        else { <span class="products-state products-state-active"><i aria-hidden="true"></i>Đang dùng</span> }
+                                    </td>
+                                    <td>
+                                        <div class="products-row-actions">
+                                            <button type="button" data-print-product="@row.Id" title="Xem và in tem @row.Code" aria-label="Xem và in tem @row.Code"><span class="material-symbols-outlined" aria-hidden="true">print</span></button>
+                                            @if (Model.CanManage)
+                                            {
+                                                <a asp-action="Edit" asp-route-id="@row.Id" title="Chỉnh sửa @row.Code" aria-label="Chỉnh sửa @row.Code"><span class="material-symbols-outlined" aria-hidden="true">edit</span></a>
+                                                <form asp-action="SetActive" asp-route-id="@row.Id" method="post" data-confirm="@(row.Active ? $"Ngừng sử dụng sản phẩm {row.Code}?" : $"Dùng lại sản phẩm {row.Code}?")">
+                                                    <input type="hidden" name="active" value="@(row.Active ? "false" : "true")" />
+                                                    <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(row.RowVersion)" />
+                                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                    <button type="submit" class="@(row.Active ? "products-block" : "")" title="@(row.Active ? "Ngừng sử dụng" : "Dùng lại") @row.Code" aria-label="@(row.Active ? "Ngừng sử dụng" : "Dùng lại") @row.Code"><span class="material-symbols-outlined" aria-hidden="true">@(row.Active ? "block" : "check_circle")</span></button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="products-pagination">
+                <div>
+                    <span>Hiển thị <strong>@Whole(first) - @Whole(last)</strong> trên tổng số <strong>@Whole(results.TotalCount)</strong> sản phẩm</span>
+                    <label>Số dòng:
+                        <select name="pageSize" form="productsFilter" data-auto-submit>
+                            @foreach (var size in ProductListViewModel.PageSizes) { <option value="@size" selected="@(size == results.PageSize)">@size</option> }
+                        </select>
+                    </label>
+                </div>
+                <nav aria-label="Phân trang">
+                    @if (results.Page > 1)
+                    {
+                        <a asp-action="Index" asp-all-route-data="Query(1)" aria-label="Trang đầu"><span class="material-symbols-outlined" aria-hidden="true">first_page</span></a>
+                        <a asp-action="Index" asp-all-route-data="Query(results.Page - 1)" aria-label="Trang trước"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></a>
+                    }
+                    @{ var previous = 0; }
+                    @foreach (var number in pages)
+                    {
+                        if (number - previous > 1) { <span class="products-page-gap" aria-hidden="true">...</span> }
+                        if (number == results.Page) { <span class="products-page-current" aria-current="page">@number</span> }
+                        else { <a asp-action="Index" asp-all-route-data="Query(number)" aria-label="Trang @number">@number</a> }
+                        previous = number;
+                    }
+                    @if (results.Page < results.TotalPages)
+                    {
+                        <a asp-action="Index" asp-all-route-data="Query(results.Page + 1)" aria-label="Trang sau"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+                        <a asp-action="Index" asp-all-route-data="Query(results.TotalPages)" aria-label="Trang cuối"><span class="material-symbols-outlined" aria-hidden="true">last_page</span></a>
+                    }
+                </nav>
+            </div>
+        </section>
+
+        @if (preview is not null)
+        {
+            <aside class="products-preview-column" aria-label="Xem trước tem và vị trí">
+                <section class="products-preview-card" id="labelStation" tabindex="-1" aria-labelledby="station-title">
+                    <div class="products-preview-heading"><span class="material-symbols-outlined" aria-hidden="true">precision_manufacturing</span><h2 id="station-title">Trạm In Tem WMS</h2></div>
+                    <p>Bản xem trước tem <strong>100mm x 60mm</strong>. Chọn biểu tượng mã vạch ở từng dòng để đổi sản phẩm.</p>
+                    <div class="products-label-preview" id="labelPreview" data-barcode-path="@Url.Action("Barcode", "Products", new { id = 0 })" data-qr-path="@Url.Action("QrCode", "Products", new { id = 0 })" aria-live="polite">
+                        <div class="products-label-top"><div><span class="material-symbols-outlined" aria-hidden="true">warehouse</span><strong>QUẢN LÝ KHO KCN</strong></div><span data-preview="location" hidden="@(preview.FirstLocation is null)">@preview.FirstLocation</span></div>
+                        <strong class="products-label-name" data-preview="name">@preview.Name</strong>
+                        <div class="products-label-details"><span data-preview="category">@preview.Category</span><strong data-preview="unit">@preview.Unit</strong></div>
+                        <div class="products-label-codes">
+                            <div id="previewBarcodeBox" hidden="@(!HasBarcode(preview))">
+                                <img id="previewBarcode" src="@(HasBarcode(preview) ? Url.Action("Barcode", "Products", new { id = preview.Id }) : null)" alt="Mã vạch sản phẩm" />
+                                <span data-preview="barcode">@preview.BarcodeText</span>
+                            </div>
+                            <p id="previewNoBarcode" hidden="@HasBarcode(preview)">Mã quá dài hoặc có ký tự không hỗ trợ, tem chỉ in QR.</p>
+                            <div class="products-label-qr"><img id="previewQr" src="@Url.Action("QrCode", "Products", new { id = preview.Id, label = true })" alt="Mã QR sản phẩm" /></div>
+                        </div>
+                        <div class="products-label-footer"><span>Mã SP: <b data-preview="code">@preview.Code</b></span><span>Quét để tra cứu</span></div>
+                    </div>
+                    <form asp-action="Labels" method="get" target="_blank" class="products-station-form">
+                        <input type="hidden" name="ids" id="stationId" value="@preview.Id" />
+                        <input type="hidden" name="size" value="Large" /><input type="hidden" name="code" value="Both" />
+                        <div><span>Máy in:</span><span class="products-code-text">Chọn khi in</span></div>
+                        <div><label for="labelCopies">Số lượng bản in:</label><span class="products-copies"><button type="button" data-copies="-1" aria-label="Giảm số bản in">-</button><input id="labelCopies" name="copies" type="number" value="1" min="1" max="50" required /><button type="button" data-copies="1" aria-label="Tăng số bản in">+</button></span></div>
+                        <button type="submit" class="products-station-submit"><span class="material-symbols-outlined" aria-hidden="true">print</span>Mở bản in tem</button>
+                    </form>
+                </section>
+                <section class="products-preview-card products-positions-card" aria-labelledby="positions-title">
+                    <div class="products-positions-head"><h2 id="positions-title">Vị trí đang có hàng</h2><span data-preview="code">@preview.Code</span></div>
+                    <div class="products-positions">
+                        <div id="positionTiles" class="products-position-tiles">
+                            @foreach (var item in Model.Positions[preview.Id]) { <div><b>@item.Location</b><span>@item.Warehouse</span><span>@Number(item.Quantity) @preview.Unit</span></div> }
+                        </div>
+                        <p id="positionsEmpty" hidden="@Model.Positions[preview.Id].Any()">Sản phẩm này chưa có hàng ở vị trí nào.</p>
+                        <a asp-action="Details" asp-route-id="@preview.Id" id="previewDetailsLink" data-details-path="@Url.Action("Details", "Products", new { id = 0 })">Xem chi tiết sản phẩm</a>
+                    </div>
+                </section>
+            </aside>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="labelModal" tabindex="-1" aria-labelledby="labelModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="Labels" method="get" target="_blank" class="modal-content products-modal" id="bulkLabelForm">
+            <div class="products-modal-head"><span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span><h2 id="labelModalTitle">In tem Barcode / QR hàng loạt</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+            <div class="products-modal-body">
+                <div class="products-modal-count"><span>Số sản phẩm đã chọn:</span><strong><span data-selected-count>0</span> sản phẩm</strong></div>
+                <p class="products-modal-help" data-selection-help>Hãy đánh dấu sản phẩm trong bảng trước khi in. Chỉ chọn được sản phẩm trên cùng một trang.</p>
+                <label>Loại mã<select name="code"><option value="Both">Code 128 và QR</option><option value="Barcode">Chỉ Code 128</option><option value="Qr">Chỉ QR</option></select></label>
+                <label>Khổ tem<select name="size"><option value="Large">100mm x 60mm (kệ, thùng)</option><option value="Small">50mm x 30mm (linh kiện)</option></select></label>
+                <label>Số tem cho mỗi sản phẩm<input name="copies" id="bulkCopies" type="number" min="1" max="50" value="1" required /></label>
+                <div id="selectedIds"></div>
+            </div>
+            <div class="products-modal-foot"><button type="button" class="products-modal-cancel" data-bs-dismiss="modal">Hủy bỏ</button><button type="submit" class="products-create-action" id="bulkPrintButton" disabled><span class="material-symbols-outlined" aria-hidden="true">print</span>Mở bản in</button></div>
+        </form>
+    </div>
+</div>
+
+@section Styles { <link rel="stylesheet" href="~/css/products-reference.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/products-reference.js" asp-append-version="true"></script> }

@@ -1,0 +1,35 @@
+@model WarehouseDocumentEdit
+@{ var creating = Model.Id == 0; var receipt = Model.Kind == WarehouseDocumentKind.Receipt; ViewData["Title"] = (creating ? "Tạo phiếu " : "Sửa phiếu ") + (receipt ? "nhập" : "xuất"); }
+<div class="page-heading"><div><span class="eyebrow">@WarehouseLabels.Name(Model.Kind).ToUpperInvariant()</span><h1>@ViewData["Title"]</h1><p>Lưu nháp để kiểm tra. Số tồn chỉ thay đổi sau khi xác nhận phiếu.</p></div><a asp-action="Index" class="btn btn-light">← Danh sách</a></div>
+<section class="surface-card"><form asp-action="@(creating ? "Create" : "Edit")" asp-route-id="@(creating ? null : (int?)Model.Id)" method="post" class="card-form" id="warehouse-document-form" data-receipt="@(receipt ? "true" : "false")" data-confirm="Lưu các dòng hàng này thành phiếu nháp?">
+<input asp-for="Id" type="hidden" /><input asp-for="RowVersion" type="hidden" />
+<div asp-validation-summary="All" class="validation-summary" role="alert"></div>
+@if (ViewData["Conflict"] is true) { <p><a asp-action="Edit" asp-route-id="@Model.Id">Tải lại phiếu mới nhất</a></p> }
+<div class="row g-3 mb-4"><div class="col-md-6"><label asp-for="WarehouseId" class="form-label">Kho hàng</label>
+@if (creating) { <select asp-for="WarehouseId" class="form-select" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name"))" required><option value="">Chọn kho</option></select> }
+else { <input asp-for="WarehouseId" type="hidden" /><div class="form-control bg-light">@Model.Warehouses.FirstOrDefault(row => row.Id == Model.WarehouseId)?.Name</div><small class="text-muted">Kho của phiếu đã lưu được giữ cố định.</small> }
+</div><div class="col-md-6"><label asp-for="PartnerId" class="form-label">@(receipt ? "Nhà cung cấp" : "Bộ phận nhận")</label><select asp-for="PartnerId" class="form-select" asp-items="@(new SelectList(Model.Partners, "Id", "Name"))" required><option value="">Chọn @(receipt ? "nhà cung cấp" : "bộ phận")</option></select></div>
+<div class="col-12"><label asp-for="Notes" class="form-label">Ghi chú</label><textarea asp-for="Notes" class="form-control" rows="2" maxlength="2000"></textarea></div></div>
+@if (Model.Products.Count == 0 || Model.Locations.Count == 0 || Model.Partners.Count == 0) { <div class="alert alert-info">Cần có sản phẩm, vị trí kho và @(receipt ? "nhà cung cấp" : "bộ phận") đang sử dụng trước khi lưu phiếu.</div> }
+<p class="text-muted small">Mỗi dòng chọn một sản phẩm tại một vị trí. Dùng dấu chấm hoặc phẩy cho số thập phân, không dùng dấu phân cách hàng nghìn. Tối đa 100 dòng.</p>
+<div class="table-responsive"><table class="table document-editor"><thead><tr><th>Sản phẩm / Đơn vị</th><th>Vị trí</th><th>Số lượng</th>@if (receipt) { <th>Đơn giá nhập (₫)</th><th>Thành tiền (₫)</th> }<th></th></tr></thead><tbody id="document-lines">
+@for (var i = 0; i < Model.Lines.Count; i++)
+{
+    <tr data-document-line><td><label class="visually-hidden" asp-for="Lines[i].ProductId">Sản phẩm dòng @(i + 1)</label><select asp-for="Lines[i].ProductId" data-field="ProductId" class="form-select" asp-items="@(new SelectList(Model.Products, "Id", "Name"))" required><option value="">Chọn sản phẩm</option></select></td>
+    <td><label class="visually-hidden" asp-for="Lines[i].LocationId">Vị trí dòng @(i + 1)</label><select asp-for="Lines[i].LocationId" data-field="LocationId" class="form-select" required><option value="">Chọn vị trí</option>@foreach (var location in Model.Locations) { <option value="@location.Id" data-warehouse="@location.WarehouseId">@location.Name</option> }</select></td>
+    <td><label class="visually-hidden" asp-for="Lines[i].Quantity">Số lượng dòng @(i + 1)</label><input asp-for="Lines[i].Quantity" asp-format="{0:0.###}" type="text" data-field="Quantity" inputmode="decimal" data-val="false" data-scale="3" class="form-control" required /></td>
+    @if (receipt) { <td><label class="visually-hidden" asp-for="Lines[i].Price">Đơn giá dòng @(i + 1)</label><input asp-for="Lines[i].Price" asp-format="{0:0.####}" type="text" data-field="Price" inputmode="decimal" data-val="false" data-scale="4" class="form-control" required /></td><td class="text-end" data-line-total>—</td> }
+    <td><button type="button" class="btn btn-outline-danger btn-sm" data-remove-line aria-label="Xóa dòng @(i + 1)">Xóa</button></td></tr>
+}
+</tbody></table></div>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 my-3"><button type="button" class="btn btn-outline-primary" id="add-document-line">+ Thêm dòng</button>@if (receipt) { <p class="mb-0">Tổng dự tính: <strong id="document-total" aria-live="polite">—</strong> ₫</p> } else { <p class="text-muted small mb-0">Giá xuất được chốt theo giá vốn tại thời điểm xác nhận.</p> }</div>
+<noscript><p class="alert alert-info">Bật JavaScript để thêm/xóa dòng và tính tổng dự tính. Các dòng đang hiển thị vẫn có thể lưu.</p></noscript>
+<div class="form-actions"><button class="btn btn-primary" type="submit">Lưu phiếu nháp</button><a asp-action="Index" class="btn btn-light">Quay lại</a></div>
+</form></section>
+<template id="document-line-template"><tr data-document-line>
+<td><label class="visually-hidden" data-label="ProductId">Sản phẩm</label><select data-field="ProductId" class="form-select" required><option value="">Chọn sản phẩm</option>@foreach (var product in Model.Products) { <option value="@product.Id">@product.Name</option> }</select></td>
+<td><label class="visually-hidden" data-label="LocationId">Vị trí</label><select data-field="LocationId" class="form-select" required><option value="">Chọn vị trí</option>@foreach (var location in Model.Locations) { <option value="@location.Id" data-warehouse="@location.WarehouseId">@location.Name</option> }</select></td>
+<td><label class="visually-hidden" data-label="Quantity">Số lượng</label><input data-field="Quantity" value="1" type="text" inputmode="decimal" data-scale="3" class="form-control" required /></td>
+@if (receipt) { <td><label class="visually-hidden" data-label="Price">Đơn giá</label><input data-field="Price" value="0" type="text" inputmode="decimal" data-scale="4" class="form-control" required /></td><td class="text-end" data-line-total>—</td> }
+<td><button type="button" class="btn btn-outline-danger btn-sm" data-remove-line>Xóa</button></td></tr></template>
+@section Scripts { <script src="~/js/warehouse-documents.js" asp-append-version="true"></script> }

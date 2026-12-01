@@ -1,0 +1,74 @@
+using Microsoft.EntityFrameworkCore;
+using QuanLyKhoKCN.Models.Entities;
+using static QuanLyKhoKCN.Data.Configurations.ConfigurationHelpers;
+
+namespace QuanLyKhoKCN.Data.Configurations;
+
+internal static class InventoryConfiguration
+{
+    internal static void Configure(ModelBuilder model)
+    {
+        var stock = Entity<TonKho>(model, "TonKho");
+        stock.Property(e => e.SoLuong).HasPrecision(18, 3);
+        stock.Property(e => e.DonGiaBinhQuan).HasPrecision(18, 4);
+        stock.Property(e => e.GiaTriTon).HasPrecision(28, 4)
+            .HasComputedColumnSql("CONVERT(decimal(28,4), [SoLuong] * [DonGiaBinhQuan])", stored: true);
+        stock.HasIndex(e => new { e.SanPhamId, e.ViTriKhoId }).IsUnique();
+        stock.HasOne(e => e.SanPham).WithMany(e => e.TonKhos).HasForeignKey(e => e.SanPhamId).OnDelete(DeleteBehavior.NoAction);
+        stock.HasOne(e => e.ViTriKho).WithMany(e => e.TonKhos).HasForeignKey(e => e.ViTriKhoId).OnDelete(DeleteBehavior.NoAction);
+        Check(stock, "SoLuong", "[SoLuong] >= 0");
+        Check(stock, "DonGiaBinhQuan", "[DonGiaBinhQuan] >= 0");
+
+        var history = model.Entity<LichSuKho>();
+        history.ToTable("LichSuKho");
+        history.HasKey(e => e.Id);
+        history.Property(e => e.NgayTao).HasPrecision(3).HasDefaultValueSql("SYSUTCDATETIME()");
+        history.Property(e => e.SoLuongTruoc).HasPrecision(18, 3);
+        history.Property(e => e.SoLuongBienDong).HasPrecision(18, 3);
+        history.Property(e => e.SoLuongSau).HasPrecision(18, 3);
+        history.Property(e => e.GiaTriTonTruoc).HasPrecision(28, 4);
+        history.Property(e => e.GiaTriTonSau).HasPrecision(28, 4);
+        history.Property(e => e.GiaTriBienDong).HasPrecision(28, 4)
+            .HasComputedColumnSql("CONVERT(decimal(28,4), [GiaTriTonSau] - [GiaTriTonTruoc])", stored: true);
+        history.Property(e => e.LyDo).HasMaxLength(2000).IsRequired();
+        User(history, nameof(LichSuKho.NguoiThucHienId));
+        history.HasIndex(e => new { e.SanPhamId, e.ViTriKhoId, e.NgayTao });
+        history.HasIndex(e => new { e.LoaiBienDong, e.NgayTao });
+        history.HasIndex(e => e.ChiTietPhieuNhapId).IsUnique().HasFilter("[ChiTietPhieuNhapId] IS NOT NULL");
+        history.HasIndex(e => e.ChiTietPhieuXuatId).IsUnique().HasFilter("[ChiTietPhieuXuatId] IS NOT NULL");
+        history.HasIndex(e => e.ChiTietKiemKeId).IsUnique().HasFilter("[ChiTietKiemKeId] IS NOT NULL");
+        history.HasOne(e => e.SanPham).WithMany().HasForeignKey(e => e.SanPhamId).OnDelete(DeleteBehavior.NoAction);
+        history.HasOne(e => e.ViTriKho).WithMany().HasForeignKey(e => e.ViTriKhoId).OnDelete(DeleteBehavior.NoAction);
+        history.HasOne(e => e.ChiTietPhieuNhap).WithMany()
+            .HasForeignKey(e => new { e.ChiTietPhieuNhapId, e.SanPhamId, e.ViTriKhoId })
+            .HasPrincipalKey(e => new { e.Id, e.SanPhamId, e.ViTriKhoId }).OnDelete(DeleteBehavior.NoAction);
+        history.HasOne(e => e.ChiTietPhieuXuat).WithMany()
+            .HasForeignKey(e => new { e.ChiTietPhieuXuatId, e.SanPhamId, e.ViTriKhoId })
+            .HasPrincipalKey(e => new { e.Id, e.SanPhamId, e.ViTriKhoId }).OnDelete(DeleteBehavior.NoAction);
+        history.HasOne(e => e.ChiTietKiemKe).WithMany()
+            .HasForeignKey(e => new { e.ChiTietKiemKeId, e.SanPhamId, e.ViTriKhoId })
+            .HasPrincipalKey(e => new { e.Id, e.SanPhamId, e.ViTriKhoId }).OnDelete(DeleteBehavior.NoAction);
+        Check(history, "NguonChungTu", "([LoaiBienDong] = 1 AND [ChiTietPhieuNhapId] IS NOT NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NULL AND [SoLuongBienDong] > 0) OR ([LoaiBienDong] = 2 AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NOT NULL AND [ChiTietKiemKeId] IS NULL AND [SoLuongBienDong] < 0) OR ([LoaiBienDong] = 3 AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NOT NULL AND [SoLuongBienDong] <> 0)");
+        Check(history, "SoLuong", "[SoLuongTruoc] >= 0 AND [SoLuongSau] >= 0 AND [SoLuongSau] = [SoLuongTruoc] + [SoLuongBienDong]");
+        Check(history, "GiaTriTon", "[GiaTriTonTruoc] >= 0 AND [GiaTriTonSau] >= 0");
+        Check(history, "LyDo", "LEN(LTRIM(RTRIM([LyDo]))) > 0");
+
+        var audit = model.Entity<NhatKyHoatDong>();
+        audit.ToTable("NhatKyHoatDong");
+        audit.HasKey(e => e.Id);
+        User(audit, nameof(NhatKyHoatDong.NguoiThucHienId));
+        audit.Property(e => e.ThoiGian).HasPrecision(3).HasDefaultValueSql("SYSUTCDATETIME()");
+        audit.Property(e => e.LoaiThaoTac).HasMaxLength(100).IsRequired();
+        audit.Property(e => e.LoaiDoiTuong).HasMaxLength(100).IsRequired();
+        audit.Property(e => e.KhoaDoiTuong).HasMaxLength(128);
+        audit.Property(e => e.DuLieuThayDoi).HasMaxLength(4000);
+        audit.Property(e => e.ThongDiep).HasMaxLength(2000);
+        audit.Property(e => e.DiaChiIp).HasMaxLength(45);
+        audit.HasIndex(e => e.ThoiGian);
+        audit.HasIndex(e => new { e.NguoiThucHienId, e.ThoiGian });
+        audit.HasIndex(e => new { e.LoaiDoiTuong, e.KhoaDoiTuong, e.ThoiGian });
+        Check(audit, "LoaiThaoTac", "LEN(LTRIM(RTRIM([LoaiThaoTac]))) > 0");
+        Check(audit, "LoaiDoiTuong", "LEN(LTRIM(RTRIM([LoaiDoiTuong]))) > 0");
+        Check(audit, "Json", "[DuLieuThayDoi] IS NULL OR ISJSON([DuLieuThayDoi]) = 1");
+    }
+}

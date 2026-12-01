@@ -1,0 +1,36 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1e3a8a" />
+    <title>@ViewData["Title"] · Kho KCN</title>
+    <partial name="_ThemeFonts" />
+    <link rel="stylesheet" href="~/css/tailwind.generated.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme-tokens.generated.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/enterprise-theme.css" asp-append-version="true" />
+</head>
+<body class="auth-body">
+<main class="auth-shell" id="main-content">
+    <section class="auth-brand-panel" aria-label="Hệ thống quản lý kho KCN">
+        <a asp-controller="Home" asp-action="Index" class="brand-link auth-brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m3 8 9-5 9 5v12H3V8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 20v-9h8v9M8 14h8M8 17h8" stroke="currentColor" stroke-width="1.7"/></svg></span><span><strong>KHO KCN</strong><small>Quản lý vật tư &amp; sản phẩm</small></span></a>
+        <div class="auth-intro"><span class="eyebrow">KHÔNG GIAN LÀM VIỆC TẬP TRUNG</span><h1>Quản lý kho rõ ràng.<br />Vận hành chủ động.</h1><p>Một nơi kết nối dữ liệu vật tư, sản phẩm và công việc của đội ngũ kho trong khu công nghiệp.</p><div class="auth-pill"><span class="connection-dot" aria-hidden="true"></span>Truy cập an toàn theo vai trò</div></div>
+        <div class="warehouse-illustration" aria-hidden="true"><div class="shelf shelf-one"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="shelf shelf-two"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="warehouse-floor"></div></div>
+        <p class="auth-brand-footer">Dành cho đội ngũ vận hành khu công nghiệp</p>
+    </section>
+    <section class="auth-form-panel" aria-label="@ViewData["Title"]"><div class="auth-form-wrap">
+        @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+        @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+        @RenderBody()
+        <p class="auth-help">Cần hỗ trợ tài khoản? Liên hệ quản trị viên hệ thống.</p>
+    </div><footer class="auth-form-footer">© @DateTimeOffset.UtcNow.Year Kho KCN <span>·</span> <a asp-controller="Home" asp-action="Privacy">Bảo mật thông tin</a></footer></section>
+</main>
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+
