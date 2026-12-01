@@ -1,4 +1,4 @@
-# Kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã
+# Kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký
 
 Project console .NET 10, dùng SQL Server và Kestrel thật; không thêm test framework/NuGet package mới. Chạy tại thư mục gốc bằng tài khoản Windows có quyền tạo/xóa database kiểm thử trên SQL Server cục bộ:
 
@@ -77,6 +77,14 @@ Cùng ngày bổ sung 2 nhóm cho phần máy chủ của chức năng quét mã
 - Quyền, kết quả JSON, không ghi dữ liệu và số còn được cấp trên phiếu cấp phát.
 
 Bộ này không chạy JavaScript. Xem phạm vi đã thử trên trình duyệt trong [hướng dẫn quét mã](../../docs/QUET_MA.md).
+
+Cùng ngày bổ sung 5 nhóm cho nhật ký hoạt động, tổng cộng **60 nhóm đạt**:
+
+- Quyền, POST/CSRF, controller chỉ có chức năng xem và xuất, bộ lọc sai và giá trị biên.
+- Tìm mật khẩu, hash và stamp trong toàn bộ nhật ký; ẩn trường nhạy cảm, kể cả khi lồng nhau.
+- Đăng nhập sai không quy cho chủ tài khoản, so sánh trước/sau và IP của phiếu, cấp phát, kiểm kê.
+- Tìm chữ có dấu, các liên kết, mốc ngày Việt Nam và phân trang.
+- Excel, ghi nhật ký mỗi lần xuất, giới hạn 10.000 dòng và không xuất nếu không ghi được nhật ký.
 
 Tham số decimal trong truy vấn đối chiếu SQL khai báo rõ precision 18 và scale 3/4 để phép thử phản ánh đúng kiểu cột. Không dùng tham số decimal mặc định khi so sánh biên.
 

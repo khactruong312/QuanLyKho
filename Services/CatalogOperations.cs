@@ -46,7 +46,7 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
             select role.Name).ToListAsync(cancellationToken);
         string[] allowed = policy switch
         {
-            AppPolicies.ManageCatalogs or AppPolicies.ApproveSupplies or AppPolicies.ApproveCounts => [AppRoles.Admin],
+            AppPolicies.ManageCatalogs or AppPolicies.ApproveSupplies or AppPolicies.ApproveCounts or AppPolicies.ViewAudit => [AppRoles.Admin],
             AppPolicies.IssueSupplies or AppPolicies.CountStock => [AppRoles.ThuKho],
             AppPolicies.ManageWarehouse => [AppRoles.Admin, AppRoles.ThuKho],
             AppPolicies.ViewProducts or AppPolicies.RequestSupplies => AppRoles.All,
@@ -104,6 +104,8 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
             return new(false, 0, ["Có thao tác khác đang cập nhật dữ liệu. Vui lòng tải lại và thử lại."], Conflict: true);
         }
     }
+
+    public string? ClientIp => http.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     public static string RequestLock(int id) => $"SupplyRequest:{id}";
 
@@ -167,7 +169,7 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
             NguoiThucHienId = actor, LoaiThaoTac = before is null ? "ThemMoi" : "CapNhat",
             LoaiDoiTuong = type, KhoaDoiTuong = id.ToString(System.Globalization.CultureInfo.InvariantCulture), ThanhCong = true,
             DuLieuThayDoi = AuditJson(before, after),
-            DiaChiIp = http.HttpContext?.Connection.RemoteIpAddress?.ToString()
+            DiaChiIp = ClientIp
         });
 
     private const int AuditJsonLimit = 4000; // Độ dài cột NhatKyHoatDong.DuLieuThayDoi.

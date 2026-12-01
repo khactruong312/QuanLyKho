@@ -408,7 +408,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
     private void Audit(string actor, KiemKe count, string action, string? message = null)
         => db.NhatKyHoatDongs.Add(new()
         {
-            NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(), LoaiThaoTac = action, ThongDiep = message, LoaiDoiTuong = AuditType,
+            NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(), DiaChiIp = operations.ClientIp, LoaiThaoTac = action, ThongDiep = message, LoaiDoiTuong = AuditType,
             KhoaDoiTuong = count.Id.ToString(CultureInfo.InvariantCulture), ThanhCong = true,
             DuLieuThayDoi = JsonSerializer.Serialize(new
             {

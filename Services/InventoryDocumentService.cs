@@ -378,12 +378,12 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
     }
 
     private void AuditRequest(string actor, YeuCauCapPhat request, string issueCode)
-        => db.NhatKyHoatDongs.Add(new() { NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(),
+        => db.NhatKyHoatDongs.Add(new() { NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(), DiaChiIp = operations.ClientIp,
             LoaiThaoTac = request.TrangThai == TrangThaiYeuCau.HoanThanh ? "Xuất đủ, hoàn thành yêu cầu" : "Xuất kho một phần",
             LoaiDoiTuong = "YeuCauCapPhat", KhoaDoiTuong = request.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ThanhCong = true,
             DuLieuThayDoi = JsonSerializer.Serialize(new { request.MaYeuCau, request.TrangThai, PhieuXuat = issueCode }) });
     private void Audit(string actor, WarehouseDocumentKind kind, Document doc, string action)
-        => db.NhatKyHoatDongs.Add(new() { NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(), LoaiThaoTac = action,
+        => db.NhatKyHoatDongs.Add(new() { NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(), DiaChiIp = operations.ClientIp, LoaiThaoTac = action,
             LoaiDoiTuong = Type(kind), KhoaDoiTuong = doc.Entity.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ThanhCong = true,
             DuLieuThayDoi = JsonSerializer.Serialize(new { doc.Code, doc.WarehouseId, doc.PartnerId, doc.Status, Lines = doc.Lines.Count, Total = doc.Lines.Sum(line => line.Total) }) });
     private static string Type(WarehouseDocumentKind kind) => kind == WarehouseDocumentKind.Receipt ? "PhieuNhap" : "PhieuXuat";

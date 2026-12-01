@@ -44,6 +44,7 @@ Policy được khai báo trong `Security/AppPolicies.cs`:
 - `RequestSupplies`: mọi vai trò được tạo yêu cầu cấp phát; Nhân viên chỉ xem yêu cầu của mình.
 - `ApproveSupplies`: Admin duyệt/từ chối, trừ yêu cầu do chính mình tạo.
 - `IssueSupplies`: chỉ Thủ kho xử lý phiếu xuất gắn với yêu cầu cấp phát.
+- `ViewAudit`: chỉ Admin xem và xuất nhật ký hoạt động.
 - `CountStock`: chỉ Thủ kho tạo phiếu kiểm kê và nhập số đếm.
 - `ApproveCounts`: Admin duyệt/trả lại phiếu kiểm kê; không được duyệt phiếu do chính mình tạo.
 

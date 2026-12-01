@@ -876,6 +876,137 @@ try
     { var html = (await session.PageAsync(path)).Html; Assert(html.Contains(marker) && html.Contains("document-scan.js") && !html.Contains("name=\"document-scan\""), "Form thiếu ô quét hoặc số còn được cấp: " + path); }
     Pass("Quét mã: chỉ Admin/Thủ kho dùng, không ghi dữ liệu; phiếu cấp phát có đúng số còn lại sau khi trừ phiếu nháp khác");
 
+    // ----- Nhật ký hoạt động -----
+    foreach (var session in new[] { e, w }) Denied(await session.GetAsync("/AuditLogs"));
+    Assert(Redirect(await anonymous.GetAsync("/AuditLogs")), "Khách xem được nhật ký.");
+    foreach (var session in new[] { e, w }) Denied(await session.PostAsync("/AuditLogs/Export", [], formPath: "/Account/ChangePassword"));
+    var logsBefore = await Query(db => db.NhatKyHoatDongs.CountAsync());
+    Assert((await a.PostAsync("/AuditLogs/Export", [], antiforgery: false)).StatusCode == HttpStatusCode.BadRequest, "Xuất nhật ký không cần mã chống giả mạo.");
+    Assert((await a.GetAsync("/AuditLogs/Export")).StatusCode is HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotFound, "Xuất nhật ký được bằng GET.");
+    foreach (var path in new[] { "/AuditLogs/Delete/1", "/AuditLogs/Edit/1", "/AuditLogs/Clear" })
+        Assert((await a.PostAsync(path, [], formPath: "/AuditLogs")).StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, "Có địa chỉ sửa/xóa nhật ký: " + path);
+    var auditActions = typeof(QuanLyKhoKCN.Controllers.AuditLogsController).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly).Select(method => method.Name).Order();
+    Assert(auditActions.SequenceEqual(["Export", "Index"]), "Trang nhật ký có thêm chức năng ngoài xem và xuất: " + string.Join(", ", auditActions));
+    await Forbidden(() => Log(s => s.PageAsync(new(), default), manager.Id)); await Forbidden(() => Log(s => s.ExportAsync(new(), default), manager.Id));
+    foreach (var query in new[] { "type=abc", "success=abc", "from=2026-11-12&to=2026-11-11", "from=abc", "selected=abc", "search=" + new string('a', 201), "actorId=" + new string('a', 129) })
+        Assert((await a.GetAsync("/AuditLogs?" + query)).StatusCode == HttpStatusCode.BadRequest, "Bộ lọc nhật ký sai vẫn hợp lệ: " + query);
+    foreach (var query in new[] { "from=0001-01-01&to=9999-12-31", "page=0", "page=999999", "selected=-1", "actorId=khong-co", "actorId=-", "search=%25", "search=%5C%22'" })
+        Assert((await a.GetAsync("/AuditLogs?" + query)).StatusCode == HttpStatusCode.OK, "Giá trị biên làm lỗi nhật ký: " + query);
+    Assert((await a.PageAsync("/")).Html.Contains("href=\"/AuditLogs\"") && !(await w.PageAsync("/")).Html.Contains("href=\"/AuditLogs\""), "Menu nhật ký sai quyền.");
+    Assert(await Query(db => db.NhatKyHoatDongs.CountAsync()) == logsBefore, "Xem nhật ký hoặc yêu cầu bị từ chối làm thay đổi nhật ký.");
+    Pass("Nhật ký: chỉ Admin xem/xuất, kiểm tra quyền thật; xuất cần POST và CSRF; không có địa chỉ sửa/xóa; bộ lọc sai và giá trị biên");
+
+    // Tạo, sửa và đặt lại mật khẩu qua web thật rồi tìm mọi bí mật trong toàn bộ nhật ký.
+    var secretLogin = "nhatky_" + Guid.NewGuid().ToString("N")[..8]; var secret1 = "Mk1!" + Guid.NewGuid().ToString("N") + "z"; var secret2 = "Mk2!" + Guid.NewGuid().ToString("N") + "z"; var wrongSecret = "Sai!" + Guid.NewGuid().ToString("N");
+    Assert(Redirect(await a.PostAsync("/Users/Create", new() { ["UserName"] = secretLogin, ["HoTen"] = "Ngô Thị Ánh", ["Email"] = secretLogin + "@example.test", ["Role"] = AppRoles.NhanVien, ["Password"] = secret1, ["ConfirmPassword"] = secret1 })), "Không tạo được tài khoản thử.");
+    var secretUser = await Query(db => db.Users.Where(row => row.UserName == secretLogin).Select(row => row.Id).SingleAsync());
+    var editForm = HttpSession.Form((await a.PageAsync($"/Users/Edit/{secretUser}")).Html); editForm["Role"] = AppRoles.ThuKho; editForm["BoPhanId"] = department.Id.ToString(); editForm.Remove("__RequestVerificationToken");
+    Assert(Redirect(await a.PostAsync($"/Users/Edit/{secretUser}", editForm)), "Không sửa được tài khoản thử.");
+    var resetForm = HttpSession.Form((await a.PageAsync($"/Users/ResetPassword/{secretUser}")).Html); resetForm["Password"] = resetForm["ConfirmPassword"] = secret2; resetForm.Remove("__RequestVerificationToken");
+    Assert(Redirect(await a.PostAsync($"/Users/ResetPassword/{secretUser}", resetForm)), "Không đặt lại được mật khẩu thử.");
+    using (var attacker = new HttpSession(server.Address)) { await attacker.LoginAsync(secretLogin, wrongSecret); await attacker.LoginAsync("khong_ton_tai_" + secretLogin, wrongSecret); }
+    var secrets = new List<string> { secret1, secret2, wrongSecret, admin.Password, manager.Password, employee.Password };
+    foreach (var user in await Query(db => db.Users.AsNoTracking().ToListAsync())) secrets.AddRange(new[] { user.PasswordHash, user.SecurityStamp, user.ConcurrencyStamp }.OfType<string>());
+    var allLogs = await Query(db => db.NhatKyHoatDongs.AsNoTracking().ToListAsync());
+    Assert(!allLogs.Any(row => secrets.Any(secret => $"{row.DuLieuThayDoi}|{row.ThongDiep}|{row.KhoaDoiTuong}|{row.LoaiThaoTac}".Contains(secret, StringComparison.Ordinal))), "Nhật ký lưu mật khẩu, hash hoặc stamp.");
+    // Giả lập một dòng ghi nhầm bí mật, kể cả khi lồng bên trong hoặc đổi kiểu chữ.
+    await Db(async db => { db.Add(new NhatKyHoatDong { NguoiThucHienId = admin.Id, LoaiThaoTac = "ThuAnBiMat", LoaiDoiTuong = "SanPham", KhoaDoiTuong = scanGood.Id.ToString(), ThanhCong = true, ThongDiep = "<script>alert('nk')</script>",
+        DuLieuThayDoi = """{"Before":{"password_hash":"BIMAT-A","MaSanPham":"Cũ"},"After":{"password_hash":"BIMAT-B","MaSanPham":"=1+1 <i>Mới</i>","Nested":{"accessToken":"BIMAT-C","Ten":"ổn"},"List":[{"matKhau":"BIMAT-D"}],"ConnectionString":["BIMAT-E"],"SecretKey":12345678}}""" }); await db.SaveChangesAsync(); });
+    var hiddenPage = (await a.PageAsync("/AuditLogs?search=ThuAnBiMat")).Html; var hiddenText = WebUtility.HtmlDecode(hiddenPage);
+    Assert(!hiddenText.Contains("BIMAT-") && !hiddenText.Contains("12345678") && !hiddenText.Contains("12.345.678") && hiddenText.Contains("[Đã ẩn]") && hiddenText.Contains("Ten: ổn") && !hiddenPage.Contains("<script>alert('nk')") && !hiddenPage.Contains("<i>Mới</i>"), "Trang nhật ký lộ trường nhạy cảm hoặc không HTML encode.");
+    var resetPage = WebUtility.HtmlDecode((await a.PageAsync($"/AuditLogs?search={secretLogin}&type=TaiKhoan&success=true")).Html);
+    Assert(resetPage.Contains("Đặt lại mật khẩu") && resetPage.Contains("Đã đặt lại mật khẩu"), "Không hiện được sự kiện đặt lại mật khẩu.");
+    Pass("Nhật ký: không lưu mật khẩu/hash/stamp sau khi tạo, sửa, đặt lại và đăng nhập sai; trường nhạy cảm ghi nhầm vẫn bị ẩn, kể cả khi lồng nhau");
+
+    var failures = (await Log(s => s.PageAsync(new() { Search = secretLogin, Success = false }, default))).Results.Items;
+    Assert(failures.Count == 1 && failures[0].Unverified && failures[0].Actor == "Chưa xác thực" && failures[0].Login is null && failures[0].Code == secretLogin && failures[0].Ip is not null, "Đăng nhập sai bị quy cho chủ tài khoản, thiếu IP hoặc không tìm được.");
+    Assert((await Log(s => s.PageAsync(new() { ActorId = secretUser }, default))).Results.TotalCount == 0, "Lọc theo người thực hiện gộp cả lần người khác thử mật khẩu.");
+    var nobody = (await Log(s => s.PageAsync(new() { ActorId = AuditLogFilter.NoActor }, default))).Results.Items;
+    Assert(nobody.Count > 0 && nobody.All(row => row.ActorId is null), "Không lọc được dòng không có tài khoản.");
+    var roleChange = (await Log(s => s.PageAsync(new() { Search = "Cập nhật tài khoản" }, default))).Selected!;
+    Assert(roleChange.Comparison && roleChange.Changes.Single(change => change.Field == "Vai trò") == new AuditChange("Vai trò", "Nhân viên", "Thủ kho", true)
+        && roleChange.Changes.Single(change => change.Field == "Bộ phận") == new AuditChange("Bộ phận", "—", $"BP (#{department.Id})", true) && roleChange.Changes.Single(change => change.Field == "Họ tên") is { Changed: false, After: "Ngô Thị Ánh" }, "So sánh trước/sau của tài khoản sai.");
+    // Phiếu tạo qua web thật phải có IP (trước đây bị thiếu).
+    Assert(Redirect(await a.PostAsync("/Receipts/Create", Fields(scanGood.Id, 1, 1000))), "Không tạo được phiếu để thử nhật ký.");
+    var receiptLog = (await Log(s => s.PageAsync(new() { Type = "PhieuNhap" }, default))).Selected!;
+    Assert(receiptLog.Row.Ip is "127.0.0.1" or "::1" or "::ffff:127.0.0.1" && receiptLog.Row.Code!.StartsWith("PN-") && receiptLog.Changes.Any(change => change is { Field: "Kho", After: var text } && text == $"K1 (#{kho.Id})")
+        && receiptLog.Changes.Any(change => change is { Field: "Nhà cung cấp / Bộ phận", After: var text } && text == $"NCC (#{supplier.Id})") && receiptLog.Changes.Any(change => change is { Field: "Trạng thái", After: "Nháp" }), "Phiếu thiếu IP, mã, kho, nhà cung cấp hoặc trạng thái dễ đọc.");
+    foreach (var (path, formPath, data, type) in new[]
+    {
+        ("/SupplyRequests/Create", (string?)null, new Dictionary<string, string> { ["WarehouseId"] = kho.Id.ToString(), ["DepartmentId"] = department.Id.ToString(), ["Reason"] = "Thử IP", ["Lines[0].ProductId"] = scanGood.Id.ToString(), ["Lines[0].Quantity"] = "1" }, "YeuCauCapPhat"),
+        ("/StockCounts/Create", null, new() { ["WarehouseId"] = kho.Id.ToString(), ["LocationIds"] = location2.Id.ToString(), ["Reason"] = "Thử IP" }, "KiemKe")
+    })
+    {
+        Assert(Redirect(await w.PostAsync(path, data, formPath: formPath)), "Không tạo được dữ liệu để thử IP: " + path);
+        Assert((await Log(s => s.PageAsync(new() { Type = type }, default))).Results.Items[0].Ip is not null, "Thiếu IP cho loại " + type);
+    }
+    Pass("Nhật ký: đăng nhập sai không quy cho chủ tài khoản; so sánh trước/sau dễ đọc; phiếu, cấp phát và kiểm kê đã có IP");
+
+    // Tìm theo tên có dấu trong JSON dạng \uXXXX, tên thao tác, mã phiếu và IP; mọi liên kết phải mở được.
+    var encodedLog = allLogs.Single(row => row.LoaiThaoTac == "TaoTaiKhoan");
+    Assert(!encodedLog.DuLieuThayDoi!.Contains("Ánh") && (await Log(s => s.PageAsync(new() { Search = "Thị Ánh", Type = "TaiKhoan" }, default))).Results.Items.Any(row => row.Id == encodedLog.Id), "Không tìm được chữ có dấu dạng \\uXXXX.");
+    foreach (var (search, expected) in new[] { (receiptLog.Row.Code!, receiptLog.Row.Id), ("tạo tài khoản", encodedLog.Id) })
+        Assert((await Log(s => s.PageAsync(new() { Search = search }, default))).Results.Items.Any(row => row.Id == expected), "Không tìm được: " + search);
+    Assert((await Log(s => s.PageAsync(new() { Search = receiptLog.Row.Ip }, default))).Results.TotalCount > 0 && (await Log(s => s.PageAsync(new() { Search = "khong-the-co-chuoi-nay" }, default))).Results.TotalCount == 0, "Tìm theo IP hoặc chuỗi không tồn tại sai.");
+    var linkedTypes = new HashSet<string>();
+    foreach (var type in AuditCatalog.Types)
+    {
+        var typedPage = await Log(s => s.PageAsync(new() { Type = type }, default));
+        Assert(typedPage.Results.Items.All(row => row.Type == type), "Lọc loại sai: " + type);
+        if (typedPage.Results.Items.FirstOrDefault(row => row.Code is not null) is not { } sample || AuditCatalog.Link(type) is not { } link) continue;
+        var url = $"/{link.Controller}/{link.Action}/{sample.Key}" + (link.Kind is null ? "" : "?kind=" + link.Kind);
+        Assert((await a.GetAsync(url)).StatusCode == HttpStatusCode.OK && (await a.PageAsync($"/AuditLogs?type={type}&selected={sample.Id}")).Html.Contains($"href=\"{url}\""), "Liên kết từ nhật ký sai: " + url);
+        linkedTypes.Add(type);
+    }
+    Assert(linkedTypes.IsSupersetOf(["PhieuNhap", "PhieuXuat", "KiemKe", "YeuCauCapPhat", "SanPham", "TaiKhoan"]), "Chưa thử đủ liên kết: " + string.Join(", ", linkedTypes));
+    // Danh mục và nhà cung cấp không được tạo qua web trong bộ này nên thử trực tiếp địa chỉ.
+    foreach (var (type, key) in new[] { ("NhaCungCap", supplier.Id), ("Categories", category.Id), ("Units", unit.Id), ("Warehouses", kho.Id), ("Locations", location.Id), ("Departments", department.Id) })
+    { var link = AuditCatalog.Link(type)!.Value; Assert((await a.GetAsync($"/{link.Controller}/{link.Action}/{key}" + (link.Kind is null ? "" : "?kind=" + link.Kind))).StatusCode == HttpStatusCode.OK, "Liên kết danh mục sai: " + type); }
+    // Ranh giới ngày Việt Nam, thứ tự khi trùng thời điểm và phân trang.
+    var boundary = new[] { "2025-03-09T16:59:59.999Z", "2025-03-09T17:00:00Z", "2025-03-10T16:59:59.999Z", "2025-03-10T17:00:00Z" };
+    await Db(async db => { db.AddRange(boundary.Select(at => new NhatKyHoatDong { ThoiGian = DateTimeOffset.Parse(at, System.Globalization.CultureInfo.InvariantCulture), LoaiThaoTac = "MocNgay", LoaiDoiTuong = "SanPham", KhoaDoiTuong = "999999", ThanhCong = true })); await db.SaveChangesAsync(); });
+    var marchTenth = (await Log(s => s.PageAsync(new() { From = new(2025, 3, 10), To = new(2025, 3, 10) }, default))).Results.Items;
+    Assert(marchTenth.Count == 2 && marchTenth[0].At > marchTenth[1].At && marchTenth.All(row => row.Code is null && row.ObjectText == "#999999"), "Mốc ngày, thứ tự hoặc đối tượng không tồn tại sai.");
+    var logPage1 = (await Log(s => s.PageAsync(new(), default))).Results; var logPage2 = (await Log(s => s.PageAsync(new() { Page = 2 }, default))).Results;
+    Assert(logPage1.Items.Count == 20 && logPage2.Items.Count == 20 && !logPage1.Items.Select(row => row.Id).Intersect(logPage2.Items.Select(row => row.Id)).Any() && logPage1.Items.Concat(logPage2.Items).Select(row => row.At).SequenceEqual(logPage1.Items.Concat(logPage2.Items).Select(row => row.At).OrderDescending()), "Phân trang nhật ký sai.");
+    var logStats = (await Log(s => s.PageAsync(new(), default))).Stats;
+    Assert(logStats.FailedLogins >= 2 && logStats.FailedToday >= 2 && logStats.Today > logStats.FailedToday && logStats.ActorsToday >= 2, "Số liệu tổng hợp nhật ký sai.");
+    Pass("Nhật ký: tìm được chữ có dấu, tên thao tác, mã phiếu và IP; mọi loại liên kết mở được; đúng mốc ngày, thứ tự và phân trang");
+
+    var beforeExport = await Query(db => db.NhatKyHoatDongs.CountAsync());
+    var logFile = await a.PostAsync("/AuditLogs/Export", new() { ["Search"] = "ThuAnBiMat", ["Type"] = "SanPham", ["Success"] = "true", ["From"] = "", ["To"] = "", ["ActorId"] = "" }, formPath: "/AuditLogs");
+    Assert(logFile.Content.Headers.ContentType?.MediaType == SimpleXlsx.ContentType, "Không xuất được nhật ký.");
+    using (var zip = new System.IO.Compression.ZipArchive(await logFile.Content.ReadAsStreamAsync()))
+    {
+        using var reader = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()); var sheet = System.Xml.Linq.XDocument.Parse(await reader.ReadToEndAsync());
+        var sheetRows = sheet.Descendants().Where(node => node.Name.LocalName == "row").ToList();
+        Assert(sheetRows.Count == 2 && sheetRows.All(row => row.Elements().Count() == 11) && !sheet.Descendants().Any(node => node.Name.LocalName == "f") && !sheet.Root!.Value.Contains("BIMAT-") && !sheet.Root.Value.Contains("12345678") && sheet.Root.Value.Contains("[Đã ẩn]") && sheet.Root.Value.Contains("Cũ → =1+1"), "Excel nhật ký sai bộ lọc, lộ bí mật, có công thức hoặc thiếu thay đổi.");
+    }
+    var exportLog = (await Log(s => s.PageAsync(new() { Type = AuditCatalog.Log }, default))).Selected!;
+    Assert(await Query(db => db.NhatKyHoatDongs.CountAsync()) == beforeExport + 1 && exportLog.Row.ActorId == admin.Id && exportLog.Row.Ip is not null && exportLog.Row.ActionLabel == "Xuất nhật ký"
+        && exportLog.Changes.Any(change => change is { Field: "Tìm kiếm", After: "ThuAnBiMat" }) && exportLog.Changes.Any(change => change is { Field: "Số dòng", After: "1" }), "Xuất nhật ký không ghi đúng một dòng kèm người, IP, bộ lọc và số dòng.");
+    // Đúng 10.000 dòng (mỗi dòng một khóa khác nhau) xuất được; 10.001 dòng thì không xuất và không ghi nhật ký.
+    await Db(db => db.Database.ExecuteSqlRawAsync("INSERT dbo.NhatKyHoatDong (ThoiGian, LoaiThaoTac, LoaiDoiTuong, KhoaDoiTuong, ThanhCong) SELECT '2024-01-01', N'GioiHan', N'SanPham', CONVERT(nvarchar(20), 1000000 + value), 1 FROM GENERATE_SERIES(1, 10000)"));
+    var limitFilter = new AuditLogFilter { Search = "GioiHan" };
+    Assert(await Log(s => s.ExportAsync(limitFilter, default)) is { TooMany: false, Rows.Count: AuditLogService.MaxExportRows }, "Không xuất được đúng giới hạn.");
+    await Db(async db => { db.Add(new NhatKyHoatDong { LoaiThaoTac = "GioiHan", LoaiDoiTuong = "SanPham", ThanhCong = true }); await db.SaveChangesAsync(); });
+    beforeExport = await Query(db => db.NhatKyHoatDongs.CountAsync());
+    // Lần xuất trước có từ khóa "GioiHan" trong dữ liệu nên cũng khớp; kết quả chắc chắn vượt giới hạn.
+    var tooMany = await a.PostAsync("/AuditLogs/Export", new() { ["Search"] = "GioiHan" }, formPath: "/AuditLogs");
+    Assert(Redirect(tooMany) && tooMany.Headers.Location!.OriginalString.Contains("GioiHan", StringComparison.Ordinal) && await Query(db => db.NhatKyHoatDongs.CountAsync()) == beforeExport, "Vượt giới hạn vẫn xuất/ghi nhật ký hoặc mất bộ lọc.");
+    // Không ghi được nhật ký thì không được trả dữ liệu xuất.
+    await using (var scope = host.Services.CreateAsyncScope())
+    {
+        var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(); accessor.HttpContext = Context(admin.Id, AppRoles.Admin);
+        await using var faultDb = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database.ConnectionString).AddInterceptors(new FailEverySave()).Options);
+        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
+        var blocked = false;
+        try { await new AuditLogService(faultDb, ops, TimeProvider.System).ExportAsync(new() { Search = "ThuAnBiMat" }, default); } catch (InjectedFailure) { blocked = true; }
+        Assert(blocked && await Query(db => db.NhatKyHoatDongs.CountAsync()) == beforeExport, "Vẫn xuất khi không ghi được nhật ký.");
+    }
+    Pass("Nhật ký: Excel đúng bộ lọc và ẩn bí mật; mỗi lần xuất ghi một dòng; đúng giới hạn 10.000; không ghi được nhật ký thì không xuất");
+
+
 
 
 
@@ -891,7 +1022,7 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã.");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký.");
 }
 catch (Exception ex)
 {
@@ -1020,7 +1151,18 @@ async Task<StockReport> Report(StockReportFilter filter, string? userId = null)
     scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? actor, AppRoles.Admin);
     return await scope.ServiceProvider.GetRequiredService<StockReportService>().GetAsync(filter, default);
 }
+async Task<T> Log<T>(Func<AuditLogService, Task<T>> action, string? userId = null)
+{
+    await using var scope = host!.Services.CreateAsyncScope();
+    scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? actor, AppRoles.Admin);
+    return await action(scope.ServiceProvider.GetRequiredService<AuditLogService>());
+}
 internal sealed class FixedClock(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
+internal sealed class FailEverySave : SaveChangesInterceptor
+{
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        => throw new InjectedFailure();
+}
 internal sealed class InjectedFailure : Exception;
 internal sealed class FailSecondSave : SaveChangesInterceptor
 {

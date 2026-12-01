@@ -240,7 +240,7 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
         };
     }
 
-    private const string AccountType = "TaiKhoan";
+    private const string AccountType = AuditCatalog.Account;
 
     // Nhật ký tài khoản (đăng nhập, đặt lại mật khẩu...) chỉ dành cho Admin.
     private async Task<IReadOnlyList<ActivityTimelineViewModel>> RecentActivitiesAsync(bool includeAccounts, CancellationToken cancellationToken)
@@ -255,13 +255,13 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
         foreach (var group in audits.Where(audit => audit.KhoaDoiTuong is not null).GroupBy(audit => audit.LoaiDoiTuong))
         {
             var keys = group.Select(audit => audit.KhoaDoiTuong!).Distinct().ToArray();
-            foreach (var (key, code) in await ObjectCodesAsync(group.Key, keys, cancellationToken))
+            foreach (var (key, code) in await AuditCatalog.CodesAsync(db, group.Key, keys, cancellationToken))
                 codes[(group.Key, key)] = code;
         }
 
         var entries = audits.Select(audit => new ActivityEntry(audit.Id, audit.LoaiDoiTuong,
             audit.KhoaDoiTuong is null ? $"LOG-{audit.Id}" : codes.GetValueOrDefault((audit.LoaiDoiTuong, audit.KhoaDoiTuong), $"#{audit.KhoaDoiTuong}"),
-            audit.ThongDiep ?? ActionLabel(audit.LoaiThaoTac), audit.ThoiGian, audit.NguoiThucHienId,
+            audit.ThongDiep ?? AuditCatalog.ActionLabel(audit.LoaiThaoTac), audit.ThoiGian, audit.NguoiThucHienId,
             audit.ThanhCong ? "Thành công" : "Thất bại", audit.ThanhCong)).ToList();
 
         if (entries.Count < 5)
@@ -287,7 +287,7 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
 
         return entries.Select(entry =>
         {
-            var (label, key, icon, badge) = ActivityKind(entry.Type);
+            var (label, key, icon, badge) = AuditCatalog.Kind(entry.Type);
             return new ActivityTimelineViewModel
             {
                 Id = entry.Id, ActivityType = label, ActivityTypeKey = key, Icon = icon, BadgeColor = badge,
@@ -297,62 +297,6 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
             };
         }).ToList();
     }
-
-    // Đổi khóa nội bộ trong nhật ký thành mã người dùng nhận biết được.
-    private async Task<Dictionary<string, string>> ObjectCodesAsync(string type, string[] keys, CancellationToken cancellationToken)
-    {
-        if (type == AccountType)
-            return await db.Users.AsNoTracking().Where(row => keys.Contains(row.Id))
-                .ToDictionaryAsync(row => row.Id, row => row.UserName ?? row.HoTen, cancellationToken);
-
-        var ids = keys.Select(key => int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0)
-            .Where(id => id > 0).ToArray();
-        var rows = type switch
-        {
-            "PhieuNhap" => db.PhieuNhaps.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuNhap }),
-            "PhieuXuat" => db.PhieuXuats.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuXuat }),
-            "KiemKe" => db.KiemKes.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaKiemKe }),
-            "YeuCauCapPhat" => db.YeuCauCapPhats.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaYeuCau }),
-            "SanPham" => db.SanPhams.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaSanPham }),
-            "NhaCungCap" => db.NhaCungCaps.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaNhaCungCap }),
-            nameof(CatalogKind.Categories) => db.DanhMucs.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaDanhMuc }),
-            nameof(CatalogKind.Units) => db.DonViTinhs.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaDonViTinh }),
-            nameof(CatalogKind.Warehouses) => db.Khos.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaKho }),
-            nameof(CatalogKind.Locations) => db.ViTriKhos.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaViTri }),
-            nameof(CatalogKind.Departments) => db.BoPhans.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaBoPhan }),
-            _ => null
-        };
-        return rows is null
-            ? new Dictionary<string, string>()
-            : await rows.ToDictionaryAsync(row => row.Id.ToString(CultureInfo.InvariantCulture), row => row.Code, cancellationToken);
-    }
-
-    private static (string Label, string Key, string Icon, string Badge) ActivityKind(string type) => type switch
-    {
-        "PhieuNhap" => ("Nhập kho", "receipt", "move_to_inbox", "success"),
-        "PhieuXuat" => ("Xuất kho", "issue", "outbox", "warning"),
-        "KiemKe" => ("Kiểm kê", "audit", "checklist", "info"),
-        "YeuCauCapPhat" => ("Cấp phát vật tư", "allocation", "assignment_turned_in", "primary"),
-        "SanPham" => ("Sản phẩm", "product", "inventory_2", "primary"),
-        "NhaCungCap" => ("Nhà cung cấp", "supplier", "local_shipping", "info"),
-        AccountType => ("Tài khoản", "account", "manage_accounts", "secondary"),
-        nameof(CatalogKind.Categories) => ("Danh mục", "catalog", "category", "info"),
-        nameof(CatalogKind.Units) => ("Đơn vị tính", "catalog", "category", "info"),
-        nameof(CatalogKind.Warehouses) => ("Kho", "catalog", "category", "info"),
-        nameof(CatalogKind.Locations) => ("Vị trí kho", "catalog", "category", "info"),
-        nameof(CatalogKind.Departments) => ("Bộ phận", "catalog", "category", "info"),
-        _ => ("Hoạt động khác", "other", "history", "secondary")
-    };
-
-    private static string ActionLabel(string action) => action switch
-    {
-        "ThemMoi" => "Thêm mới",
-        "CapNhat" => "Cập nhật",
-        "TaoTaiKhoan" => "Tạo tài khoản",
-        "CapNhatTaiKhoan" => "Cập nhật tài khoản",
-        "DatLaiMatKhau" => "Đặt lại mật khẩu",
-        _ => action
-    };
 
     private sealed record ActivityEntry(long Id, string Type, string Code, string Description,
         DateTimeOffset At, string? ActorId, string Status, bool Succeeded);

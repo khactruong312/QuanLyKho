@@ -245,7 +245,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
     private void Audit(string actor, YeuCauCapPhat request, string action)
         => db.NhatKyHoatDongs.Add(new()
         {
-            NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(), LoaiThaoTac = action, LoaiDoiTuong = AuditType,
+            NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(), DiaChiIp = operations.ClientIp, LoaiThaoTac = action, LoaiDoiTuong = AuditType,
             KhoaDoiTuong = request.Id.ToString(CultureInfo.InvariantCulture), ThanhCong = true,
             DuLieuThayDoi = JsonSerializer.Serialize(new { request.MaYeuCau, request.KhoId, request.BoPhanId, request.TrangThai, Lines = request.ChiTiets.Count })
         });

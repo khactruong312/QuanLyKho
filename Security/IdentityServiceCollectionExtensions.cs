@@ -69,6 +69,7 @@ public static class IdentityServiceCollectionExtensions
             // Kiểm kê cũng tách người đếm và người duyệt.
             options.AddPolicy(AppPolicies.CountStock, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.ThuKho));
             options.AddPolicy(AppPolicies.ApproveCounts, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
+            options.AddPolicy(AppPolicies.ViewAudit, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
             options.AddPolicy(AppPolicies.ViewProducts, applicationPolicy);
             options.AddPolicy(AppPolicies.ManageCatalogs, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
         });
@@ -97,6 +98,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<StockCountService>();
         services.AddScoped<StockCardService>();
         services.AddScoped<StockReportService>();
+        services.AddScoped<AuditLogService>();
         services.AddScoped<StockQueryService>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);
         return services;
