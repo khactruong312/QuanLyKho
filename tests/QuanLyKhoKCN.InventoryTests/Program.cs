@@ -739,6 +739,103 @@ try
     }
     Pass("Thẻ kho: cảnh báo khi tồn bị sửa trực tiếp trong SQL; thẻ kho của mọi sản phẩm thử đều khớp tồn hiện tại");
 
+    // ----- Báo cáo nhập–xuất–tồn (dùng lại dữ liệu thẻ kho: 52 biến động, có mốc nửa đêm giờ Việt Nam) -----
+    foreach (var path in new[] { "/Reports", "/Reports/Print", "/Reports/Export" })
+    {
+        Assert(Redirect(await anonymous.GetAsync(path)), "Khách xem được báo cáo."); Denied(await e.GetAsync(path));
+        foreach (var session in new[] { a, w }) Assert((await session.GetAsync(path)).StatusCode == HttpStatusCode.OK, "Admin/Thủ kho không mở được " + path);
+        foreach (var query in new[] { "from=2026-11-12&to=2026-11-11", "from=abc", "warehouseId=abc", "search=" + new string('a', 201) })
+            Assert((await a.GetAsync(path + "?" + query)).StatusCode == HttpStatusCode.BadRequest, $"Bộ lọc báo cáo sai vẫn hợp lệ: {path}?{query}");
+        foreach (var query in new[] { "from=0001-01-01&to=9999-12-31", "to=0001-01-01", "from=9999-12-31", "page=0", "page=999999", "warehouseId=2147483647", "showEmpty=true" })
+            Assert((await a.GetAsync(path + "?" + query)).StatusCode == HttpStatusCode.OK, $"Giá trị biên làm lỗi báo cáo: {path}?{query}");
+    }
+    await Forbidden(() => Report(new(), employee.Id));
+    Assert((await w.PageAsync("/")).Html.Contains("href=\"/Reports\"") && !(await e.PageAsync("/")).Html.Contains("href=\"/Reports\""), "Menu báo cáo sai quyền.");
+    Pass("Báo cáo: chỉ Admin/Thủ kho xem, in và xuất; kiểm tra quyền thật, bộ lọc sai và giá trị biên");
+
+    var vietnamToday = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
+    var defaultReport = await Report(new());
+    Assert(defaultReport.From == new DateOnly(defaultReport.To.Year, defaultReport.To.Month, 1) && defaultReport.To.DayNumber - vietnamToday.DayNumber is 0 or 1, "Kỳ mặc định không phải tháng này theo giờ Việt Nam.");
+    var onlyTo = await Report(new() { To = new(2026, 11, 10) }); var future = await Report(new() { From = vietnamToday.AddDays(40) });
+    Assert(onlyTo.From == new DateOnly(2026, 11, 1) && future.From == future.To, "Tự điền ngày còn thiếu sai.");
+    // Kiểm tra mốc nửa đêm bằng đồng hồ cố định: 17:00 UTC ngày 30/11 đã là 01/12 ở Việt Nam.
+    foreach (var (utc, expected) in new[] { ("2026-11-30T16:59:59Z", new DateOnly(2026, 11, 30)), ("2026-11-30T17:00:00Z", new DateOnly(2026, 12, 1)) })
+    {
+        await using var scope = host.Services.CreateAsyncScope(); var services = scope.ServiceProvider;
+        services.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(actor, AppRoles.Admin);
+        var fixedReport = await new StockReportService(services.GetRequiredService<ApplicationDbContext>(), services.GetRequiredService<CatalogOperations>(), new FixedClock(DateTimeOffset.Parse(utc, System.Globalization.CultureInfo.InvariantCulture))).GetAsync(new(), default);
+        Assert(fixedReport.To == expected && fixedReport.From == new DateOnly(expected.Year, expected.Month, 1), "Tháng mặc định sai lúc nửa đêm: " + utc);
+    }
+    var dayReport = await Report(new() { From = tenth, To = tenth, Search = "TK1" }); var dayRow = dayReport.Rows.Single(row => row.ProductId == cardId);
+    Assert((dayRow.Opening.Quantity, dayRow.Received.Quantity, dayRow.Issued.Quantity, dayRow.Adjusted.Quantity, dayRow.Closing.Quantity) == (35m, 0m, 7m, -2m, 26m), "Tồn đầu, nhập, xuất, điều chỉnh hoặc tồn cuối kỳ sai.");
+    var beforeReport = await Report(new() { From = new(2026, 11, 1), To = tenth.AddDays(-1) }); var laterReport = await Report(new() { From = tenth.AddDays(1), To = vietnamToday.AddDays(1) });
+    var fullDay = await Report(new() { From = tenth, To = tenth });
+    Assert(beforeReport.Rows.Single(row => row.ProductId == cardId).Closing == dayRow.Opening && dayRow.Closing == laterReport.Rows.Single(row => row.ProductId == cardId).Opening
+        && beforeReport.Totals.Closing == fullDay.Totals.Opening && fullDay.Totals.Closing == laterReport.Totals.Opening, "Tồn cuối kỳ trước không bằng tồn đầu kỳ sau.");
+    Assert(laterReport.Totals.Closing == await Query(db => db.TonKhos.SumAsync(row => row.GiaTriTon)), "Giá trị cuối kỳ không khớp tổng giá trị tồn hiện tại.");
+    Pass("Báo cáo: đúng kỳ mặc định (kể cả lúc nửa đêm), mốc ngày Việt Nam, các kỳ nối tiếp và tổng giá trị khớp tồn hiện tại");
+
+    var allProducts = await Query(db => db.SanPhams.Select(row => row.Id).ToListAsync());
+    foreach (var sample in new StockReportFilter[]
+    {
+        new() { From = new(2026, 11, 1), To = vietnamToday.AddDays(1), ShowEmpty = true }, new() { From = tenth, To = tenth, ShowEmpty = true },
+        new() { From = tenth, To = vietnamToday.AddDays(1), WarehouseId = kho.Id, ShowEmpty = true }, new() { From = tenth, To = tenth, WarehouseId = countWarehouse.Id, ShowEmpty = true }
+    })
+    {
+        var report = await Report(sample);
+        Assert(report.Rows.Select(row => row.ProductId).Order().SequenceEqual(allProducts.Order()) && report.Mismatches.Count == 0, "Báo cáo thiếu/trùng sản phẩm hoặc báo lệch sai.");
+        foreach (var row in report.Rows)
+        {
+            var card = (await Card(s => s.PageAsync(new() { ProductId = row.ProductId, WarehouseId = sample.WarehouseId, From = sample.From, To = sample.To }, default)))!.Summary;
+            Assert(row.Opening == card.Opening && row.Received == card.Received && row.Issued == new StockCardAmount(-card.Issued.Quantity, -card.Issued.Value)
+                && row.Adjusted == card.CountUp + card.CountDown && row.Closing == card.Closing, $"Báo cáo khác thẻ kho: {row.Code}.");
+        }
+        Assert(report.Totals == new StockReportTotals(report.Rows.Sum(row => row.Opening.Value), report.Rows.Sum(row => row.Received.Value), report.Rows.Sum(row => row.Issued.Value), report.Rows.Sum(row => row.Adjusted.Value), report.Rows.Sum(row => row.Closing.Value))
+            && report.Totals.Closing == report.Totals.Opening + report.Totals.Received - report.Totals.Issued + report.Totals.Adjusted, "Dòng tổng sai.");
+    }
+    Pass("Báo cáo: mọi sản phẩm khớp thẻ kho cả số lượng và giá trị ở 4 kỳ/kho khác nhau; dòng tổng cân đối");
+
+    // Thừa 2 rồi thiếu 2: điều chỉnh ròng bằng 0 nhưng vẫn phải hiện. Dùng kho và danh mục riêng để bộ lọc không lẫn dữ liệu khác.
+    var reportCategory = new DanhMuc { MaDanhMuc = "BC", TenDanhMuc = "Danh mục báo cáo" };
+    var reportProducts = Enumerable.Range(1, 60).Select(i => new SanPham { MaSanPham = $"BC{i:00}", TenSanPham = i == 1 ? "<i>bù trừ</i>" : "Hàng báo cáo " + i, DanhMuc = reportCategory, DonViTinhId = unit.Id, Barcode = i == 2 ? "8939999000017" : null }).ToArray();
+    await Db(async db => { db.AddRange(reportProducts); await db.SaveChangesAsync(); });
+    var offset = reportProducts[0].Id;
+    var offsetUp = await ReadyCount(offset, shelfA.Id, 2, add: true); Assert((await ApproveCount(offsetUp, admin.Id, (await CountLine(offsetUp, offset), 10, "Giá thử"))).Succeeded, "Không tạo được điều chỉnh tăng.");
+    var offsetDown = await ReadyCount(offset, shelfA.Id, 0); Assert((await ApproveCount(offsetDown)).Succeeded, "Không tạo được điều chỉnh giảm.");
+    var netZero = await Report(new() { CategoryId = reportCategory.Id });
+    Assert(netZero.Rows.Single().ProductId == offset && netZero.Rows[0].Adjusted.Quantity == 0 && netZero.Category == "Danh mục báo cáo", "Ẩn sản phẩm có thay đổi bù trừ, hoặc hiện sản phẩm không phát sinh.");
+    Assert((await Report(new() { CategoryId = reportCategory.Id, WarehouseId = kho.Id })).Rows.Count == 0 && (await Report(new() { CategoryId = reportCategory.Id, WarehouseId = countWarehouse.Id })).Rows.Count == 1, "Lọc kho sai.");
+    Assert((await Report(new() { Search = "8939999000017", ShowEmpty = true })).Rows.Single().Code == "BC02" && (await Report(new() { Search = "bù trừ" })).Rows.Single().ProductId == offset, "Tìm theo barcode hoặc tên sai.");
+    var firstPage = await Report(new() { CategoryId = reportCategory.Id, ShowEmpty = true }); var lastPage = await Report(new() { CategoryId = reportCategory.Id, ShowEmpty = true, Page = 99 });
+    Assert(firstPage.Results.Items.Count == 50 && lastPage.Results.Page == 2 && lastPage.Results.Items.Count == 10 && firstPage.Results.Items.Concat(lastPage.Results.Items).Select(row => row.ProductId).Distinct().Count() == 60
+        && firstPage.Totals == lastPage.Totals && firstPage.Rows.Count == 60, "Phân trang báo cáo sai hoặc dòng tổng thay đổi theo trang.");
+    var reportPage = await a.PageAsync($"/Reports?categoryId={reportCategory.Id}&warehouseId={countWarehouse.Id}&from=2026-11-01&to=2027-12-31");
+    Assert(!reportPage.Html.Contains("<i>bù trừ</i>") && WebUtility.HtmlDecode(reportPage.Html).Contains($"/StockCards?productId={offset}&warehouseId={countWarehouse.Id}&from=2026-11-01&to=2027-12-31"), "Báo cáo không HTML encode hoặc liên kết thẻ kho mất kỳ/kho.");
+    Pass("Báo cáo: hiện thay đổi bù trừ về 0, đúng bộ lọc kho/danh mục/barcode/tên; phân trang không đổi tổng; liên kết thẻ kho giữ kỳ và kho");
+
+    var exportQuery = $"categoryId={reportCategory.Id}&showEmpty=true&search=BC&from=2026-11-01&to=2027-12-31&page=2";
+    var printed = await w.PageAsync("/Reports/Print?" + exportQuery);
+    Assert(reportProducts.All(product => printed.Html.Contains(product.MaSanPham)) && !printed.Html.Contains("<i>bù trừ</i>") && printed.Html.Split("report-total").Length == 2 && WebUtility.HtmlDecode(printed.Html).Contains("Danh mục báo cáo"), "Bản in thiếu dòng, lặp dòng tổng, thiếu bộ lọc hoặc không HTML encode.");
+    var stockBeforeTamper = await Query(db => db.TonKhos.Where(row => row.SanPhamId == offset).Select(row => row.SoLuong).SingleAsync());
+    await Db(db => db.TonKhos.Where(row => row.SanPhamId == offset).ExecuteUpdateAsync(set => set.SetProperty(row => row.SoLuong, 77)));
+    var warned = await Report(new() { From = new(2026, 11, 1), To = new(2026, 11, 2) });
+    var warnedPages = new[] { (await a.PageAsync("/Reports")).Html, (await a.PageAsync("/Reports/Print")).Html };
+    var reportFile = await w.GetAsync("/Reports/Export?" + exportQuery);
+    await Db(db => db.TonKhos.Where(row => row.SanPhamId == offset).ExecuteUpdateAsync(set => set.SetProperty(row => row.SoLuong, stockBeforeTamper)));
+    Assert(warned.Mismatches.Single().Id == offset && warned.Rows.All(row => row.ProductId != offset) && warnedPages[0].Contains("alert-danger") && WebUtility.HtmlDecode(warnedPages[1]).Contains("CẢNH BÁO"), "Không cảnh báo khi tồn bị sửa trực tiếp, kể cả khi sản phẩm không có trong kỳ.");
+    Assert(reportFile.Content.Headers.ContentType?.MediaType == SimpleXlsx.ContentType && reportFile.Content.Headers.ContentDisposition?.FileName?.Contains("nhap-xuat-ton-20261101-20271231") == true, "Không xuất được Excel báo cáo.");
+    using (var zip = new System.IO.Compression.ZipArchive(await reportFile.Content.ReadAsStreamAsync()))
+    {
+        using var reader = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()); var sheet = System.Xml.Linq.XDocument.Parse(await reader.ReadToEndAsync());
+        var sheetRows = sheet.Descendants().Where(node => node.Name.LocalName == "row").ToList();
+        // 1 tiêu đề + 60 sản phẩm + 1 tổng + kỳ, kho, danh mục, tìm kiếm, cảnh báo.
+        Assert(sheetRows.Count == 67 && sheetRows.All(row => row.Elements().Count() == 14) && !sheet.Descendants().Any(node => node.Name.LocalName == "f")
+            && sheetRows[61].Value.StartsWith("Tổng giá trị") && sheetRows[62].Value.Contains("01/11/2026 - 31/12/2027") && sheetRows[66].Value.Contains("CẢNH BÁO"), "Excel thiếu dòng (hoặc chỉ xuất một trang), lệch cột, thiếu bộ lọc/cảnh báo hoặc có công thức.");
+    }
+    Assert((await Report(new())).Mismatches.Count == 0, "Chưa trả lại tồn sau khi thử cảnh báo.");
+    Pass("Báo cáo: bản in và Excel có đủ mọi trang, ghi rõ bộ lọc, không có công thức; cả ba nơi đều cảnh báo khi lịch sử lệch tồn");
+
+
 
 
     await Db(async db =>
@@ -752,7 +849,7 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho.");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo.");
 }
 catch (Exception ex)
 {
@@ -875,6 +972,13 @@ async Task<T> Card<T>(Func<StockCardService, Task<T>> action, string? userId = n
     scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? actor, role);
     return await action(scope.ServiceProvider.GetRequiredService<StockCardService>());
 }
+async Task<StockReport> Report(StockReportFilter filter, string? userId = null)
+{
+    await using var scope = host!.Services.CreateAsyncScope();
+    scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? actor, AppRoles.Admin);
+    return await scope.ServiceProvider.GetRequiredService<StockReportService>().GetAsync(filter, default);
+}
+internal sealed class FixedClock(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
 internal sealed class InjectedFailure : Exception;
 internal sealed class FailSecondSave : SaveChangesInterceptor
 {

@@ -2,7 +2,7 @@
 
 Hệ thống quản lý kho vật tư – sản phẩm khu công nghiệp, phát triển trên dự án ASP.NET Core MVC hiện có.
 
-**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát**, **kiểm kê** và **thẻ kho**; giai đoạn 7 mới làm một phần. Schema gồm migration ban đầu và ProductMetadata; giai đoạn 6 không cần migration mới. Ngày 01/12/2026: tổng cộng 112 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho 48, danh mục 34, Identity 30).
+**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát**, **kiểm kê** và **thẻ kho**; giai đoạn 7 đã có **báo cáo nhập–xuất–tồn**, còn quét mã để chọn nhanh sản phẩm trong phiếu. Schema gồm migration ban đầu và ProductMetadata; giai đoạn 6 không cần migration mới. Ngày 01/12/2026: tổng cộng 117 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo 53, danh mục 34, Identity 30).
 
 ## Môi trường
 
@@ -137,6 +137,7 @@ Kết quả đã kiểm chứng ở giai đoạn 2: **20 kiểm tra đạt**, g�
 - [Hướng dẫn yêu cầu cấp phát](docs/YEU_CAU_CAP_PHAT.md).
 - [Hướng dẫn kiểm kê kho](docs/KIEM_KE_KHO.md).
 - [Hướng dẫn thẻ kho](docs/THE_KHO.md).
+- [Hướng dẫn báo cáo nhập–xuất–tồn](docs/BAO_CAO_NHAP_XUAT_TON.md).
 - [Báo cáo, tệp thay đổi và kiểm thử giai đoạn 5](docs/BAO_CAO_GIAI_DOAN_5.md).
 
 Thiết lập công cụ và secrets dựa trên tài liệu chính thức: [EF Core CLI](https://learn.microsoft.com/en-us/ef/core/cli/dotnet), [ASP.NET Core User Secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets?view=aspnetcore-10.0&tabs=windows).

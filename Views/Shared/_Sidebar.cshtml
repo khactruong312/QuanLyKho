@@ -19,7 +19,7 @@
         }
         @if (manager)
         {
-            <span class="nav-item-link disabled" aria-disabled="true" title="Chưa khả dụng"><span class="nav-item-text">7. Báo cáo &amp; Thống kê</span><span class="nav-unavailable" aria-hidden="true">lock</span></span>
+            <a class="nav-item-link @(controller == "Reports" ? "active bg-primary-container text-on-primary" : "text-on-surface-variant hover:bg-surface-container-high")" asp-controller="Reports" asp-action="Index" aria-current="@(controller == "Reports" ? "page" : null)"><span class="nav-item-text">7. Báo cáo &amp; Thống kê</span></a>
             <span class="nav-item-link disabled" aria-disabled="true" title="Chưa khả dụng"><span class="nav-item-text">8. In &amp; Quét Barcode/QR</span><span class="nav-unavailable" aria-hidden="true">lock</span></span>
         }
         @if (signedIn) { <a class="nav-item-link @(controller == "SupplyRequests" ? "active bg-primary-container text-on-primary" : "text-on-surface-variant hover:bg-surface-container-high")" asp-controller="SupplyRequests" asp-action="Index" aria-current="@(controller == "SupplyRequests" ? "page" : null)"><span class="nav-item-text">9. Yêu cầu cấp phát</span></a> }

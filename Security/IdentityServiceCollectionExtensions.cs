@@ -96,6 +96,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<SupplyRequestService>();
         services.AddScoped<StockCountService>();
         services.AddScoped<StockCardService>();
+        services.AddScoped<StockReportService>();
         services.AddScoped<StockQueryService>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);
         return services;
