@@ -45,7 +45,7 @@ Phần này hướng dẫn xuất trực tiếp cho bộ phận. Phiếu gắn v
 - Xem số tồn, mức tối thiểu và giá trị tồn; mở **Theo vị trí** để xem lượng, giá vốn bình quân và giá trị tại từng vị trí.
 - Bộ lọc **Dưới mức tối thiểu** gồm cả sản phẩm đang sử dụng chưa có dòng tồn, với số lượng 0.
 - Ngưỡng tối thiểu hiện đặt cho sản phẩm trên toàn hệ thống. Khi lọc kho/vị trí, số tồn trong phạm vi lọc được so với cùng ngưỡng này; chưa có mức tối thiểu riêng cho từng kho.
-- Không có chức năng sửa trực tiếp số tồn. Điều chỉnh do kiểm kê cần chứng từ/phê duyệt ở giai đoạn 6.
+- Không có chức năng sửa trực tiếp số tồn. Điều chỉnh tồn bằng [phiếu kiểm kê](KIEM_KE_KHO.md) đã được duyệt.
 
 ## Số thập phân và định giá
 

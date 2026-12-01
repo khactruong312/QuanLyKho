@@ -46,8 +46,8 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
             select role.Name).ToListAsync(cancellationToken);
         string[] allowed = policy switch
         {
-            AppPolicies.ManageCatalogs or AppPolicies.ApproveSupplies => [AppRoles.Admin],
-            AppPolicies.IssueSupplies => [AppRoles.ThuKho],
+            AppPolicies.ManageCatalogs or AppPolicies.ApproveSupplies or AppPolicies.ApproveCounts => [AppRoles.Admin],
+            AppPolicies.IssueSupplies or AppPolicies.CountStock => [AppRoles.ThuKho],
             AppPolicies.ManageWarehouse => [AppRoles.Admin, AppRoles.ThuKho],
             AppPolicies.ViewProducts or AppPolicies.RequestSupplies => AppRoles.All,
             _ => [] // Quyền chưa khai báo ở đây luôn bị từ chối.

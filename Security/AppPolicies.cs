@@ -8,6 +8,8 @@ public static class AppPolicies
     public const string RequestSupplies = "RequestSupplies";
     public const string ApproveSupplies = "ApproveSupplies";
     public const string IssueSupplies = "IssueSupplies";
+    public const string CountStock = "CountStock";
+    public const string ApproveCounts = "ApproveCounts";
     public const string ViewProducts = "ViewProducts";
     public const string ManageCatalogs = "ManageCatalogs";
 }

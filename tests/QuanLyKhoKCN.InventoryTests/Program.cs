@@ -26,6 +26,7 @@ WebApplication? host = null;
 AppServer? server = null;
 var passed = 0; var failed = false;
 string actor = ""; string keeperId = "";
+var countKhoId = new Lazy<int>(() => { using var scope = host!.Services.CreateScope(); return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Khos.Single(row => row.MaKho == "KK").Id; });
 var kho = new Kho { MaKho = "K1", TenKho = "Kho chính" };
 var kho2 = new Kho { MaKho = "K2", TenKho = "Kho phụ" };
 var location = new ViTriKho { MaViTri = "A", TenViTri = "Kệ A", Kho = kho };
@@ -417,6 +418,214 @@ try
     });
     Pass("Cấp phát: đối soát số đã cấp với mọi phiếu xuất đã xác nhận");
 
+    // ----- Kiểm kê -----
+    var countWarehouse = new Kho { MaKho = "KK", TenKho = "Kho kiểm kê" };
+    var shelfA = new ViTriKho { MaViTri = "KA", TenViTri = "Kệ KA", Kho = countWarehouse };
+    var shelfB = new ViTriKho { MaViTri = "KB", TenViTri = "Kệ KB", Kho = countWarehouse };
+    var goods = Enumerable.Range(1, 9).Select(i => new SanPham { MaSanPham = "KK" + i, TenSanPham = "Hàng kiểm kê " + i, DanhMucId = category.Id, DonViTinhId = unit.Id }).ToArray();
+    await Db(async db => { db.AddRange(countWarehouse, shelfA, shelfB); db.AddRange(goods); await db.SaveChangesAsync(); });
+    await Stock(Kind.Receipt, goods[0].Id, shelfA.Id, 90, 1000); await Stock(Kind.Receipt, goods[1].Id, shelfA.Id, 10, 500);
+    await Stock(Kind.Receipt, goods[2].Id, shelfB.Id, 5, 200); await Stock(Kind.Receipt, goods[3].Id, shelfA.Id, 4, 0);
+
+    foreach (var path in new[] { "/StockCounts", "/StockCounts/Create" }) { Assert(Redirect(await anonymous.GetAsync(path)), "Khách xem được kiểm kê."); Denied(await e.GetAsync(path)); }
+    Denied(await a.GetAsync("/StockCounts/Create"));
+    Assert((await w.PageAsync("/")).Html.Contains("href=\"/StockCounts\"") && !(await e.PageAsync("/")).Html.Contains("href=\"/StockCounts\""), "Menu kiểm kê sai quyền.");
+    Assert((await a.GetAsync("/StockCounts?status=99")).StatusCode == HttpStatusCode.BadRequest && (await a.GetAsync("/StockCounts?from=2026-11-12&to=2026-11-11")).StatusCode == HttpStatusCode.BadRequest, "Bộ lọc kiểm kê sai vẫn hợp lệ.");
+    await Forbidden(() => Count(s => s.CreateAsync(NewCount(), default), admin.Id, AppRoles.ThuKho));
+    await Forbidden(() => Count(s => s.ListAsync(new(), default), employee.Id, AppRoles.Admin));
+    foreach (var invalid in new[] { NewCount(reason: "  "), NewCount(warehouse: int.MaxValue), NewCount(warehouse: 0), NewCount(locations: [location.Id]), NewCount(locations: [shelfA.Id, location.Id]) })
+        Assert(!(await Count(s => s.CreateAsync(invalid, default), keeperId, AppRoles.ThuKho)).Succeeded, "Tạo được phiếu kiểm kê không hợp lệ.");
+    Assert(await Query(db => db.KiemKes.CountAsync()) == 0, "Phiếu kiểm kê lỗi vẫn được lưu.");
+    Pass("Kiểm kê: chỉ Thủ kho tạo, Nhân viên không xem được; từ chối kho, vị trí hoặc lý do sai");
+
+    var historyBefore = await Query(db => db.LichSuKhos.CountAsync());
+    response = await w.PostAsync("/StockCounts/Create", new() { ["WarehouseId"] = countWarehouse.Id.ToString(), ["LocationIds"] = shelfA.Id.ToString(), ["Reason"] = "<script>alert('kk')</script>", ["TrangThai"] = "3", ["NguoiTaoId"] = admin.Id });
+    Assert(Redirect(response), "Thủ kho không tạo được phiếu kiểm kê.");
+    var countId = await Query(db => db.KiemKes.Select(row => row.Id).SingleAsync());
+    Assert(await Query(db => db.KiemKes.AllAsync(row => row.NguoiTaoId == manager.Id && row.TrangThai == TrangThaiKiemKe.DangKiemKe && row.NguoiDuyetId == null && row.NgayChotSoLieu != null))
+        && await Query(db => db.ChiTietKiemKes.CountAsync()) == 3 && await Query(db => db.ChiTietKiemKes.AllAsync(row => row.ViTriKhoId == shelfA.Id && row.SoLuongThucTe == null && row.PhienBanTonKho != null)),
+        "Chốt số sai phạm vi hoặc tin dữ liệu giả mạo.");
+    var line0 = await CountLine(countId, goods[0].Id); var line1 = await CountLine(countId, goods[1].Id); var line3 = await CountLine(countId, goods[3].Id);
+    var countPage = await w.PageAsync($"/StockCounts/Details/{countId}");
+    Assert(countPage.Response.StatusCode == HttpStatusCode.OK && !countPage.Html.Contains("<script>alert('kk')") && (await a.PageAsync($"/StockCounts/Details/{countId}")).Response.StatusCode == HttpStatusCode.OK, "Trang phiếu lỗi hoặc không HTML encode.");
+    var countVersion = await CountVersion(countId);
+    Denied(await a.PostAsync($"/StockCounts/Update/{countId}", new() { ["RowVersion"] = countVersion, ["command"] = "Save" }, formPath: "/Account/ChangePassword"));
+    Assert((await w.PostAsync($"/StockCounts/Update/{countId}", new() { ["RowVersion"] = countVersion, ["command"] = "Save" }, antiforgery: false)).StatusCode == HttpStatusCode.BadRequest, "Thiếu CSRF vẫn lưu số đếm.");
+    Assert(Redirect(await w.PostAsync($"/StockCounts/Update/{countId}", new() { ["RowVersion"] = countVersion, ["command"] = "Save", ["Lines[0].LineId"] = line0.ToString(), ["Lines[0].Quantity"] = "87,5", ["Lines[1].LineId"] = line1.ToString(), ["Lines[1].Quantity"] = "" }, formPath: $"/StockCounts/Details/{countId}")), "Không lưu được số đếm.");
+    Assert(await Query(db => db.ChiTietKiemKes.AnyAsync(row => row.Id == line0 && row.SoLuongThucTe == 87.5m && row.ChenhLech == -2.5m)) && await Query(db => db.ChiTietKiemKes.AnyAsync(row => row.Id == line1 && row.SoLuongThucTe == null)), "Số đếm thập phân hoặc ô trống bị lưu sai.");
+    Assert((await Update(countId, StockCountCommand.Save, version: countVersion)).Conflict, "Phiên bản cũ ghi đè số đếm mới.");
+    var badPost = await w.PostAsync($"/StockCounts/Update/{countId}", new() { ["RowVersion"] = await CountVersion(countId), ["command"] = "Save", ["Lines[0].LineId"] = line1.ToString(), ["Lines[0].Quantity"] = "abc" }, formPath: $"/StockCounts/Details/{countId}");
+    Assert(badPost.StatusCode == HttpStatusCode.OK && (await badPost.Content.ReadAsStringAsync()).Contains("value=\"abc\""), "Không giữ lại số đang nhập khi có lỗi.");
+    Assert(!(await Update(countId, StockCountCommand.Save, lines: [(line0, -1)])).Succeeded && !(await Update(countId, StockCountCommand.Save, lines: [(line0, 1), (line0, 2)])).Succeeded
+        && !(await Update(countId, StockCountCommand.Save, lines: [(line3 + 9999, 1)])).Succeeded && !(await Update(countId, StockCountCommand.Save, lines: [(line0, 0.0001m)])).Succeeded, "Chấp nhận số đếm hoặc dòng sai.");
+    Assert(await Query(db => db.LichSuKhos.CountAsync()) == historyBefore && await Quantity(goods[0].Id) == 90, "Tồn thay đổi khi mới đếm.");
+    Pass("Kiểm kê: chốt đúng phạm vi, phân biệt ô trống với 0, chống ghi đè, CSRF và HTML encoding; chưa đổi tồn");
+
+    Assert(!(await Update(countId, StockCountCommand.AddLine)).Succeeded && !(await Update(countId, StockCountCommand.AddLine, product: goods[0].Id, at: shelfA.Id)).Succeeded
+        && !(await Update(countId, StockCountCommand.AddLine, product: goods[4].Id, at: location.Id)).Succeeded && !(await Update(countId, StockCountCommand.AddLine, product: int.MaxValue, at: shelfA.Id)).Succeeded, "Thêm được dòng trùng, thiếu hoặc ngoài kho.");
+    Assert((await Update(countId, StockCountCommand.AddLine, lines: [(line1, 12)], product: goods[4].Id, at: shelfB.Id)).Succeeded, "Không thêm được hàng tìm thấy.");
+    var line4 = await CountLine(countId, goods[4].Id);
+    Assert(await Query(db => db.ChiTietKiemKes.AnyAsync(row => row.Id == line4 && row.SoLuongSoSach == 0 && row.PhienBanTonKho == null && row.SoLuongThucTe == null)) && await Query(db => db.ChiTietKiemKes.AnyAsync(row => row.Id == line1 && row.SoLuongThucTe == 12)), "Thêm dòng làm mất số đếm hoặc chốt số sai.");
+    Assert(!(await Update(countId, StockCountCommand.Submit, explanation: "Thử")).Succeeded, "Gửi duyệt khi chưa đếm đủ.");
+    Assert(!(await Update(countId, StockCountCommand.Submit, lines: [(line3, 6), (line4, 3)], explanation: " ")).Succeeded, "Gửi duyệt chênh lệch không có giải thích.");
+    Assert(await Query(db => db.ChiTietKiemKes.AnyAsync(row => row.Id == line4 && row.SoLuongThucTe == null)), "Gửi duyệt lỗi vẫn lưu một phần.");
+    Assert(!(await ApproveCount(countId)).Succeeded, "Duyệt phiếu chưa gửi.");
+    Assert(!(await Update(countId, StockCountCommand.Refresh)).Succeeded, "Chốt lại khi không có dòng thay đổi.");
+    Assert((await Update(countId, StockCountCommand.Submit, lines: [(line3, 6), (line4, 3)], explanation: new string('ậ', 1000))).Succeeded, "Không gửi duyệt được với giải thích dài hợp lệ.");
+    Assert(!(await Update(countId, StockCountCommand.Save, lines: [(line0, 1)])).Succeeded, "Sửa số đếm khi đang chờ duyệt.");
+    Pass("Kiểm kê: thêm hàng tìm thấy; phải đếm đủ và giải thích chênh lệch; chờ duyệt thì khóa số đếm");
+
+    countVersion = await CountVersion(countId);
+    foreach (var action in new[] { "Approve", "Return" })
+        Denied(await w.PostAsync($"/StockCounts/{action}/{countId}", new() { ["RowVersion"] = countVersion, ["reason"] = "Thử" }, formPath: "/Account/ChangePassword"));
+    await Forbidden(() => Count(s => s.ApproveAsync(countId, new() { RowVersion = countVersion }, default), keeperId, AppRoles.Admin));
+    Assert(!(await Count(s => s.ReturnAsync(countId, countVersion, " ", default), admin.Id, AppRoles.Admin)).Succeeded, "Trả lại không cần lý do.");
+    Assert(Redirect(await a.PostAsync($"/StockCounts/Return/{countId}", new() { ["rowVersion"] = countVersion, ["reason"] = "Đếm lại kệ KA" }, formPath: $"/StockCounts/Details/{countId}")), "Admin không trả lại được.");
+    Assert(WebUtility.HtmlDecode((await w.PageAsync($"/StockCounts/Details/{countId}")).Html).Contains("Trả lại để đếm lại: Đếm lại kệ KA"), "Thủ kho không thấy lý do trả lại.");
+    Assert((await Update(countId, StockCountCommand.Submit, lines: [(line0, 88)], explanation: "Hỏng 2 cái")).Succeeded, "Không gửi lại được.");
+    // Giả lập người tạo được chuyển từ Thủ kho sang Admin: vẫn không được tự duyệt.
+    await Db(db => db.KiemKes.Where(row => row.Id == countId).ExecuteUpdateAsync(set => set.SetProperty(row => row.NguoiTaoId, admin2.Id)));
+    Assert(!(await ApproveCount(countId, admin2.Id, (line3, 50, "Giá"), (line4, 70, "Giá"))).Succeeded && (await a2.PageAsync($"/StockCounts/Details/{countId}")).Html.Contains("supply-hint"), "Tự duyệt phiếu của mình.");
+    await Db(db => db.KiemKes.Where(row => row.Id == countId).ExecuteUpdateAsync(set => set.SetProperty(row => row.NguoiTaoId, manager.Id)));
+    foreach (var bad in new (int, decimal?, string?)[][]
+    {
+        [], [(line3, 50, "Giá")], [(line3, 50, "Giá"), (line4, 0, "Giá")], [(line3, 50, "Giá"), (line4, null, "Giá")], [(line3, 50, "Giá"), (line4, 70, "  ")],
+        [(line3, 50, "Giá"), (line4, 70, "Giá"), (line1, 1, "Giá")], [(line3, 50, "Giá"), (line4, 70, "Giá"), (line4, 70, "Giá")], [(line3, 50, "Giá"), (line4, 70, "Giá"), (line4 + 9999, 70, "Giá")]
+    })
+        Assert(!(await ApproveCount(countId, admin.Id, bad)).Succeeded, "Duyệt được với giá thiếu, bằng 0, thừa hoặc trùng.");
+    Assert(await Query(db => db.LichSuKhos.CountAsync()) == historyBefore && await Quantity(goods[0].Id) == 90 && await Quantity(goods[4].Id) == 0, "Duyệt lỗi vẫn điều chỉnh một phần.");
+    Pass("Kiểm kê: chỉ Admin duyệt/trả lại, không tự duyệt; hàng thừa chưa có giá vốn bắt buộc có giá và lý do");
+
+    countVersion = await CountVersion(countId);
+    var approvalFields = new Dictionary<string, string>
+    {
+        ["RowVersion"] = countVersion, ["Prices[0].LineId"] = line3.ToString(), ["Prices[0].Price"] = "60", ["Prices[0].Reason"] = "Theo hóa đơn",
+        ["Prices[1].LineId"] = line4.ToString(), ["Prices[1].Price"] = "70,5", ["Prices[1].Reason"] = "Báo giá gần nhất"
+    };
+    Assert(Redirect(await a.PostAsync($"/StockCounts/Approve/{countId}", approvalFields, formPath: $"/StockCounts/Details/{countId}")), "Admin không duyệt được qua HTTP.");
+    Assert(await StockState(goods[0].Id) == (88m, 1000m, 88000m), "Hàng thiếu phải giữ giá vốn hiện tại.");
+    Assert(await StockState(goods[1].Id) == (12m, 500m, 6000m), "Hàng thừa phải dùng giá vốn hiện tại.");
+    Assert(await StockState(goods[3].Id) == (6m, 20m, 120m), "Còn tồn nhưng giá vốn 0: chỉ phần thừa nhận giá mới rồi tính bình quân.");
+    Assert(await StockState(goods[4].Id) == (3m, 70.5m, 211.5m), "Tồn 0 phải dùng đúng giá Admin nhập.");
+    Assert(await StockState(goods[2].Id) == (5m, 200m, 1000m), "Hàng ngoài phạm vi bị điều chỉnh.");
+    Assert(await Query(db => db.KiemKes.AnyAsync(row => row.Id == countId && row.TrangThai == TrangThaiKiemKe.DaDuyet && row.NguoiDuyetId == admin.Id && row.NgayDuyet >= row.NgayChotSoLieu))
+        && await Query(db => db.LichSuKhos.CountAsync(row => row.LoaiBienDong == LoaiBienDongKho.KiemKe && row.ChiTietKiemKe!.KiemKeId == countId && row.NguoiThucHienId == admin.Id)) == 4
+        && await Query(db => db.LichSuKhos.AnyAsync(row => row.ChiTietKiemKeId == line4 && row.LyDo.Contains("70.5") && row.LyDo.Contains("Báo giá gần nhất"))), "Lịch sử thiếu dòng, người duyệt, giá hoặc lý do.");
+    var countAudits = await Query(db => db.NhatKyHoatDongs.CountAsync());
+    Assert((await Count(s => s.ApproveAsync(countId, new() { RowVersion = countVersion }, default), admin.Id, AppRoles.Admin)).Succeeded && await Query(db => db.NhatKyHoatDongs.CountAsync()) == countAudits && await Quantity(goods[0].Id) == 88, "Bấm duyệt lặp điều chỉnh hoặc ghi nhật ký lần nữa.");
+    Assert(!(await CancelCount(countId)).Succeeded && !(await Update(countId, StockCountCommand.Save)).Succeeded && !(await Count(async s => await s.ReturnAsync(countId, await CountVersion(countId), "Thử", default), admin.Id, AppRoles.Admin)).Succeeded, "Sửa/hủy/trả lại phiếu đã duyệt.");
+    var countCode = await Query(db => db.KiemKes.Where(row => row.Id == countId).Select(row => row.MaKiemKe).SingleAsync());
+    foreach (var path in new[] { "/", $"/StockCounts/Details/{countId}", "/StockCounts?status=3&search=KK-" }) { var page = await a.PageAsync(path); Assert(page.Response.StatusCode == HttpStatusCode.OK && page.Html.Contains(countCode), "Thiếu mã phiếu tại " + path); }
+    Pass("Kiểm kê: duyệt đúng số lượng và giá vốn cho 4 trường hợp, ghi lịch sử, bấm lặp không tác động, duyệt xong thì khóa");
+
+    // Nhập/xuất trong lúc đếm và khi đang chờ duyệt.
+    var staleId = await StartCount(shelfB.Id); var line2 = await CountLine(staleId, goods[2].Id); var staleOther = await CountLine(staleId, goods[4].Id);
+    Assert((await Update(staleId, StockCountCommand.AddLine, lines: [(line2, 4), (staleOther, 2)], product: goods[5].Id, at: shelfB.Id)).Succeeded, "Không thêm được dòng.");
+    var line5 = await CountLine(staleId, goods[5].Id);
+    await Stock(Kind.Issue, goods[2].Id, shelfB.Id, 1, 0); await Stock(Kind.Receipt, goods[5].Id, shelfB.Id, 2, 10);
+    Assert(!(await Update(staleId, StockCountCommand.Submit, lines: [(line5, 2)], explanation: "Thử")).Succeeded, "Gửi duyệt số đếm đã cũ.");
+    Assert((await Update(staleId, StockCountCommand.Refresh, lines: [(line5, 2)])).Succeeded, "Không chốt lại được số tồn.");
+    Assert(await Query(db => db.ChiTietKiemKes.Where(row => row.Id == line2).AnyAsync(row => row.SoLuongSoSach == 4 && row.SoLuongThucTe == null)) && await Query(db => db.ChiTietKiemKes.Where(row => row.Id == line5).AnyAsync(row => row.SoLuongSoSach == 2 && row.PhienBanTonKho != null && row.SoLuongThucTe == null))
+        && await Query(db => db.ChiTietKiemKes.Where(row => row.Id == staleOther).AnyAsync(row => row.SoLuongThucTe == 2)), "Chốt lại sai dòng hoặc giữ số đếm đã cũ.");
+    Assert((await Update(staleId, StockCountCommand.Submit, lines: [(line2, 3), (line5, 2)], explanation: "Thiếu")).Succeeded, "Không gửi được sau khi đếm lại.");
+    // Nhập 1 rồi xuất 1: số lượng như cũ nhưng hàng đã di chuyển, vẫn phải đếm lại.
+    await Stock(Kind.Receipt, goods[5].Id, shelfB.Id, 1, 10); await Stock(Kind.Issue, goods[5].Id, shelfB.Id, 1, 0);
+    historyBefore = await Query(db => db.LichSuKhos.CountAsync());
+    var staleResult = await ApproveCount(staleId);
+    Assert(staleResult.Conflict && await Query(db => db.LichSuKhos.CountAsync()) == historyBefore && await Quantity(goods[2].Id) == 4 && await Quantity(goods[4].Id) == 3, "Duyệt khi có dòng (kể cả dòng khớp) đã thay đổi tồn, hoặc điều chỉnh một phần.");
+    Assert(!(await a.PageAsync($"/StockCounts/Details/{staleId}")).Html.Contains("id=\"approve-form\""), "Vẫn hiện nút duyệt khi tồn đã thay đổi.");
+    Assert(Redirect(await a.PostAsync($"/StockCounts/Cancel/{staleId}", new() { ["rowVersion"] = await CountVersion(staleId) }, formPath: $"/StockCounts/Details/{staleId}")) && !(await ApproveCount(staleId)).Succeeded && await Quantity(goods[2].Id) == 4, "Không hủy được phiếu hoặc phiếu hủy vẫn duyệt được.");
+    Pass("Kiểm kê: có nhập/xuất sau khi chốt thì phải đếm lại, kể cả khi số lượng trở về như cũ; hủy không đổi tồn");
+
+    // Hai phiếu cùng dòng: phiếu duyệt sau phải bị chặn. Kho không còn hàng thì phiếu trống không gửi được.
+    await Stock(Kind.Receipt, goods[6].Id, shelfA.Id, 10, 100);
+    var twinA = await ReadyCount(goods[6].Id, shelfA.Id, 8); var twinB = await ReadyCount(goods[6].Id, shelfA.Id, 8);
+    Assert((await ApproveCount(twinA)).Succeeded && (await ApproveCount(twinB)).Conflict && await Quantity(goods[6].Id) == 8, "Hai phiếu cùng dòng trừ tồn hai lần.");
+    Assert((await CancelCount(twinB, keeperId, AppRoles.ThuKho)).Succeeded, "Thủ kho không hủy được phiếu chưa duyệt.");
+    var emptyWarehouse = new Kho { MaKho = "KT", TenKho = "Kho trống" };
+    await Db(async db => { db.AddRange(emptyWarehouse, new ViTriKho { MaViTri = "T", TenViTri = "Kệ T", Kho = emptyWarehouse }); await db.SaveChangesAsync(); });
+    var emptyResult = await Count(s => s.CreateAsync(NewCount(warehouse: emptyWarehouse.Id), default), keeperId, AppRoles.ThuKho);
+    Assert(emptyResult.Succeeded && !(await Update(emptyResult.Id, StockCountCommand.Submit)).Succeeded && (await w.PageAsync($"/StockCounts/Details/{emptyResult.Id}")).Response.StatusCode == HttpStatusCode.OK, "Phiếu trống gửi duyệt được hoặc không mở được.");
+    Assert((await CancelCount(emptyResult.Id)).Succeeded, "Không hủy được phiếu trống.");
+    var exact = await ReadyCount(goods[6].Id, shelfA.Id, 8, explanation: null);
+    historyBefore = await Query(db => db.LichSuKhos.CountAsync());
+    Assert((await ApproveCount(exact)).Succeeded && await Query(db => db.LichSuKhos.CountAsync()) == historyBefore && await Quantity(goods[6].Id) == 8, "Phiếu khớp hoàn toàn vẫn ghi biến động.");
+    var zero = await ReadyCount(goods[6].Id, shelfA.Id, 0);
+    Assert((await ApproveCount(zero)).Succeeded && await StockState(goods[6].Id) == (0m, 100m, 0m), "Đếm được 0 điều chỉnh sai.");
+    var found = await ReadyCount(goods[6].Id, shelfA.Id, 2, add: true); var foundLine = await CountLine(found, goods[6].Id);
+    Assert(!(await ApproveCount(found)).Succeeded && (await ApproveCount(found, admin.Id, (foundLine, 130, "Giá mua mới"))).Succeeded && await StockState(goods[6].Id) == (2m, 130m, 260m), "Tồn đang 0 phải dùng giá Admin nhập, không dùng giá vốn cũ.");
+    Pass("Kiểm kê: hai phiếu cùng dòng không trừ lặp; xử lý đúng phiếu trống, phiếu khớp, đếm được 0 và hàng tìm thấy lại");
+
+    await Stock(Kind.Receipt, goods[7].Id, shelfA.Id, 10, 100);
+    var faultCount = await ReadyCount(goods[7].Id, shelfA.Id, 7); var faultCountVersion = await CountVersion(faultCount);
+    historyBefore = await Query(db => db.LichSuKhos.CountAsync()); auditBefore = await Query(db => db.NhatKyHoatDongs.CountAsync());
+    await using (var scope = host.Services.CreateAsyncScope())
+    {
+        var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(); accessor.HttpContext = Context(admin.Id, AppRoles.Admin);
+        var interceptor = new FailSecondSave();
+        await using var faultDb = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database.ConnectionString).AddInterceptors(interceptor).Options);
+        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
+        var injected = false;
+        try { await new StockCountService(faultDb, ops, TimeProvider.System).ApproveAsync(faultCount, new() { RowVersion = faultCountVersion }, default); } catch (InjectedFailure) { injected = true; }
+        Assert(injected && interceptor.FirstSaved, "Chưa gây lỗi sau khi điều chỉnh tồn.");
+    }
+    Assert(await Quantity(goods[7].Id) == 10 && await Query(db => db.LichSuKhos.CountAsync()) == historyBefore && await Query(db => db.NhatKyHoatDongs.CountAsync()) == auditBefore
+        && await Query(db => db.KiemKes.AnyAsync(row => row.Id == faultCount && row.TrangThai == TrangThaiKiemKe.ChoDuyet && row.NguoiDuyetId == null)), "Lỗi giữa chừng không hoàn tác kiểm kê.");
+    Assert((await ApproveCount(faultCount)).Succeeded && await Quantity(goods[7].Id) == 7, "Không duyệt lại được sau khi hoàn tác.");
+    Pass("Kiểm kê: lỗi giữa chừng hoàn tác tồn, lịch sử, trạng thái và nhật ký");
+
+    await Stock(Kind.Receipt, goods[8].Id, shelfB.Id, 100, 100);
+    int countWins = 0, issueWins = 0;
+    for (var round = 0; round < 6; round++)
+    {
+        var before = await Quantity(goods[8].Id);
+        var raceCount = await ReadyCount(goods[8].Id, shelfB.Id, before - 2); var raceCountVersion = await CountVersion(raceCount);
+        var issueDraft = Draft(goods[8].Id, 5, 0, issue: true); issueDraft.WarehouseId = countWarehouse.Id; issueDraft.Lines[0].LocationId = shelfB.Id;
+        var raceIssue = await Save(Kind.Issue, issueDraft); var raceIssueVersion = await Version(Kind.Issue, raceIssue);
+        // Cùng lúc: bấm duyệt kiểm kê hai lần và xác nhận một phiếu xuất của cùng dòng tồn.
+        // Vòng lẻ: ép phiếu xuất giữ khóa tồn và dừng ngay trước khi ghi, rồi mới bấm duyệt kiểm kê.
+        var pause = round % 2 == 1 ? new PauseFirstSave() : null;
+        var issueTask = pause is null ? null : PausedIssue(raceIssue, raceIssueVersion, pause);
+        if (pause is not null) await pause.Reached.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var approve1 = Count(s => s.ApproveAsync(raceCount, new() { RowVersion = raceCountVersion }, default), admin.Id, AppRoles.Admin);
+        var approve2 = Count(s => s.ApproveAsync(raceCount, new() { RowVersion = raceCountVersion }, default), admin.Id, AppRoles.Admin);
+        if (pause is not null)
+        {
+            await Task.Delay(500);
+            Assert(!approve1.IsCompleted && !approve2.IsCompleted, "Duyệt kiểm kê không chờ phiếu xuất đang giữ dòng tồn.");
+            pause.Release.SetResult();
+        }
+        issueTask ??= Run(s => s.ConfirmAsync(Kind.Issue, raceIssue, raceIssueVersion, default));
+        await Task.WhenAll(approve1, approve2, issueTask);
+        Assert((await issueTask).Succeeded, "Kiểm kê làm hỏng phiếu xuất: " + string.Join("; ", (await issueTask).Errors));
+        var counted = await Query(db => db.KiemKes.AnyAsync(row => row.Id == raceCount && row.TrangThai == TrangThaiKiemKe.DaDuyet));
+        Assert((await approve1).Succeeded == counted && (await approve2).Succeeded == counted, "Hai lần duyệt cùng phiếu trả kết quả khác nhau.");
+        Assert(await Quantity(goods[8].Id) == before - 5 - (counted ? 2 : 0), "Duyệt kiểm kê ghi đè phiếu xuất đồng thời.");
+        Assert(pause is null || !counted, "Duyệt kiểm kê bằng số đã cũ sau khi phiếu xuất ghi xong.");
+        if (counted) countWins++; else { issueWins++; Assert((await CancelCount(raceCount)).Succeeded, "Không hủy được phiếu đã cũ."); }
+
+        var decisionId = await ReadyCount(goods[8].Id, shelfB.Id, await Quantity(goods[8].Id), explanation: null); var decisionToken = await CountVersion(decisionId);
+        var outcomes = await Task.WhenAll(
+            Count(s => s.ApproveAsync(decisionId, new() { RowVersion = decisionToken }, default), admin.Id, AppRoles.Admin),
+            Count(s => s.ReturnAsync(decisionId, decisionToken, "Thử", default), admin2.Id, AppRoles.Admin),
+            Count(s => s.CancelAsync(decisionId, decisionToken, default), keeperId, AppRoles.ThuKho));
+        Assert(outcomes.Count(result => result.Succeeded) == 1, "Duyệt/trả lại/hủy đồng thời không cho đúng một kết quả.");
+    }
+    Assert(issueWins >= 3, "Chưa kiểm tra được tình huống xuất kho trước.");
+    Pass($"Kiểm kê: 6 vòng duyệt (bấm hai lần) cùng lúc với xuất kho không ghi đè nhau; kiểm kê trước {countWins}, xuất trước {issueWins}");
+
+    await Db(async db =>
+    {
+        foreach (var row in await db.ChiTietKiemKes.AsNoTracking().Where(row => row.KiemKe.TrangThai == TrangThaiKiemKe.DaDuyet).ToListAsync())
+        {
+            var changes = await db.LichSuKhos.AsNoTracking().Where(history => history.ChiTietKiemKeId == row.Id).ToListAsync();
+            Assert(row.ChenhLech == 0 ? changes.Count == 0 : changes.Count == 1 && changes[0].SoLuongBienDong == row.ChenhLech && changes[0].SoLuongSau == row.SoLuongThucTe, "Phiếu kiểm kê đã duyệt không khớp lịch sử.");
+        }
+        Assert(!await db.LichSuKhos.AnyAsync(row => row.ChiTietKiemKeId != null && row.ChiTietKiemKe!.KiemKe.TrangThai != TrangThaiKiemKe.DaDuyet), "Phiếu chưa duyệt đã điều chỉnh tồn.");
+    });
+    Pass("Kiểm kê: đối soát mọi phiếu đã duyệt với lịch sử kho; phiếu chưa duyệt không đổi tồn");
+
+
     await Db(async db =>
     {
         foreach (var stock in await db.TonKhos.AsNoTracking().ToListAsync())
@@ -428,7 +637,7 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát.");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê.");
 }
 catch (Exception ex)
 {
@@ -502,6 +711,49 @@ async Task<CatalogResult> SaveLinked(int request, int product, decimal quantity,
 }
 async Task<CatalogResult> ConfirmLinked(int id) { var version = await Version(Kind.Issue, id); return await Run(s => s.ConfirmAsync(Kind.Issue, id, version, default), keeperId, AppRoles.ThuKho); }
 async Task<(TrangThaiYeuCau, decimal)> State(int id) => (await Query(db => db.YeuCauCapPhats.Where(row => row.Id == id).Select(row => row.TrangThai).SingleAsync()), await Query(db => db.ChiTietYeuCaus.Where(row => row.YeuCauCapPhatId == id).SumAsync(row => row.SoLuongDaCap)));
+async Task<T> Count<T>(Func<StockCountService, Task<T>> action, string userId, string role)
+{
+    await using var scope = host!.Services.CreateAsyncScope();
+    scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId, role);
+    return await action(scope.ServiceProvider.GetRequiredService<StockCountService>());
+}
+StockCountCreate NewCount(int? warehouse = null, int[]? locations = null, string reason = "Kiểm kê thử")
+    => new() { WarehouseId = warehouse ?? countKhoId.Value, LocationIds = [.. locations ?? []], Reason = reason };
+async Task<string> CountVersion(int id) => Convert.ToBase64String(await Query(db => db.KiemKes.Where(row => row.Id == id).Select(row => row.RowVersion).SingleAsync()));
+Task<int> CountLine(int id, int product) => Query(db => db.ChiTietKiemKes.Where(row => row.KiemKeId == id && row.SanPhamId == product).Select(row => row.Id).SingleAsync());
+async Task<CatalogResult> Update(int id, StockCountCommand command, (int Line, decimal? Quantity)[]? lines = null, string? explanation = null, int? product = null, int? at = null, string? version = null)
+{
+    var input = new StockCountInput { RowVersion = version ?? await CountVersion(id), Explanation = explanation, ProductId = product, LocationId = at,
+        Lines = (lines ?? []).Select(line => new StockCountLineInput { LineId = line.Line, Quantity = line.Quantity }).ToList() };
+    return await Count(s => s.UpdateAsync(id, input, command, default), keeperId, AppRoles.ThuKho);
+}
+async Task<CatalogResult> ApproveCount(int id, string? userId = null, params (int Line, decimal? Price, string? Reason)[] prices)
+{
+    var input = new StockCountApproval { RowVersion = await CountVersion(id), Prices = prices.Select(row => new StockCountPrice { LineId = row.Line, Price = row.Price, Reason = row.Reason }).ToList() };
+    return await Count(s => s.ApproveAsync(id, input, default), userId ?? actor, AppRoles.Admin);
+}
+async Task<CatalogResult> CancelCount(int id, string? userId = null, string role = AppRoles.Admin) { var version = await CountVersion(id); return await Count(s => s.CancelAsync(id, version, default), userId ?? actor, role); }
+async Task<int> StartCount(int shelf) { var r = await Count(s => s.CreateAsync(NewCount(locations: [shelf]), default), keeperId, AppRoles.ThuKho); Assert(r.Succeeded, "Không tạo phiếu kiểm kê: " + string.Join("; ", r.Errors)); return r.Id; }
+// Phiếu chờ duyệt: các dòng khác đếm khớp, riêng một sản phẩm đếm được "counted".
+async Task<int> ReadyCount(int product, int shelf, decimal counted, string? explanation = "Kiểm thử", bool add = false)
+{
+    var id = await StartCount(shelf);
+    if (add) Assert((await Update(id, StockCountCommand.AddLine, product: product, at: shelf)).Succeeded, "Không thêm được dòng fixture.");
+    var lines = await Query(db => db.ChiTietKiemKes.Where(row => row.KiemKeId == id).Select(row => new { row.Id, row.SanPhamId, row.SoLuongSoSach }).ToListAsync());
+    var r = await Update(id, StockCountCommand.Submit, lines.Select(row => (row.Id, (decimal?)(row.SanPhamId == product ? counted : row.SoLuongSoSach))).ToArray(), explanation);
+    Assert(r.Succeeded, "Không gửi duyệt fixture: " + string.Join("; ", r.Errors)); return id;
+}
+async Task Stock(Kind kind, int product, int shelf, decimal quantity, decimal price)
+{ var draft = Draft(product, quantity, price, issue: kind == Kind.Issue); draft.WarehouseId = countKhoId.Value; draft.Lines[0].LocationId = shelf; await Confirm(kind, await Save(kind, draft)); }
+async Task<CatalogResult> PausedIssue(int id, string version, PauseFirstSave pause)
+{
+    await using var scope = host!.Services.CreateAsyncScope();
+    var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(); accessor.HttpContext = Context(actor, AppRoles.Admin);
+    await using var pausedDb = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database!.ConnectionString).AddInterceptors(pause).Options);
+    var ops = new CatalogOperations(pausedDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
+    return await new InventoryDocumentService(pausedDb, ops, TimeProvider.System).ConfirmAsync(Kind.Issue, id, version, default);
+}
+async Task<(decimal, decimal, decimal)> StockState(int product) { var row = await Query(db => db.TonKhos.AsNoTracking().SingleAsync(stock => stock.SanPhamId == product)); return (row.SoLuong, row.DonGiaBinhQuan, row.GiaTriTon); }
 internal sealed class InjectedFailure : Exception;
 internal sealed class FailSecondSave : SaveChangesInterceptor
 {
@@ -511,4 +763,15 @@ internal sealed class FailSecondSave : SaveChangesInterceptor
     { if (++calls == 2) throw new InjectedFailure(); return ValueTask.FromResult(result); }
     public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
     { FirstSaved = true; return ValueTask.FromResult(result); }
+}
+internal sealed class PauseFirstSave : SaveChangesInterceptor
+{
+    private int calls;
+    public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        if (Interlocked.Increment(ref calls) == 1) { Reached.SetResult(); await Release.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken); }
+        return result;
+    }
 }

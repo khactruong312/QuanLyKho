@@ -1,0 +1,38 @@
+/* Trang kiểm kê dùng chung thẻ, bộ lọc và nhãn trong supply-requests.css. */
+.page-heading h1 .supply-badge { vertical-align: middle; }
+.supply-page > .surface-card { margin-bottom: 0; }
+.count-locations { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.count-locations label { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 6px; background: var(--surface-container-low); font-size: 13px; overflow-wrap: anywhere; cursor: pointer; }
+.count-locations label[hidden] { display: none; }
+.count-locations input { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.count-table { min-width: 860px; }
+.count-table .count-input { width: 130px; margin-left: auto; text-align: right; }
+.count-difference { font-weight: 700; }
+.count-table td.count-minus { color: #93000a; }
+.count-table td.count-plus { color: #166534; }
+.count-table .count-row-stale > td { background: #fff4ea; }
+.count-stale { display: block; color: #6e3900; font-weight: 700; }
+.count-table .count-price-row > td { background: var(--surface-container-low); white-space: normal; }
+.count-price-row p { margin: 0 0 8px; }
+.count-price-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.count-price-fields label { display: flex; flex: 1 1 200px; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; }
+.count-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 14px 16px; }
+.count-actions form { margin: 0; }
+.count-actions .supply-reject-box[open] { flex: 1 1 280px; }
+.count-add summary { font-size: 13px; font-weight: 600; cursor: pointer; }
+.count-add .count-price-fields { margin-top: 10px; }
+
+/* Điện thoại: mỗi dòng thành một thẻ để thấy ngay ô nhập số đếm. */
+@media (max-width: 767.98px) {
+    .count-table { display: block; min-width: 0; }
+    .count-table thead { display: none; }
+    .count-table tbody { display: block; }
+    .count-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 6px; border-bottom: 1px solid var(--surface-container-highest); }
+    .count-table tbody tr > td { padding: 5px 10px; border: 0; text-align: left !important; white-space: normal; overflow-wrap: anywhere; }
+    .count-table td[data-label]::before { content: attr(data-label); display: block; color: var(--on-surface-variant); font: 500 11px/16px 'Inter', sans-serif; }
+    .count-table .count-product { grid-column: 1 / -1; order: -1; font-weight: 600; }
+    .count-table .count-input { width: 100%; min-height: 44px; margin: 0; font-size: 16px; text-align: left; }
+    .count-table .count-row-stale { background: #fff4ea; }
+    .count-table tr.count-price-row { grid-template-columns: minmax(0, 1fr); background: var(--surface-container-low); }
+    .count-table .count-price-row > td:empty { display: none; }
+}

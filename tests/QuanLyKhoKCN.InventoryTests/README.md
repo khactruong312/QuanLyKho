@@ -1,4 +1,4 @@
-# Kiểm thử nhập/xuất/tồn/cấp phát
+# Kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê
 
 Project console .NET 10, dùng SQL Server và Kestrel thật; không thêm test framework/NuGet package mới. Chạy tại thư mục gốc bằng tài khoản Windows có quyền tạo/xóa database kiểm thử trên SQL Server cục bộ:
 
@@ -45,6 +45,15 @@ Ngày **01/12/2026** bổ sung 10 nhóm cho yêu cầu cấp phát, tổng cộn
 - Chỉ Thủ kho xuất; phiếu giữ đúng yêu cầu nguồn và phiếu nháp được tính vào số đã duyệt.
 - Xuất nhiều lần, xác nhận lặp, hủy phiếu nháp; hoàn tác khi thiếu tồn hoặc có lỗi giữa chừng.
 - Năm vòng thao tác đồng thời; đối soát số đã cấp với các phiếu xuất đã xác nhận.
+
+Cùng ngày bổ sung 10 nhóm cho kiểm kê, tổng cộng **43 nhóm đạt**:
+
+- Quyền, phạm vi kiểm kê, dữ liệu sai, ô trống khác với 0, chống ghi đè, CSRF và HTML encoding.
+- Đếm đủ, giải thích chênh lệch, trả lại, không tự duyệt và khóa phiếu sau khi duyệt.
+- Giá vốn khi thiếu, thừa, tồn bằng 0 và giá vốn bằng 0; bấm duyệt lặp.
+- Nhập/xuất sau khi chốt số (kể cả khi số lượng trở về như cũ), hai phiếu cùng dòng và hoàn tác khi có lỗi.
+- Sáu vòng duyệt cùng lúc với xuất kho. Ba vòng dùng `PauseFirstSave` để phiếu xuất giữ khóa tồn trước khi ghi, nên luôn kiểm tra được cả hai thứ tự.
+- Đối soát các phiếu đã duyệt với lịch sử kho.
 
 Tham số decimal trong truy vấn đối chiếu SQL khai báo rõ precision 18 và scale 3/4 để phép thử phản ánh đúng kiểu cột. Không dùng tham số decimal mặc định khi so sánh biên.
 

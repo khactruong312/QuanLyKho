@@ -1,6 +1,6 @@
 # Kiểm tra hiện trạng và kế hoạch triển khai
 
-Ngày kiểm tra ban đầu: **11/11/2026** (Asia/Saigon). Đã triển khai chức năng giai đoạn 1–5 theo yêu cầu của người dùng. Ngày 01/12/2026 đã làm thêm [yêu cầu cấp phát](YEU_CAU_CAP_PHAT.md) của giai đoạn 6 (mục 3–4). Chi tiết mới nhất ở [báo cáo giai đoạn 5](BAO_CAO_GIAI_DOAN_5.md); còn kiểm tra trực quan giao diện/bản in. Kiểm kê và các giai đoạn 7–8 chưa hoàn tất.
+Ngày kiểm tra ban đầu: **11/11/2026** (Asia/Saigon). Đã triển khai chức năng giai đoạn 1–5 theo yêu cầu của người dùng. Ngày 01/12/2026 đã làm thêm [yêu cầu cấp phát](YEU_CAU_CAP_PHAT.md) và [kiểm kê](KIEM_KE_KHO.md) của giai đoạn 6. Chi tiết mới nhất ở [báo cáo giai đoạn 5](BAO_CAO_GIAI_DOAN_5.md); còn kiểm tra trực quan giao diện/bản in. Thẻ kho và các giai đoạn 7–8 chưa hoàn tất.
 
 ## Hiện trạng trước thay đổi
 

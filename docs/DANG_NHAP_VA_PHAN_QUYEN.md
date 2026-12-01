@@ -44,6 +44,8 @@ Policy được khai báo trong `Security/AppPolicies.cs`:
 - `RequestSupplies`: mọi vai trò được tạo yêu cầu cấp phát; Nhân viên chỉ xem yêu cầu của mình.
 - `ApproveSupplies`: Admin duyệt/từ chối, trừ yêu cầu do chính mình tạo.
 - `IssueSupplies`: chỉ Thủ kho xử lý phiếu xuất gắn với yêu cầu cấp phát.
+- `CountStock`: chỉ Thủ kho tạo phiếu kiểm kê và nhập số đếm.
+- `ApproveCounts`: Admin duyệt/trả lại phiếu kiểm kê; không được duyệt phiếu do chính mình tạo.
 
 Controller quản lý người dùng có Authorize policy. Service cũng kiểm tra policy và xác minh Admin hiện tại trong database đang hoạt động/không khóa, nên ẩn menu không phải lớp bảo vệ duy nhất. Các trang được bảo vệ không có cấu hình cache nội dung; CSS/JS tĩnh được phép truy cập để trang đăng nhập hoạt động.
 

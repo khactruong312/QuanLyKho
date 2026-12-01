@@ -311,6 +311,7 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
         {
             "PhieuNhap" => db.PhieuNhaps.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuNhap }),
             "PhieuXuat" => db.PhieuXuats.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuXuat }),
+            "KiemKe" => db.KiemKes.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaKiemKe }),
             "YeuCauCapPhat" => db.YeuCauCapPhats.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaYeuCau }),
             "SanPham" => db.SanPhams.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaSanPham }),
             "NhaCungCap" => db.NhaCungCaps.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaNhaCungCap }),

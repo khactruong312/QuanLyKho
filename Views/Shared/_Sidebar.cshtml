@@ -3,7 +3,7 @@
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var signedIn = User.Identity?.IsAuthenticated == true;
     var manager = User.IsInRole("Admin") || User.IsInRole("ThuKho");
-    var links = new[] { ("Home", "1. Tổng quan"), ("Products", "2. Quản lý sản phẩm"), ("Receipts", "3. Nhập kho"), ("Issues", "4. Xuất kho"), ("Stocks", "5. Tồn kho"), ("Suppliers", "6. Nhà cung cấp") };
+    var links = new[] { ("Home", "1. Tổng quan"), ("Products", "2. Quản lý sản phẩm"), ("Receipts", "3. Nhập kho"), ("Issues", "4. Xuất kho"), ("Stocks", "5. Tồn kho"), ("StockCounts", "5.1. Kiểm kê kho"), ("Suppliers", "6. Nhà cung cấp") };
 }
 <aside class="offcanvas-lg offcanvas-start enterprise-sidebar fixed left-0 top-0 h-full w-64 bg-surface-container-low flex flex-col justify-between select-none" tabindex="-1" id="appSidebar" aria-labelledby="sidebar-brand-title">
     <div class="sidebar-brand-wrapper h-16 px-space-lg flex items-center gap-space-sm bg-primary-container text-on-primary">
