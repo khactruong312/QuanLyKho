@@ -2,7 +2,7 @@
 
 Hệ thống quản lý kho vật tư – sản phẩm khu công nghiệp, phát triển trên dự án ASP.NET Core MVC hiện có.
 
-**Trạng thái:** đã triển khai giai đoạn 5: nhập kho, xuất kho trực tiếp và tra cứu tồn, cùng các chức năng giai đoạn 1–4. Schema gồm migration ban đầu và ProductMetadata. Ngày 30/11/2026: tổng cộng 87 nhóm kiểm thử nhập/xuất/tồn, danh mục và Identity đạt; còn kiểm tra trực quan giao diện/bản in. Chưa triển khai giai đoạn 6.
+**Trạng thái:** đã triển khai giai đoạn 1–5 và phần **yêu cầu cấp phát** của giai đoạn 6. Kiểm kê chưa làm. Schema gồm migration ban đầu và ProductMetadata; phần cấp phát không cần migration mới. Ngày 01/12/2026: tổng cộng 97 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát 33, danh mục 34, Identity 30).
 
 ## Môi trường
 
@@ -121,7 +121,7 @@ dotnet tests/QuanLyKhoKCN.DatabaseTests/bin/Release/net10.0/QuanLyKhoKCN.Databas
 
 `--model-only` không mở kết nối. `--database` lấy kết nối từ User Secrets của assembly ứng dụng hoặc biến môi trường; yêu cầu schema đã được áp dụng, không tự chạy migration. Chỉ chạy trên database phát triển. Mỗi ca SQL được rollback và cuối bộ kiểm thử đối chiếu số bản ghi của toàn bộ bảng. Không lưu tài khoản/dữ liệu mẫu; bộ đếm IDENTITY/rowversion có thể tăng dù transaction đã rollback theo hành vi của SQL Server.
 
-Kết quả đã kiểm chứng ở giai đoạn 2: **20 kiểm tra đạt**, gồm tính toán decimal, mã trùng, tồn âm, FK khác kho, trạng thái xác nhận, giới hạn cấp phát, lịch sử có chứng từ, JSON nhật ký, bảo vệ lịch sử và xung đột rowversion giữa hai context. Kiểm thử nghiệp vụ xác nhận nhập/xuất đồng thời đã bổ sung ở [InventoryTests](tests/QuanLyKhoKCN.InventoryTests/README.md); nghiệp vụ cấp phát sẽ bổ sung ở giai đoạn 6.
+Kết quả đã kiểm chứng ở giai đoạn 2: **20 kiểm tra đạt**, gồm tính toán decimal, mã trùng, tồn âm, FK khác kho, trạng thái xác nhận, giới hạn cấp phát, lịch sử có chứng từ, JSON nhật ký, bảo vệ lịch sử và xung đột rowversion giữa hai context. Kiểm thử nghiệp vụ xác nhận nhập/xuất đồng thời đã bổ sung ở [InventoryTests](tests/QuanLyKhoKCN.InventoryTests/README.md); bộ này cũng kiểm thử nghiệp vụ cấp phát.
 
 ## Tài liệu dự án
 
@@ -134,6 +134,7 @@ Kết quả đã kiểm chứng ở giai đoạn 2: **20 kiểm tra đạt**, g�
 - [Hướng dẫn quản lý danh mục, sản phẩm và nhà cung cấp](docs/QUAN_LY_DANH_MUC_SAN_PHAM.md).
 - [Báo cáo và kiểm thử giai đoạn 4](docs/BAO_CAO_GIAI_DOAN_4.md).
 - [Hướng dẫn nhập kho, xuất kho và tra cứu tồn](docs/NHAP_XUAT_TON_KHO.md).
+- [Hướng dẫn yêu cầu cấp phát](docs/YEU_CAU_CAP_PHAT.md).
 - [Báo cáo, tệp thay đổi và kiểm thử giai đoạn 5](docs/BAO_CAO_GIAI_DOAN_5.md).
 
 Thiết lập công cụ và secrets dựa trên tài liệu chính thức: [EF Core CLI](https://learn.microsoft.com/en-us/ef/core/cli/dotnet), [ASP.NET Core User Secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets?view=aspnetcore-10.0&tabs=windows).

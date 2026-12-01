@@ -1,7 +1,7 @@
 @model PaginationViewModel
 @{
-    var first = Model.TotalCount == 0 ? 0 : (Model.Page - 1) * 20 + 1;
-    var last = Math.Min(Model.Page * 20, Model.TotalCount);
+    var first = Model.TotalCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+    var last = Math.Min(Model.Page * Model.PageSize, Model.TotalCount);
     var start = Math.Max(1, Model.Page - 2);
     var end = Math.Min(Model.TotalPages, start + 4);
     Dictionary<string, string> Routes(int page)

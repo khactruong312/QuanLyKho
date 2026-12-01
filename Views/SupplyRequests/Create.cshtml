@@ -1,0 +1,33 @@
+@model SupplyRequestCreate
+@{
+    ViewData["Title"] = "Tạo yêu cầu cấp phát";
+    var blocked = !Model.CanChooseDepartment && Model.OwnDepartment is null;
+}
+<div class="page-heading"><div><h1>@ViewData["Title"]</h1><p>Yêu cầu chưa làm thay đổi tồn kho. Bạn có thể hủy khi yêu cầu còn chờ duyệt.</p></div><a asp-action="Index" class="btn btn-light">← Danh sách</a></div>
+@if (blocked) { <div class="alert alert-warning" role="alert">Tài khoản của bạn chưa có bộ phận đang hoạt động. Hãy nhờ quản trị viên chọn bộ phận trong mục Quản lý người dùng.</div> }
+@if (Model.Products.Count == 0 || Model.Warehouses.Count == 0) { <div class="alert alert-info">Cần có kho và sản phẩm đang sử dụng trước khi tạo yêu cầu.</div> }
+<section class="surface-card"><form asp-action="Create" method="post" class="card-form" id="warehouse-document-form" data-receipt="false" data-confirm="Gửi yêu cầu cấp phát này?">
+<div asp-validation-summary="All" class="validation-summary" role="alert"></div>
+<div class="row g-3 mb-4"><div class="col-md-6"><label asp-for="WarehouseId" class="form-label">Kho cấp hàng</label><select asp-for="WarehouseId" class="form-select" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name"))" required><option value="">Chọn kho</option></select></div>
+<div class="col-md-6">
+@if (Model.CanChooseDepartment) { <label asp-for="DepartmentId" class="form-label">Bộ phận nhận</label><select asp-for="DepartmentId" class="form-select" asp-items="@(new SelectList(Model.Departments, "Id", "Name"))" required><option value="">Chọn bộ phận</option></select> }
+else { <span class="form-label d-block">Bộ phận nhận</span><div class="form-control bg-light">@(Model.OwnDepartment ?? "Chưa được gán")</div><small class="text-muted">Lấy theo tài khoản của bạn.</small> }
+</div>
+<div class="col-12"><label asp-for="Reason" class="form-label">Mục đích sử dụng</label><textarea asp-for="Reason" class="form-control" rows="3" maxlength="2000" required></textarea></div></div>
+<p class="text-muted small">Mỗi sản phẩm chỉ chọn một dòng. Dùng dấu chấm hoặc phẩy cho số thập phân, không dùng dấu phân cách hàng nghìn. Tối đa 100 dòng.</p>
+<div class="table-responsive"><table class="table document-editor"><thead><tr><th>Sản phẩm / Đơn vị</th><th>Số lượng đề nghị</th><th></th></tr></thead><tbody id="document-lines">
+@for (var i = 0; i < Model.Lines.Count; i++)
+{
+    <tr data-document-line><td><label class="visually-hidden" asp-for="Lines[i].ProductId">Sản phẩm dòng @(i + 1)</label><select asp-for="Lines[i].ProductId" data-field="ProductId" class="form-select" asp-items="@(new SelectList(Model.Products, "Id", "Name"))" required><option value="">Chọn sản phẩm</option></select></td>
+    <td><label class="visually-hidden" asp-for="Lines[i].Quantity">Số lượng dòng @(i + 1)</label><input asp-for="Lines[i].Quantity" asp-format="{0:0.###}" type="text" data-field="Quantity" inputmode="decimal" data-val="false" data-scale="3" class="form-control" required /></td>
+    <td><button type="button" class="btn btn-outline-danger btn-sm" data-remove-line aria-label="Xóa dòng @(i + 1)">Xóa</button></td></tr>
+}
+</tbody></table></div>
+<button type="button" class="btn btn-outline-primary my-3" id="add-document-line">+ Thêm dòng</button>
+<div class="form-actions"><button class="btn btn-primary" type="submit" disabled="@blocked">Gửi yêu cầu</button><a asp-action="Index" class="btn btn-light">Quay lại</a></div>
+</form></section>
+<template id="document-line-template"><tr data-document-line>
+<td><label class="visually-hidden" data-label="ProductId">Sản phẩm</label><select data-field="ProductId" class="form-select" required><option value="">Chọn sản phẩm</option>@foreach (var product in Model.Products) { <option value="@product.Id">@product.Name</option> }</select></td>
+<td><label class="visually-hidden" data-label="Quantity">Số lượng</label><input data-field="Quantity" value="1" type="text" inputmode="decimal" data-scale="3" class="form-control" required /></td>
+<td><button type="button" class="btn btn-outline-danger btn-sm" data-remove-line>Xóa</button></td></tr></template>
+@section Scripts { <script src="~/js/warehouse-documents.js" asp-append-version="true"></script> }

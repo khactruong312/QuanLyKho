@@ -1,0 +1,9 @@
+@model SupplyRequestDetails
+@{ ViewData["Title"] = "Chi tiết yêu cầu cấp phát"; }
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>@ViewData["Title"]</h1><p class="document-code">@Model.Header.Code</p></div><a asp-action="Index" class="btn btn-light">← Danh sách</a></div>
+<div asp-validation-summary="All" class="validation-summary" role="alert"></div>
+@if (ViewData["Conflict"] is true) { <p><a asp-action="Details" asp-route-id="@Model.Header.Id">Tải lại yêu cầu mới nhất</a></p> }
+<partial name="_Panel" model="Model" />
+</div>

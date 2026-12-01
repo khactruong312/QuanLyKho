@@ -37,7 +37,7 @@ Nhà cung cấp ưu tiên trong hồ sơ sản phẩm không bắt buộc phải
 
 Hai phiếu cùng xuất một lượng tồn được xử lý tuần tự trên các cặp sản phẩm/vị trí liên quan. Ví dụ tồn 10, hai phiếu cùng xuất 7: chỉ một phiếu thành công, tồn còn 3. Xác nhận lặp một phiếu đã xác nhận không trừ thêm tồn.
 
-Giai đoạn này lập phiếu xuất trực tiếp cho bộ phận. Phiếu có liên kết yêu cầu cấp phát không được sửa/xác nhận qua luồng này; nghiệp vụ duyệt/cấp phát thuộc giai đoạn 6.
+Phần này hướng dẫn xuất trực tiếp cho bộ phận. Phiếu gắn với yêu cầu cấp phát chỉ do Thủ kho lập, sửa, hủy và xác nhận; xem [hướng dẫn yêu cầu cấp phát](YEU_CAU_CAP_PHAT.md).
 
 ## Tồn kho — `/Stocks`
 

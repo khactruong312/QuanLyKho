@@ -63,6 +63,9 @@ public static class IdentityServiceCollectionExtensions
             options.AddPolicy(AppPolicies.ManageUsers, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
             options.AddPolicy(AppPolicies.ManageWarehouse, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin, AppRoles.ThuKho));
             options.AddPolicy(AppPolicies.RequestSupplies, applicationPolicy);
+            // Tách người duyệt và người xuất hàng: Admin duyệt, Thủ kho xuất.
+            options.AddPolicy(AppPolicies.ApproveSupplies, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
+            options.AddPolicy(AppPolicies.IssueSupplies, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.ThuKho));
             options.AddPolicy(AppPolicies.ViewProducts, applicationPolicy);
             options.AddPolicy(AppPolicies.ManageCatalogs, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
         });
@@ -87,6 +90,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<ProductImageStore>();
         services.AddScoped<SupplierCatalogService>();
         services.AddScoped<InventoryDocumentService>();
+        services.AddScoped<SupplyRequestService>();
         services.AddScoped<StockQueryService>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);
         return services;

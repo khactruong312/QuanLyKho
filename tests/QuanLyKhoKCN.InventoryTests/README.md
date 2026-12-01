@@ -1,4 +1,4 @@
-# Kiểm thử nhập/xuất/tồn
+# Kiểm thử nhập/xuất/tồn/cấp phát
 
 Project console .NET 10, dùng SQL Server và Kestrel thật; không thêm test framework/NuGet package mới. Chạy tại thư mục gốc bằng tài khoản Windows có quyền tạo/xóa database kiểm thử trên SQL Server cục bộ:
 
@@ -37,6 +37,14 @@ Kết quả ngày **11/11/2026**: **23 nhóm đạt**, mã thoát 0. Bao gồm:
 21. Lọc tồn theo vị trí, cảnh báo tồn 0, phân trang chứng từ.
 22. Service từ chối claim Admin giả khi vai trò thật là Nhân viên.
 23. Đối soát toàn bộ số lượng, giá trị và chuỗi lịch sử trước/sau.
+
+Ngày **01/12/2026** bổ sung 10 nhóm cho yêu cầu cấp phát, tổng cộng **33 nhóm đạt**:
+
+- Dữ liệu giả mạo khi tạo yêu cầu, dữ liệu sai, phạm vi xem theo vai trò và HTML encoding.
+- Chỉ Admin duyệt và không tự duyệt; duyệt một phần, từ chối, hủy.
+- Chỉ Thủ kho xuất; phiếu giữ đúng yêu cầu nguồn và phiếu nháp được tính vào số đã duyệt.
+- Xuất nhiều lần, xác nhận lặp, hủy phiếu nháp; hoàn tác khi thiếu tồn hoặc có lỗi giữa chừng.
+- Năm vòng thao tác đồng thời; đối soát số đã cấp với các phiếu xuất đã xác nhận.
 
 Tham số decimal trong truy vấn đối chiếu SQL khai báo rõ precision 18 và scale 3/4 để phép thử phản ánh đúng kiểu cột. Không dùng tham số decimal mặc định khi so sánh biên.
 

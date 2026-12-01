@@ -1,7 +1,6 @@
 using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using QuanLyKhoKCN.Data;
 using QuanLyKhoKCN.Models.Entities;
 using QuanLyKhoKCN.Models.ViewModels;
@@ -21,8 +20,8 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         if (search is not null) rows = rows.Where(row => row.Code.Contains(search) || row.Partner.Contains(search));
         if (warehouseId.HasValue) rows = rows.Where(row => row.WarehouseId == warehouseId);
         if (status.HasValue) rows = rows.Where(row => row.Status == status);
-        if (from.HasValue) { var start = VietnamStart(from.Value); rows = rows.Where(row => row.CreatedAt >= start); }
-        if (to.HasValue && to != DateOnly.MaxValue) { var end = VietnamStart(to.Value.AddDays(1)); rows = rows.Where(row => row.CreatedAt < end); }
+        if (from.HasValue) { var start = CatalogOperations.VietnamStart(from.Value); rows = rows.Where(row => row.CreatedAt >= start); }
+        if (to.HasValue && to != DateOnly.MaxValue) { var end = CatalogOperations.VietnamStart(to.Value.AddDays(1)); rows = rows.Where(row => row.CreatedAt < end); }
         return new() { Kind = kind, Search = search, WarehouseId = warehouseId, Status = status, From = from, To = to,
             Warehouses = await WarehouseChoicesAsync(ct), Results = await CatalogOperations.PageAsync(rows.OrderByDescending(row => row.Id), page, ct) };
     }
@@ -34,7 +33,9 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         if (id > 0)
         {
             var doc = await LoadAsync(kind, id, ct);
-            if (doc is null || doc.Status != TrangThaiChungTu.Nhap || doc.HasRequest) return null;
+            if (doc is null || doc.Status != TrangThaiChungTu.Nhap) return null;
+            if (doc.RequestId is not null) await operations.DemandAsync(AppPolicies.IssueSupplies, ct);
+            model.RequestId = doc.RequestId;
             model.Id = id; model.Code = doc.Code; model.RowVersion = Convert.ToBase64String(doc.Entity.RowVersion);
             model.WarehouseId = doc.WarehouseId; model.PartnerId = doc.PartnerId; model.Notes = doc.Notes;
             model.Lines = doc.Lines.Select(line => new WarehouseLineInput { ProductId = line.ProductId, LocationId = line.LocationId, Quantity = line.Quantity, Price = line.Price }).ToList();
@@ -43,11 +44,42 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         return model;
     }
 
+    /// <summary>Mở phiếu xuất mới cho yêu cầu đã duyệt, gợi ý vị trí theo số tồn hiện có.</summary>
+    public async Task<WarehouseDocumentEdit?> RequestEditorAsync(int requestId, CancellationToken ct)
+    {
+        await operations.DemandAsync(AppPolicies.IssueSupplies, ct);
+        var model = new WarehouseDocumentEdit { Kind = WarehouseDocumentKind.Issue, RequestId = requestId };
+        await PopulateAsync(WarehouseDocumentKind.Issue, model, ct);
+        if (model.RequestCode is null || model.RequestLines.All(line => line.Remaining <= 0)) return null;
+        var productIds = model.RequestLines.Where(line => line.Remaining > 0).Select(line => line.ProductId).ToArray();
+        var stocks = await db.TonKhos.AsNoTracking()
+            .Where(row => productIds.Contains(row.SanPhamId) && row.SoLuong > 0 && row.ViTriKho.KhoId == model.WarehouseId && row.ViTriKho.DangHoatDong)
+            .OrderBy(row => row.ViTriKho.MaViTri).Select(row => new { row.SanPhamId, row.ViTriKhoId, row.SoLuong }).ToListAsync(ct);
+        foreach (var line in model.RequestLines)
+        {
+            var remaining = line.Remaining;
+            foreach (var stock in stocks.Where(row => row.SanPhamId == line.ProductId))
+            {
+                if (remaining <= 0 || model.Lines.Count == 100) break;
+                var quantity = Math.Min(remaining, stock.SoLuong);
+                model.Lines.Add(new() { ProductId = line.ProductId, LocationId = stock.ViTriKhoId, Quantity = quantity });
+                remaining -= quantity;
+            }
+        }
+        if (model.Lines.Count == 0) model.Lines.Add(new());
+        return model;
+    }
+
     public async Task PopulateAsync(WarehouseDocumentKind kind, WarehouseDocumentEdit model, CancellationToken ct)
     {
         await operations.DemandAsync(Policy, ct);
         model.Kind = kind;
         model.Lines ??= [];
+        if (kind == WarehouseDocumentKind.Issue && model.Id > 0)
+            model.RequestId = await db.PhieuXuats.AsNoTracking().Where(row => row.Id == model.Id).Select(row => row.YeuCauCapPhatId).SingleOrDefaultAsync(ct);
+        if (model.RequestId is { } requestId) await PopulateRequestAsync(model, requestId, ct);
+        var requestProducts = model.RequestLines.Select(line => line.ProductId).ToArray();
+        var linked = model.RequestId.HasValue;
         var productIds = model.Lines.Select(line => line.ProductId).ToArray();
         var locationIds = model.Lines.Select(line => line.LocationId).ToArray();
         model.Warehouses = await WarehouseChoicesAsync(ct);
@@ -56,7 +88,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
                 .Select(row => new ChoiceItem(row.Id, row.TenNhaCungCap + (row.DangHoatDong ? "" : " (ngừng sử dụng)"))).ToListAsync(ct)
             : await db.BoPhans.AsNoTracking().Where(row => row.DangHoatDong || row.Id == model.PartnerId).OrderBy(row => row.MaBoPhan)
                 .Select(row => new ChoiceItem(row.Id, row.TenBoPhan + (row.DangHoatDong ? "" : " (ngừng sử dụng)"))).ToListAsync(ct);
-        model.Products = await db.SanPhams.AsNoTracking().Where(row => row.DangHoatDong || productIds.Contains(row.Id)).OrderBy(row => row.MaSanPham)
+        model.Products = await db.SanPhams.AsNoTracking().Where(row => linked ? requestProducts.Contains(row.Id) : row.DangHoatDong || productIds.Contains(row.Id)).OrderBy(row => row.MaSanPham)
             .Select(row => new ChoiceItem(row.Id, row.MaSanPham + " — " + EF.Functions.Collate(row.TenSanPham, "Vietnamese_100_CI_AS") + " (" + EF.Functions.Collate(row.DonViTinh.TenDonViTinh, "Vietnamese_100_CI_AS") + ")" + (row.DangHoatDong ? "" : " [ngừng]"))).ToListAsync(ct);
         model.Locations = await db.ViTriKhos.AsNoTracking().Where(row => (row.DangHoatDong && row.Kho.DangHoatDong) || locationIds.Contains(row.Id))
             .OrderBy(row => row.KhoId).ThenBy(row => row.MaViTri).Select(row => new WarehouseLocationChoice(row.Id, row.KhoId,
@@ -68,23 +100,30 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         {
             if (model.Id < 0 || !Enum.IsDefined(kind)) throw new CatalogInputException("Phiếu không hợp lệ.");
             Document? doc = null;
+            YeuCauCapPhat? request = null;
             if (model.Id > 0)
             {
-                await LockAsync($"Document:{kind}:{model.Id}", ct);
-                doc = await LoadAsync(kind, model.Id, ct) ?? throw new CatalogInputException("Không tìm thấy phiếu.", notFound: true);
+                (doc, request) = await LockDocumentAsync(kind, model.Id, ct);
                 Editable(doc);
                 CatalogOperations.Version(doc.Entity, model.RowVersion);
                 if (doc.WarehouseId != model.WarehouseId) throw new CatalogInputException("Không đổi kho của phiếu đã lưu. Hãy hủy phiếu nháp và tạo phiếu mới.");
             }
+            else if (model.RequestId is { } requestId)
+            {
+                if (kind != WarehouseDocumentKind.Issue) throw new CatalogInputException("Chỉ phiếu xuất mới được gắn với yêu cầu cấp phát.");
+                request = await LockRequestAsync(requestId, ct);
+            }
             model.Notes = CatalogOperations.Clean(model.Notes);
             await ValidateAsync(kind, model, ct);
+            if (request is not null) await ValidateRequestAsync(request, model, ct);
+            var requestLines = request?.ChiTiets.ToDictionary(line => line.SanPhamId, line => line.Id);
             var created = doc is null;
             if (doc is null)
             {
                 var code = $"{(kind == WarehouseDocumentKind.Receipt ? "PN" : "PX")}-{clock.GetUtcNow().ToOffset(TimeSpan.FromHours(7)):yyyyMMdd}-{Guid.NewGuid():N}";
                 Entity entity = kind == WarehouseDocumentKind.Receipt
                     ? new PhieuNhap { MaPhieuNhap = code, KhoId = model.WarehouseId, NguoiTaoId = actor, NgayTao = clock.GetUtcNow() }
-                    : new PhieuXuat { MaPhieuXuat = code, KhoId = model.WarehouseId, NguoiTaoId = actor, NgayTao = clock.GetUtcNow() };
+                    : new PhieuXuat { MaPhieuXuat = code, KhoId = model.WarehouseId, NguoiTaoId = actor, NgayTao = clock.GetUtcNow(), YeuCauCapPhatId = request?.Id };
                 db.Add(entity); doc = new(entity);
             }
             if (doc.Entity is PhieuNhap receipt)
@@ -107,7 +146,8 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
                     db.Entry(issue).Property(row => row.GhiChu).IsModified = true;
                     await db.SaveChangesAsync(ct); issue.ChiTiets.Clear();
                 }
-                foreach (var line in model.Lines) issue.ChiTiets.Add(new() { KhoId = model.WarehouseId, SanPhamId = line.ProductId, ViTriKhoId = line.LocationId, SoLuong = line.Quantity, DonGia = 0 });
+                foreach (var line in model.Lines) issue.ChiTiets.Add(new() { KhoId = model.WarehouseId, SanPhamId = line.ProductId, ViTriKhoId = line.LocationId,
+                    ChiTietYeuCauId = requestLines?[line.ProductId], SoLuong = line.Quantity, DonGia = 0 });
             }
             await db.SaveChangesAsync(ct);
             Audit(actor, kind, doc, created ? "Tạo phiếu nháp" : "Sửa phiếu nháp");
@@ -118,16 +158,17 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         => WriteAsync(async actor =>
         {
             if (!Enum.IsDefined(kind) || id <= 0) throw new CatalogInputException("Phiếu không hợp lệ.");
-            await LockAsync($"Document:{kind}:{id}", ct);
-            var doc = await LoadAsync(kind, id, ct) ?? throw new CatalogInputException("Không tìm thấy phiếu.", notFound: true);
+            var (doc, request) = await LockDocumentAsync(kind, id, ct);
             if (doc.Status == TrangThaiChungTu.DaXacNhan) return id; // Lặp request không tác động tồn/audit lần nữa.
             Editable(doc);
             CatalogOperations.Version(doc.Entity, version);
-            await ValidateAsync(kind, new() { WarehouseId = doc.WarehouseId, PartnerId = doc.PartnerId,
-                Lines = doc.Lines.Select(line => new WarehouseLineInput { ProductId = line.ProductId, LocationId = line.LocationId, Quantity = line.Quantity, Price = line.Price }).ToList() }, ct);
+            var content = new WarehouseDocumentEdit { Id = id, WarehouseId = doc.WarehouseId, PartnerId = doc.PartnerId,
+                Lines = doc.Lines.Select(line => new WarehouseLineInput { ProductId = line.ProductId, LocationId = line.LocationId, Quantity = line.Quantity, Price = line.Price }).ToList() };
+            await ValidateAsync(kind, content, ct);
+            if (request is not null) await ValidateRequestAsync(request, content, ct);
             var lines = doc.Lines.OrderBy(line => line.ProductId).ThenBy(line => line.LocationId).ToList();
             // Khóa theo thứ tự nhất quán trước đọc tồn, gồm cả dòng tồn chưa tồn tại.
-            foreach (var line in lines) await LockAsync($"Stock:{line.ProductId}:{line.LocationId}", ct);
+            foreach (var line in lines) await operations.LockAsync($"Stock:{line.ProductId}:{line.LocationId}", ct);
             decimal total = 0;
             foreach (var line in lines)
             {
@@ -166,8 +207,14 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
             var confirmedAt = clock.GetUtcNow();
             if (doc.Entity is PhieuNhap receipt) { receipt.TrangThai = TrangThaiChungTu.DaXacNhan; receipt.NguoiXacNhanId = actor; receipt.NgayXacNhan = confirmedAt; }
             else if (doc.Entity is PhieuXuat issue) { issue.TrangThai = TrangThaiChungTu.DaXacNhan; issue.NguoiXacNhanId = actor; issue.NgayXacNhan = confirmedAt; }
+            if (request is not null)
+            {
+                foreach (var line in lines) request.ChiTiets.Single(row => row.SanPhamId == line.ProductId).SoLuongDaCap += line.Quantity;
+                request.TrangThai = request.ChiTiets.All(row => row.SoLuongDaCap == row.SoLuongDuyet) ? TrangThaiYeuCau.HoanThanh : TrangThaiYeuCau.DangCapPhat;
+            }
             await db.SaveChangesAsync(ct);
             Audit(actor, kind, doc, "Xác nhận phiếu");
+            if (request is not null) AuditRequest(actor, request, doc.Code);
             return id;
         }, ct);
 
@@ -175,8 +222,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         => WriteAsync(async actor =>
         {
             if (!Enum.IsDefined(kind) || id <= 0) throw new CatalogInputException("Phiếu không hợp lệ.");
-            await LockAsync($"Document:{kind}:{id}", ct);
-            var doc = await LoadAsync(kind, id, ct) ?? throw new CatalogInputException("Không tìm thấy phiếu.", notFound: true);
+            var (doc, _) = await LockDocumentAsync(kind, id, ct);
             if (doc.Status == TrangThaiChungTu.DaHuy) return id;
             Editable(doc); CatalogOperations.Version(doc.Entity, version);
             if (doc.Entity is PhieuNhap receipt) receipt.TrangThai = TrangThaiChungTu.DaHuy;
@@ -187,7 +233,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
 
     public async Task<WarehouseDocumentDetails?> DetailsAsync(WarehouseDocumentKind kind, int id, CancellationToken ct)
     {
-        await operations.DemandAsync(Policy, ct);
+        var actor = await operations.DemandActorAsync(Policy, ct);
         // Giữ header, dòng hàng và rowversion của trang xác nhận cùng một phiên bản.
         await using var readTransaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var header = await Rows(kind).SingleOrDefaultAsync(row => row.Id == id, ct);
@@ -204,7 +250,8 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
             select new WarehouseDocumentEvent(audit.ThoiGian, user.HoTen, audit.LoaiThaoTac)).ToListAsync(ct);
         var details = new WarehouseDocumentDetails { Kind = kind, Header = header, RowVersion = Convert.ToBase64String(doc.Entity.RowVersion), Notes = doc.Notes, Lines = lines, Events = events,
             Creator = await db.Users.Where(row => row.Id == doc.Creator).Select(row => row.HoTen).SingleAsync(ct),
-            Confirmer = await db.Users.Where(row => row.Id == doc.Confirmer).Select(row => row.HoTen).SingleOrDefaultAsync(ct), CanEdit = doc.Status == TrangThaiChungTu.Nhap && !doc.HasRequest };
+            Confirmer = await db.Users.Where(row => row.Id == doc.Confirmer).Select(row => row.HoTen).SingleOrDefaultAsync(ct), RequestId = doc.RequestId, RequestCode = await db.YeuCauCapPhats.Where(row => row.Id == doc.RequestId).Select(row => row.MaYeuCau).SingleOrDefaultAsync(ct),
+            CanEdit = doc.Status == TrangThaiChungTu.Nhap && (doc.RequestId is null || actor.Role == AppRoles.ThuKho) };
         await readTransaction.CommitAsync(ct);
         return details;
     }
@@ -237,23 +284,88 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         try { return await operations.WriteAsync(Policy, mutation, ct); }
         catch (OverflowException) { db.ChangeTracker.Clear(); return new(false, 0, ["Số lượng hoặc giá trị tính toán vượt giới hạn. Vui lòng kiểm tra lại phiếu."]); }
     }
-    private async Task LockAsync(string resource, CancellationToken ct)
+    private async Task<(Document Doc, YeuCauCapPhat? Request)> LockDocumentAsync(WarehouseDocumentKind kind, int id, CancellationToken ct)
     {
-        await using var command = db.Database.GetDbConnection().CreateCommand();
-        command.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
-        command.CommandText = "DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource=@resource, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=5000; SELECT @result;";
-        var parameter = command.CreateParameter(); parameter.ParameterName = "@resource"; parameter.DbType = DbType.String; parameter.Size = 255; parameter.Value = "QuanLyKhoKCN:" + resource; command.Parameters.Add(parameter);
-        if (Convert.ToInt32(await command.ExecuteScalarAsync(ct)) < 0) throw new CatalogInputException("Phiếu hoặc tồn kho đang được xử lý. Hãy tải lại và thử lại.", conflict: true);
+        await operations.LockAsync($"Document:{kind}:{id}", ct);
+        YeuCauCapPhat? request = null;
+        if (kind == WarehouseDocumentKind.Issue)
+        {
+            // Liên kết không đổi sau khi tạo. READCOMMITTED không giữ khóa dòng trong lúc chờ khóa yêu cầu,
+            // nhờ đó không gây deadlock với phiếu khác của cùng yêu cầu.
+            var requestId = (await db.Database.SqlQuery<int?>($"SELECT YeuCauCapPhatId AS [Value] FROM dbo.PhieuXuat WITH (READCOMMITTED) WHERE Id = {id}").ToListAsync(ct)).SingleOrDefault();
+            if (requestId.HasValue) request = await LockRequestAsync(requestId.Value, ct);
+        }
+        var doc = await LoadAsync(kind, id, ct) ?? throw new CatalogInputException("Không tìm thấy phiếu.", notFound: true);
+        return (doc, request);
     }
+
+    private async Task<YeuCauCapPhat> LockRequestAsync(int requestId, CancellationToken ct)
+    {
+        // Admin đã duyệt thì không xuất: chỉ Thủ kho được xử lý phiếu gắn với yêu cầu.
+        await operations.DemandAsync(AppPolicies.IssueSupplies, ct);
+        await operations.LockAsync(CatalogOperations.RequestLock(requestId), ct);
+        return await db.YeuCauCapPhats.Include(row => row.ChiTiets).SingleOrDefaultAsync(row => row.Id == requestId, ct)
+            ?? throw new CatalogInputException("Không tìm thấy yêu cầu cấp phát.", notFound: true);
+    }
+
+    /// <summary>Đã cấp + các phiếu nháp khác + phiếu này không được vượt số đã duyệt. Cần giữ khóa yêu cầu khi gọi.</summary>
+    private async Task ValidateRequestAsync(YeuCauCapPhat request, WarehouseDocumentEdit model, CancellationToken ct)
+    {
+        if (request.TrangThai is not (TrangThaiYeuCau.DaDuyet or TrangThaiYeuCau.DangCapPhat))
+            throw new CatalogInputException($"Yêu cầu đang ở trạng thái “{SupplyLabels.Status(request.TrangThai)}” nên không thể xuất kho.");
+        if (model.WarehouseId != request.KhoId || model.PartnerId != request.BoPhanId)
+            throw new CatalogInputException("Kho và bộ phận nhận phải đúng với yêu cầu cấp phát.");
+        var drafts = await operations.DraftQuantitiesAsync(request.Id, model.Id, ct);
+        foreach (var group in model.Lines.GroupBy(line => line.ProductId))
+        {
+            var line = request.ChiTiets.SingleOrDefault(row => row.SanPhamId == group.Key)
+                ?? throw new CatalogInputException("Phiếu có sản phẩm không nằm trong yêu cầu cấp phát.");
+            var remaining = line.SoLuongDuyet - line.SoLuongDaCap - drafts.GetValueOrDefault(group.Key);
+            if (group.Sum(row => row.Quantity) <= remaining) continue;
+            var code = await db.SanPhams.Where(row => row.Id == group.Key).Select(row => row.MaSanPham).SingleAsync(ct);
+            throw new CatalogInputException($"Sản phẩm {code} chỉ còn được cấp {Math.Max(0, remaining):0.###} (đã trừ số đã cấp và các phiếu nháp khác).");
+        }
+    }
+
+    private async Task PopulateRequestAsync(WarehouseDocumentEdit model, int requestId, CancellationToken ct)
+    {
+        var request = await db.YeuCauCapPhats.AsNoTracking()
+            .Where(row => row.Id == requestId && (row.TrangThai == TrangThaiYeuCau.DaDuyet || row.TrangThai == TrangThaiYeuCau.DangCapPhat))
+            .Select(row => new { row.MaYeuCau, row.KhoId, row.BoPhanId }).SingleOrDefaultAsync(ct);
+        if (request is null) return;
+        (model.RequestCode, model.WarehouseId, model.PartnerId) = (request.MaYeuCau, request.KhoId, request.BoPhanId);
+        var lines = await db.ChiTietYeuCaus.AsNoTracking().Where(row => row.YeuCauCapPhatId == requestId && row.SoLuongDuyet > 0).OrderBy(row => row.Id)
+            .Select(row => new SupplyRequestLine
+            {
+                Id = row.Id, ProductId = row.SanPhamId, Code = row.SanPham.MaSanPham, Name = row.SanPham.TenSanPham, Unit = row.SanPham.DonViTinh.TenDonViTinh,
+                Requested = row.SoLuongDeNghi, Approved = row.SoLuongDuyet, Issued = row.SoLuongDaCap
+            }).ToListAsync(ct);
+        var drafts = await operations.DraftQuantitiesAsync(requestId, model.Id, ct);
+        var productIds = lines.Select(line => line.ProductId).ToArray();
+        var stocks = await db.TonKhos.AsNoTracking().Where(row => productIds.Contains(row.SanPhamId) && row.ViTriKho.KhoId == request.KhoId)
+            .GroupBy(row => row.SanPhamId).Select(group => new { group.Key, Quantity = group.Sum(row => row.SoLuong) })
+            .ToDictionaryAsync(row => row.Key, row => row.Quantity, ct);
+        foreach (var line in lines)
+        {
+            line.Draft = drafts.GetValueOrDefault(line.ProductId);
+            line.Stock = stocks.GetValueOrDefault(line.ProductId);
+        }
+        model.RequestLines = lines;
+    }
+
+    private void AuditRequest(string actor, YeuCauCapPhat request, string issueCode)
+        => db.NhatKyHoatDongs.Add(new() { NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(),
+            LoaiThaoTac = request.TrangThai == TrangThaiYeuCau.HoanThanh ? "Xuất đủ, hoàn thành yêu cầu" : "Xuất kho một phần",
+            LoaiDoiTuong = "YeuCauCapPhat", KhoaDoiTuong = request.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ThanhCong = true,
+            DuLieuThayDoi = JsonSerializer.Serialize(new { request.MaYeuCau, request.TrangThai, PhieuXuat = issueCode }) });
     private void Audit(string actor, WarehouseDocumentKind kind, Document doc, string action)
         => db.NhatKyHoatDongs.Add(new() { NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(), LoaiThaoTac = action,
             LoaiDoiTuong = Type(kind), KhoaDoiTuong = doc.Entity.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ThanhCong = true,
             DuLieuThayDoi = JsonSerializer.Serialize(new { doc.Code, doc.WarehouseId, doc.PartnerId, doc.Status, Lines = doc.Lines.Count, Total = doc.Lines.Sum(line => line.Total) }) });
     private static string Type(WarehouseDocumentKind kind) => kind == WarehouseDocumentKind.Receipt ? "PhieuNhap" : "PhieuXuat";
-    private static DateTimeOffset VietnamStart(DateOnly day) => day == DateOnly.MinValue ? DateTimeOffset.MinValue : new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7));
     private static void Editable(Document doc)
     {
-        if (doc.HasRequest) throw new CatalogInputException("Phiếu liên kết yêu cầu cấp phát cần xử lý trong luồng cấp phát.");
+        if (!doc.RequestLinkValid) throw new CatalogInputException("Liên kết giữa phiếu và yêu cầu cấp phát không hợp lệ. Hãy liên hệ quản trị viên.");
         if (doc.Status != TrangThaiChungTu.Nhap) throw new CatalogInputException("Chỉ phiếu nháp mới được sửa, hủy hoặc xác nhận.");
     }
     private async Task<Document?> LoadAsync(WarehouseDocumentKind kind, int id, CancellationToken ct)
@@ -283,7 +395,9 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         public string Creator => Receipt?.NguoiTaoId ?? Issue!.NguoiTaoId;
         public string? Confirmer => Receipt?.NguoiXacNhanId ?? Issue?.NguoiXacNhanId;
         public TrangThaiChungTu Status => Receipt?.TrangThai ?? Issue!.TrangThai;
-        public bool HasRequest => Issue?.YeuCauCapPhatId is not null || (Issue?.ChiTiets.Any(line => line.ChiTietYeuCauId.HasValue) ?? false);
+        public int? RequestId => Issue?.YeuCauCapPhatId;
+        // Phiếu và mọi dòng hàng phải cùng có hoặc cùng không có yêu cầu nguồn.
+        public bool RequestLinkValid => Issue is null || Issue.ChiTiets.All(line => line.ChiTietYeuCauId.HasValue == Issue.YeuCauCapPhatId.HasValue);
         public IReadOnlyList<Line> Lines => Receipt is not null
             ? Receipt.ChiTiets.Select(line => new Line(line, line.SanPhamId, line.ViTriKhoId, line.SoLuong, line.DonGia, line.ThanhTien)).ToList()
             : Issue!.ChiTiets.Select(line => new Line(line, line.SanPhamId, line.ViTriKhoId, line.SoLuong, line.DonGia, line.ThanhTien)).ToList();

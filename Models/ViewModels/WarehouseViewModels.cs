@@ -41,6 +41,10 @@ public sealed class WarehouseDocumentEdit
     public List<WarehouseLineInput> Lines { get; set; } = [];
     [BindNever, ValidateNever] public WarehouseDocumentKind Kind { get; set; }
     [BindNever, ValidateNever] public string? Code { get; set; }
+    /// <summary>Yêu cầu nguồn của phiếu xuất. Lấy từ đường dẫn hoặc database, không lấy từ dữ liệu form.</summary>
+    [BindNever, ValidateNever] public int? RequestId { get; set; }
+    [BindNever, ValidateNever] public string? RequestCode { get; set; }
+    [BindNever, ValidateNever] public IReadOnlyList<SupplyRequestLine> RequestLines { get; set; } = [];
     [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Warehouses { get; set; } = [];
     [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Partners { get; set; } = [];
     [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Products { get; set; } = [];
@@ -82,6 +86,8 @@ public sealed class WarehouseDocumentDetails
     public IReadOnlyList<WarehouseDocumentLine> Lines { get; init; } = [];
     public IReadOnlyList<WarehouseDocumentEvent> Events { get; init; } = [];
     public bool CanEdit { get; init; }
+    public int? RequestId { get; init; }
+    public string? RequestCode { get; init; }
 }
 public sealed class StockRow
 {

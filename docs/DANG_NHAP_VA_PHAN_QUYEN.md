@@ -32,7 +32,7 @@ Mở `http://localhost:5161`. Chưa đăng nhập sẽ được chuyển tới `
 | --- | --- | --- |
 | `Admin` | Quản trị viên | Tổng quan, quản lý tài khoản, phân quyền/trạng thái, đặt lại mật khẩu, đổi mật khẩu cá nhân. |
 | `ThuKho` | Thủ kho | Tổng quan số liệu kho thực tế và đổi mật khẩu cá nhân. Quyền nghiệp vụ nhập/xuất/tồn sẽ áp dụng khi triển khai module. |
-| `NhanVien` | Nhân viên | Tổng quan phù hợp với nhân viên và đổi mật khẩu cá nhân. Danh mục sản phẩm/yêu cầu cấp phát triển khai ở giai đoạn sau. |
+| `NhanVien` | Nhân viên | Tổng quan phù hợp với nhân viên và đổi mật khẩu cá nhân. Xem sản phẩm, tạo và theo dõi yêu cầu cấp phát của mình. |
 
 Mỗi tài khoản có đúng một vai trò ứng dụng. Tài khoản chưa có vai trò, có nhiều vai trò, bị ngừng hoạt động hoặc đang bị khóa không được cấp phiên đăng nhập. Các mục menu cho module tương lai chỉ là thông tin tiến độ, chưa trỏ tới trang nghiệp vụ chưa triển khai.
 
@@ -41,7 +41,9 @@ Policy được khai báo trong `Security/AppPolicies.cs`:
 - `AccessApplication`: tài khoản được xác thực với một vai trò ứng dụng.
 - `ManageUsers`: Admin.
 - `ManageWarehouse`: Admin hoặc Thủ kho.
-- `RequestSupplies`: các vai trò ứng dụng, chuẩn bị cho module cấp phát.
+- `RequestSupplies`: mọi vai trò được tạo yêu cầu cấp phát; Nhân viên chỉ xem yêu cầu của mình.
+- `ApproveSupplies`: Admin duyệt/từ chối, trừ yêu cầu do chính mình tạo.
+- `IssueSupplies`: chỉ Thủ kho xử lý phiếu xuất gắn với yêu cầu cấp phát.
 
 Controller quản lý người dùng có Authorize policy. Service cũng kiểm tra policy và xác minh Admin hiện tại trong database đang hoạt động/không khóa, nên ẩn menu không phải lớp bảo vệ duy nhất. Các trang được bảo vệ không có cấu hình cache nội dung; CSS/JS tĩnh được phép truy cập để trang đăng nhập hoạt động.
 

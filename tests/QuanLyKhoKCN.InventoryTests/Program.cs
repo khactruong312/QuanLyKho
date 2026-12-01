@@ -25,7 +25,7 @@ IsolatedDatabase? database = null;
 WebApplication? host = null;
 AppServer? server = null;
 var passed = 0; var failed = false;
-string actor = "";
+string actor = ""; string keeperId = "";
 var kho = new Kho { MaKho = "K1", TenKho = "Kho chính" };
 var kho2 = new Kho { MaKho = "K2", TenKho = "Kho phụ" };
 var location = new ViTriKho { MaViTri = "A", TenViTri = "Kệ A", Kho = kho };
@@ -47,7 +47,7 @@ try
     host = builder.Build();
     await Db(async db => { await db.Database.MigrateAsync(); Assert(!db.Database.HasPendingModelChanges(), "Model bị thay đổi."); });
     var admin = await Identity(AppRoles.Admin); actor = admin.Id;
-    var manager = await Identity(AppRoles.ThuKho); var employee = await Identity(AppRoles.NhanVien);
+    var manager = await Identity(AppRoles.ThuKho); keeperId = manager.Id; var employee = await Identity(AppRoles.NhanVien);
     await Db(async db => { db.AddRange(kho, kho2, location, location2, otherLocation, supplier, department); db.AddRange(products); await db.SaveChangesAsync(); });
     Pass("Dùng nguyên schema và fixture trong database riêng");
     server = await AppServer.StartAsync(root, database.ConnectionString);
@@ -223,6 +223,200 @@ try
     catch (UnauthorizedAccessException) { denied = true; }
     Assert(denied, "Service tin claim Admin giả.");
     Pass("Service đối chiếu quyền thật trong SQL");
+
+    // ----- Yêu cầu cấp phát -----
+    var admin2 = await Identity(AppRoles.Admin); var employee2 = await Identity(AppRoles.NhanVien);
+    var otherDepartment = new BoPhan { MaBoPhan = "BP2", TenBoPhan = "Bộ phận khác" };
+    var supplies = Enumerable.Range(1, 7).Select(i => new SanPham { MaSanPham = "CP" + i, TenSanPham = "Vật tư cấp phát " + i, DanhMucId = category.Id, DonViTinhId = unit.Id, GiaNhap = 987654 }).ToArray();
+    await Db(async db =>
+    {
+        db.Add(otherDepartment); db.AddRange(supplies); await db.SaveChangesAsync();
+        await db.Users.Where(row => row.Id == employee2.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.BoPhanId, otherDepartment.Id));
+    });
+    var requestFields = new Dictionary<string, string>
+    {
+        ["WarehouseId"] = kho.Id.ToString(), ["DepartmentId"] = otherDepartment.Id.ToString(), ["Reason"] = "<script>alert('yc')</script>",
+        ["Lines[0].ProductId"] = supplies[0].Id.ToString(), ["Lines[0].Quantity"] = "10,5", ["Lines[0].SoLuongDuyet"] = "99",
+        ["TrangThai"] = "1", ["NguoiYeuCauId"] = admin.Id, ["NguoiDuyetId"] = admin.Id
+    };
+    Assert(Redirect(await anonymous.GetAsync("/SupplyRequests")), "Khách xem được yêu cầu cấp phát.");
+    Assert(!Redirect(await e.PostAsync("/SupplyRequests/Create", new(requestFields))) && await Query(db => db.YeuCauCapPhats.CountAsync()) == 0, "Nhân viên chưa có bộ phận vẫn tạo được yêu cầu.");
+    await Db(db => db.Users.Where(row => row.Id == employee.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.BoPhanId, department.Id)));
+    var stockBefore = await Query(db => db.LichSuKhos.CountAsync());
+    response = await e.PostAsync("/SupplyRequests/Create", new(requestFields));
+    Assert(Redirect(response), "Nhân viên không tạo được yêu cầu qua HTTP.");
+    var requestId = await Query(db => db.YeuCauCapPhats.Select(row => row.Id).SingleAsync());
+    Assert(await Query(db => db.YeuCauCapPhats.AllAsync(row => row.NguoiYeuCauId == employee.Id && row.BoPhanId == department.Id && row.TrangThai == TrangThaiYeuCau.ChoDuyet && row.NguoiDuyetId == null))
+        && await Query(db => db.ChiTietYeuCaus.AllAsync(row => row.SoLuongDeNghi == 10.5m && row.SoLuongDuyet == 0 && row.SoLuongDaCap == 0))
+        && await Query(db => db.LichSuKhos.CountAsync()) == stockBefore, "Tin bộ phận/người tạo/trạng thái/số duyệt do client gửi hoặc làm đổi tồn.");
+    Pass("Cấp phát: Nhân viên tạo yêu cầu; bộ phận, người tạo, trạng thái và số duyệt giả mạo bị bỏ qua");
+
+    foreach (var invalid in new SupplyRequestCreate[]
+    {
+        Request((supplies[0].Id, 0)), Request((supplies[0].Id, -1)), Request(), Request((supplies[0].Id, 1), (supplies[0].Id, 2)), Request((int.MaxValue, 1)),
+        new() { WarehouseId = kho.Id, Reason = "  ", Lines = [new() { ProductId = supplies[0].Id, Quantity = 1 }] },
+        new() { WarehouseId = int.MaxValue, Reason = "Thử", Lines = [new() { ProductId = supplies[0].Id, Quantity = 1 }] },
+        new() { WarehouseId = kho.Id, Reason = "Thử", Lines = Enumerable.Range(1, 101).Select(i => new SupplyLineInput { ProductId = i, Quantity = 1 }).ToList() }
+    })
+        Assert(!(await Supply(s => s.CreateAsync(invalid, default), employee.Id, AppRoles.NhanVien)).Succeeded, "Chấp nhận yêu cầu không hợp lệ.");
+    Assert(await Query(db => db.YeuCauCapPhats.CountAsync()) == 1, "Yêu cầu lỗi vẫn được lưu.");
+    Pass("Cấp phát: từ chối số lượng sai, dòng trùng/rỗng/quá 100, thiếu mục đích, kho/sản phẩm không tồn tại");
+
+    using var e2 = new HttpSession(server.Address); using var a2 = new HttpSession(server.Address);
+    Assert(Redirect(await e2.LoginAsync(employee2.Login, employee2.Password)) && Redirect(await a2.LoginAsync(admin2.Login, admin2.Password)), "Đăng nhập thất bại.");
+    Assert((await e2.GetAsync($"/SupplyRequests/Details/{requestId}")).StatusCode == HttpStatusCode.NotFound, "Nhân viên xem được yêu cầu của người khác.");
+    var requestCode = await Query(db => db.YeuCauCapPhats.Select(row => row.MaYeuCau).SingleAsync());
+    Assert(!(await e2.PageAsync($"/SupplyRequests?selected={requestId}&departmentId={department.Id}")).Html.Contains(requestCode), "Danh sách lộ yêu cầu của người khác.");
+    Assert((await Supply(s => s.CancelAsync(requestId, null, default), employee2.Id, AppRoles.NhanVien)).NotFound, "Hủy được hoặc dò được yêu cầu của người khác.");
+    foreach (var session in new[] { e, w, a })
+    {
+        foreach (var path in new[] { "/SupplyRequests", $"/SupplyRequests/Details/{requestId}", "/SupplyRequests/Create", $"/SupplyRequests?search=YC&status=0&from=2020-01-01&selected={requestId}" })
+            Assert((await session.PageAsync(path)).Response.StatusCode == HttpStatusCode.OK, "Không mở được " + path);
+        var html = (await session.PageAsync($"/SupplyRequests/Details/{requestId}")).Html;
+        Assert(!html.Contains("<script>alert('yc')") && !html.Contains("987654") && !html.Contains("987.654"), "Không HTML encode hoặc lộ giá nhập.");
+    }
+    Assert((await e.PageAsync("/")).Html.Contains("href=\"/SupplyRequests\""), "Menu của Nhân viên thiếu Yêu cầu cấp phát.");
+    Assert(!WebUtility.HtmlDecode((await e.PageAsync($"/SupplyRequests/Details/{requestId}")).Html).Contains("Tồn tại kho"), "Nhân viên thấy tồn theo kho.");
+    foreach (var path in new[] { "/SupplyRequests?status=99", "/SupplyRequests?from=2026-11-12&to=2026-11-11" })
+        Assert((await a.GetAsync(path)).StatusCode == HttpStatusCode.BadRequest, "Bộ lọc sai vẫn hợp lệ: " + path);
+    Pass("Cấp phát: Nhân viên chỉ xem/hủy yêu cầu của mình; không lộ giá, mục đích được HTML encode");
+
+    var lineId = await Query(db => db.ChiTietYeuCaus.Select(row => row.Id).SingleAsync());
+    var requestVersion = await RequestVersion(requestId);
+    var approveFields = new Dictionary<string, string> { ["RowVersion"] = requestVersion, ["Lines[0].LineId"] = lineId.ToString(), ["Lines[0].Quantity"] = "8" };
+    foreach (var session in new[] { e, w })
+    {
+        Denied(await session.PostAsync($"/SupplyRequests/Approve/{requestId}", new(approveFields), formPath: "/Account/ChangePassword"));
+        Denied(await session.PostAsync($"/SupplyRequests/Reject/{requestId}", new() { ["rowVersion"] = requestVersion, ["reason"] = "Thử" }, formPath: "/Account/ChangePassword"));
+    }
+    Assert((await a.PostAsync($"/SupplyRequests/Approve/{requestId}", new(approveFields), antiforgery: false)).StatusCode == HttpStatusCode.BadRequest, "Thiếu CSRF vẫn duyệt được.");
+    await Forbidden(() => Supply(s => s.ApproveAsync(requestId, Approval(requestVersion, (lineId, 8)), default), manager.Id, AppRoles.Admin));
+    foreach (var invalid in new[] { Approval(requestVersion, (lineId, 10.501m)), Approval(requestVersion, (lineId, -1)), Approval(requestVersion, (lineId, 0)), Approval(requestVersion),
+        Approval(requestVersion, (lineId, 1), (lineId, 1)), Approval(requestVersion, (lineId + 999, 1)), Approval(null, (lineId, 8)), Approval("AAAAAAAAAAA=", (lineId, 8)) })
+        Assert(!(await Supply(s => s.ApproveAsync(requestId, invalid, default), admin.Id, AppRoles.Admin)).Succeeded, "Chấp nhận dữ liệu duyệt sai.");
+    var ownId = await CreateRequest(admin.Id, AppRoles.Admin, (supplies[0].Id, 1));
+    Assert(!(await ApproveAll(ownId, admin.Id)).Succeeded && !(await Supply(async s => await s.RejectAsync(ownId, await RequestVersion(ownId), "Thử", default), admin.Id, AppRoles.Admin)).Succeeded, "Admin tự duyệt/từ chối yêu cầu của mình.");
+    Assert((await ApproveAll(ownId, admin2.Id)).Succeeded, "Admin khác không duyệt được.");
+    Assert(await Query(db => db.YeuCauCapPhats.AnyAsync(row => row.Id == requestId && row.TrangThai == TrangThaiYeuCau.ChoDuyet)), "Lần duyệt lỗi vẫn đổi trạng thái.");
+    Pass("Cấp phát: chỉ Admin duyệt, không tự duyệt; kiểm tra quyền thật, CSRF, phiên bản và số duyệt");
+
+    Assert(Redirect(await a.PostAsync($"/SupplyRequests/Approve/{requestId}", new(approveFields), formPath: $"/SupplyRequests/Details/{requestId}")), "Duyệt qua HTTP thất bại.");
+    Assert(await Query(db => db.YeuCauCapPhats.AnyAsync(row => row.Id == requestId && row.TrangThai == TrangThaiYeuCau.DaDuyet && row.NguoiDuyetId == admin.Id && row.NgayDuyet != null))
+        && await Query(db => db.ChiTietYeuCaus.AnyAsync(row => row.Id == lineId && row.SoLuongDuyet == 8)), "Duyệt ít hơn số đề nghị bị sai.");
+    Assert(!(await Supply(async s => await s.CancelAsync(requestId, await RequestVersion(requestId), default), employee.Id, AppRoles.NhanVien)).Succeeded && !(await ApproveAll(requestId, admin2.Id)).Succeeded, "Hủy hoặc duyệt lại yêu cầu đã duyệt.");
+    var rejectedId = await CreateRequest(employee.Id, AppRoles.NhanVien, (supplies[0].Id, 1));
+    Assert(!(await Supply(async s => await s.RejectAsync(rejectedId, await RequestVersion(rejectedId), "  ", default), admin.Id, AppRoles.Admin)).Succeeded, "Từ chối không cần lý do.");
+    Assert((await Supply(async s => await s.RejectAsync(rejectedId, await RequestVersion(rejectedId), new string('ậ', 1000), default), admin.Id, AppRoles.Admin)).Succeeded, "Không từ chối được với lý do dài hợp lệ.");
+    var cancelledId = await CreateRequest(employee.Id, AppRoles.NhanVien, (supplies[0].Id, 1));
+    Assert(Redirect(await e.PostAsync($"/SupplyRequests/Cancel/{cancelledId}", new() { ["rowVersion"] = await RequestVersion(cancelledId) }, formPath: $"/SupplyRequests/Details/{cancelledId}")), "Người tạo không hủy được yêu cầu chờ duyệt.");
+    foreach (var closed in new[] { rejectedId, cancelledId })
+        Assert((await w.GetAsync($"/Issues/FromRequest/{closed}")).StatusCode == HttpStatusCode.NotFound && !(await SaveLinked(closed, supplies[0].Id, 1)).Succeeded, "Xuất được cho yêu cầu đã từ chối/hủy.");
+    var waitingId = await CreateRequest(employee.Id, AppRoles.NhanVien, (supplies[0].Id, 1));
+    Assert(!(await SaveLinked(waitingId, supplies[0].Id, 1)).Succeeded, "Xuất được cho yêu cầu chưa duyệt.");
+    Pass("Cấp phát: duyệt ít hơn đề nghị, từ chối cần lý do, chỉ hủy khi chờ duyệt, không xuất yêu cầu chưa duyệt/đã đóng");
+
+    await Receive(supplies[0].Id, 5); await Receive(supplies[0].Id, 4, location2.Id); await Receive(supplies[1].Id, 5);
+    Denied(await a.GetAsync($"/Issues/FromRequest/{requestId}")); Denied(await e.GetAsync($"/Issues/FromRequest/{requestId}"));
+    await Forbidden(() => SaveLinked(requestId, supplies[0].Id, 1, actorId: admin.Id, role: AppRoles.ThuKho));
+    var prefilled = await Run(s => s.RequestEditorAsync(requestId, default), manager.Id, AppRoles.ThuKho);
+    Assert(prefilled!.Lines.Count == 2 && prefilled.Lines[0].Quantity == 5 && prefilled.Lines[1].Quantity == 3 && prefilled.Lines[1].LocationId == location2.Id && prefilled.PartnerId == department.Id, "Gợi ý vị trí xuất sai.");
+    var linkedFields = new Dictionary<string, string>
+    {
+        ["Id"] = "777", ["RequestId"] = ownId.ToString(), ["WarehouseId"] = kho.Id.ToString(), ["PartnerId"] = department.Id.ToString(),
+        ["Lines[0].ProductId"] = supplies[0].Id.ToString(), ["Lines[0].LocationId"] = location.Id.ToString(), ["Lines[0].Quantity"] = "3", ["Lines[0].Price"] = "0"
+    };
+    var createForm = await w.PageAsync($"/Issues/FromRequest/{requestId}");
+    Assert(createForm.Response.StatusCode == HttpStatusCode.OK && HttpSession.Form(createForm.Html)["Id"] == "0" && createForm.Html.Contains($"action=\"/Issues/FromRequest/{requestId}\""), "Form xuất theo yêu cầu sai Id/đường dẫn.");
+    Assert(Redirect(await w.PostAsync($"/Issues/FromRequest/{requestId}", linkedFields)), "Thủ kho không lập được phiếu xuất theo yêu cầu.");
+    var linkedId = await Query(db => db.PhieuXuats.Where(row => row.YeuCauCapPhatId == requestId).Select(row => row.Id).SingleAsync());
+    Assert(await Query(db => db.ChiTietPhieuXuats.Where(row => row.PhieuXuatId == linkedId).AllAsync(row => row.ChiTietYeuCauId == lineId)) && await Quantity(supplies[0].Id) == 9, "Dòng xuất thiếu liên kết hoặc phiếu nháp trừ tồn.");
+    Assert(!(await SaveLinked(requestId, supplies[0].Id, 5.001m)).Succeeded, "Phiếu nháp khác không được tính vào số còn được cấp.");
+    Assert(!(await SaveLinked(requestId, supplies[1].Id, 1)).Succeeded && !(await SaveLinked(requestId, supplies[0].Id, 1, partner: otherDepartment.Id)).Succeeded, "Xuất sản phẩm/bộ phận ngoài yêu cầu.");
+    var linkedEdit = await Run(s => s.EditorAsync(Kind.Issue, linkedId, default), manager.Id, AppRoles.ThuKho);
+    linkedEdit!.Lines[0].Quantity = 8.001m; linkedEdit.RequestId = null;
+    Assert(!(await Run(s => s.SaveAsync(Kind.Issue, linkedEdit, default), manager.Id, AppRoles.ThuKho)).Succeeded, "Sửa phiếu nháp vượt số duyệt hoặc gỡ được liên kết.");
+    linkedEdit.Lines[0].Quantity = 4;
+    Assert((await Run(s => s.SaveAsync(Kind.Issue, linkedEdit, default), manager.Id, AppRoles.ThuKho)).Succeeded
+        && await Query(db => db.ChiTietPhieuXuats.AnyAsync(row => row.PhieuXuatId == linkedId && row.SoLuong == 4 && row.ChiTietYeuCauId == lineId)), "Sửa phiếu nháp hợp lệ thất bại hoặc mất liên kết.");
+    var linkedVersion = await Version(Kind.Issue, linkedId);
+    Denied(await a.GetAsync($"/Issues/Edit/{linkedId}"));
+    foreach (var action in new[] { "Confirm", "Cancel" })
+        Denied(await a.PostAsync($"/Issues/{action}/{linkedId}", new() { ["rowVersion"] = linkedVersion }, formPath: "/Account/ChangePassword"));
+    Assert(await Query(db => db.PhieuXuats.AnyAsync(row => row.Id == linkedId && row.TrangThai == TrangThaiChungTu.Nhap)), "Admin xử lý được phiếu cấp phát.");
+    Pass("Cấp phát: chỉ Thủ kho xuất; phiếu giữ đúng yêu cầu nguồn, phiếu nháp giữ phần số lượng được cấp");
+
+    Assert(Redirect(await w.PostAsync($"/Issues/Confirm/{linkedId}", new() { ["rowVersion"] = linkedVersion }, formPath: $"/Issues/Details/{linkedId}")), "Không xác nhận được phiếu cấp phát.");
+    Assert((await Run(s => s.ConfirmAsync(Kind.Issue, linkedId, linkedVersion, default), manager.Id, AppRoles.ThuKho)).Succeeded, "Xác nhận lặp phải không có tác dụng thêm.");
+    Assert(await State(requestId) == (TrangThaiYeuCau.DangCapPhat, 4m) && await Quantity(supplies[0].Id) == 5, "Xuất một phần cập nhật sai.");
+    var spare = await SaveLinked(requestId, supplies[0].Id, 4, location2.Id);
+    Assert(spare.Succeeded && !(await SaveLinked(requestId, supplies[0].Id, 0.001m)).Succeeded, "Không giữ đủ phần còn lại cho phiếu nháp.");
+    Assert((await w.GetAsync($"/Issues/FromRequest/{requestId}")).StatusCode == HttpStatusCode.NotFound, "Vẫn mở phiếu mới khi phiếu nháp đã giữ hết.");
+    Assert((await Run(async s => await s.CancelAsync(Kind.Issue, spare.Id, await Version(Kind.Issue, spare.Id), default), manager.Id, AppRoles.ThuKho)).Succeeded, "Không hủy được phiếu nháp cấp phát.");
+    var final = await SaveLinked(requestId, supplies[0].Id, 4, location2.Id);
+    Assert(final.Succeeded && (await ConfirmLinked(final.Id)).Succeeded && await State(requestId) == (TrangThaiYeuCau.HoanThanh, 8m) && await Quantity(supplies[0].Id) == 1, "Hủy nháp không trả lại số lượng hoặc xuất đủ không hoàn thành.");
+    Assert(!(await SaveLinked(requestId, supplies[0].Id, 0.001m)).Succeeded, "Xuất thêm sau khi hoàn thành.");
+    foreach (var (session, path) in new[] { (w, $"/Issues/Details/{linkedId}"), (w, $"/Issues/Print/{linkedId}"), (a, $"/SupplyRequests/Details/{requestId}") })
+    { var page = await session.PageAsync(path); Assert(page.Response.StatusCode == HttpStatusCode.OK && page.Html.Contains(requestCode), "Thiếu mã yêu cầu tại " + path); }
+    Assert((await a.PageAsync("/")).Html.Contains(requestCode) && await Query(db => db.NhatKyHoatDongs.CountAsync(row => row.LoaiDoiTuong == "YeuCauCapPhat" && row.KhoaDoiTuong == requestId.ToString())) == 4, "Nhật ký/tổng quan thiếu hoặc ghi lặp thao tác của yêu cầu.");
+    Pass("Cấp phát: xuất nhiều lần, xác nhận lặp không cộng thêm, hủy nháp trả lại số lượng, đủ hàng thì hoàn thành");
+
+    var shortId = await ApprovedRequest(supplies[1].Id, 7); var shortIssue = await SaveLinked(shortId, supplies[1].Id, 7);
+    Assert(shortIssue.Succeeded && !(await ConfirmLinked(shortIssue.Id)).Succeeded && await State(shortId) == (TrangThaiYeuCau.DaDuyet, 0m) && await Quantity(supplies[1].Id) == 5, "Thiếu tồn vẫn cộng số đã cấp.");
+    await Receive(supplies[2].Id, 10);
+    var faultId = await ApprovedRequest(supplies[2].Id, 6); var faultIssue = await SaveLinked(faultId, supplies[2].Id, 6); var faultVersion = await Version(Kind.Issue, faultIssue.Id);
+    auditBefore = await Query(db => db.NhatKyHoatDongs.CountAsync());
+    await using (var scope = host.Services.CreateAsyncScope())
+    {
+        var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(); accessor.HttpContext = Context(manager.Id, AppRoles.ThuKho);
+        var interceptor = new FailSecondSave();
+        await using var faultDb = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database.ConnectionString).AddInterceptors(interceptor).Options);
+        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
+        var injected = false;
+        try { await new InventoryDocumentService(faultDb, ops, TimeProvider.System).ConfirmAsync(Kind.Issue, faultIssue.Id, faultVersion, default); } catch (InjectedFailure) { injected = true; }
+        Assert(injected && interceptor.FirstSaved, "Chưa gây lỗi sau khi lưu số đã cấp.");
+    }
+    Assert(await State(faultId) == (TrangThaiYeuCau.DaDuyet, 0m) && await Quantity(supplies[2].Id) == 10 && await Query(db => db.NhatKyHoatDongs.CountAsync()) == auditBefore, "Lỗi giữa chừng không hoàn tác số đã cấp/tồn.");
+    Assert((await ConfirmLinked(faultIssue.Id)).Succeeded && await State(faultId) == (TrangThaiYeuCau.HoanThanh, 6m), "Không xuất lại được sau khi hoàn tác.");
+    Pass("Cấp phát: thiếu tồn hoặc lỗi giữa chừng thì hoàn tác cả tồn, số đã cấp, trạng thái và nhật ký");
+
+    await Receive(supplies[3].Id, 1000);
+    for (var round = 0; round < 5; round++)
+    {
+        var raceRequest = await ApprovedRequest(supplies[3].Id, 10);
+        var drafts = await Task.WhenAll(SaveLinked(raceRequest, supplies[3].Id, 6), SaveLinked(raceRequest, supplies[3].Id, 6));
+        Assert(drafts.Count(result => result.Succeeded) == 1, "Hai phiếu nháp đồng thời vượt số duyệt, hoặc cả hai đều bị chặn.");
+        var first = drafts.Single(result => result.Succeeded).Id; var second = await SaveLinked(raceRequest, supplies[3].Id, 4);
+        Assert(second.Succeeded, "Không lập được phần còn lại.");
+        var before = await Quantity(supplies[3].Id);
+        var versions = (First: await Version(Kind.Issue, first), Second: await Version(Kind.Issue, second.Id));
+        // Cùng lúc: bấm xác nhận phiếu 1 hai lần và xác nhận phiếu 2 của cùng yêu cầu.
+        var confirms = await Task.WhenAll(
+            Run(s => s.ConfirmAsync(Kind.Issue, first, versions.First, default), manager.Id, AppRoles.ThuKho),
+            Run(s => s.ConfirmAsync(Kind.Issue, first, versions.First, default), manager.Id, AppRoles.ThuKho),
+            Run(s => s.ConfirmAsync(Kind.Issue, second.Id, versions.Second, default), manager.Id, AppRoles.ThuKho));
+        Assert(confirms.All(result => result.Succeeded), "Xác nhận đồng thời bị chặn: " + string.Join("; ", confirms.SelectMany(result => result.Errors)));
+        Assert(await State(raceRequest) == (TrangThaiYeuCau.HoanThanh, 10m) && await Quantity(supplies[3].Id) == before - 10, "Xác nhận đồng thời cộng/trừ sai.");
+
+        var decision = await CreateRequest(employee.Id, AppRoles.NhanVien, (supplies[3].Id, 1));
+        var decisionVersion = await RequestVersion(decision); var decisionLine = await Query(db => db.ChiTietYeuCaus.Where(row => row.YeuCauCapPhatId == decision).Select(row => row.Id).SingleAsync());
+        var decisions = await Task.WhenAll(
+            Supply(s => s.ApproveAsync(decision, Approval(decisionVersion, (decisionLine, 1)), default), admin.Id, AppRoles.Admin),
+            Supply(s => s.RejectAsync(decision, decisionVersion, "Thử", default), admin2.Id, AppRoles.Admin),
+            Supply(s => s.CancelAsync(decision, decisionVersion, default), employee.Id, AppRoles.NhanVien));
+        Assert(decisions.Count(result => result.Succeeded) == 1, "Duyệt/từ chối/hủy đồng thời không cho đúng một kết quả.");
+    }
+    Pass("Cấp phát: 5 vòng đồng thời lập phiếu, xác nhận (kể cả bấm hai lần) và duyệt/từ chối/hủy đều đúng");
+
+    await Db(async db =>
+    {
+        foreach (var line in await db.ChiTietYeuCaus.AsNoTracking().ToListAsync())
+        {
+            var issued = await db.ChiTietPhieuXuats.Where(row => row.ChiTietYeuCauId == line.Id && row.PhieuXuat.TrangThai == TrangThaiChungTu.DaXacNhan).SumAsync(row => row.SoLuong);
+            Assert(issued == line.SoLuongDaCap && issued <= line.SoLuongDuyet, "Số đã cấp không khớp các phiếu xuất đã xác nhận.");
+        }
+    });
+    Pass("Cấp phát: đối soát số đã cấp với mọi phiếu xuất đã xác nhận");
+
     await Db(async db =>
     {
         foreach (var stock in await db.TonKhos.AsNoTracking().ToListAsync())
@@ -234,7 +428,7 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn.");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát.");
 }
 catch (Exception ex)
 {
@@ -278,6 +472,36 @@ async Task<int> Save(Kind kind, WarehouseDocumentEdit model) { var r = await Run
 async Task<string> Version(Kind kind, int id) => Convert.ToBase64String(await Query(db => kind == Kind.Receipt ? db.PhieuNhaps.Where(row => row.Id == id).Select(row => row.RowVersion).SingleAsync() : db.PhieuXuats.Where(row => row.Id == id).Select(row => row.RowVersion).SingleAsync()));
 async Task Confirm(Kind kind, int id) { var token = await Version(kind, id); var r = await Run(s => s.ConfirmAsync(kind, id, token, default)); Assert(r.Succeeded, "Không xác nhận: " + string.Join("; ", r.Errors)); }
 Task<decimal> Quantity(int product) => Query(db => db.TonKhos.Where(row => row.SanPhamId == product).SumAsync(row => row.SoLuong));
+async Task<T> Supply<T>(Func<SupplyRequestService, Task<T>> action, string userId, string role)
+{
+    await using var scope = host!.Services.CreateAsyncScope();
+    scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId, role);
+    return await action(scope.ServiceProvider.GetRequiredService<SupplyRequestService>());
+}
+async Task Forbidden(Func<Task> action) { var blocked = false; try { await action(); } catch (UnauthorizedAccessException) { blocked = true; } Assert(blocked, "Service tin vai trò giả."); }
+SupplyRequestCreate Request(params (int Product, decimal Quantity)[] lines) => new() { WarehouseId = kho.Id, DepartmentId = department.Id, Reason = "Kiểm thử", Lines = lines.Select(line => new SupplyLineInput { ProductId = line.Product, Quantity = line.Quantity }).ToList() };
+SupplyApproval Approval(string? version, params (int Line, decimal Quantity)[] lines) => new() { RowVersion = version, Lines = lines.Select(line => new SupplyApprovalLine { LineId = line.Line, Quantity = line.Quantity }).ToList() };
+async Task<int> CreateRequest(string userId, string role, params (int Product, decimal Quantity)[] lines) { var r = await Supply(s => s.CreateAsync(Request(lines), default), userId, role); Assert(r.Succeeded, "Không tạo yêu cầu: " + string.Join("; ", r.Errors)); return r.Id; }
+async Task<string> RequestVersion(int id) => Convert.ToBase64String(await Query(db => db.YeuCauCapPhats.Where(row => row.Id == id).Select(row => row.RowVersion).SingleAsync()));
+async Task<CatalogResult> ApproveAll(int id, string userId)
+{
+    var lines = await Query(db => db.ChiTietYeuCaus.Where(row => row.YeuCauCapPhatId == id).Select(row => new { row.Id, row.SoLuongDeNghi }).ToListAsync());
+    var model = Approval(await RequestVersion(id), lines.Select(line => (line.Id, line.SoLuongDeNghi)).ToArray());
+    return await Supply(s => s.ApproveAsync(id, model, default), userId, AppRoles.Admin);
+}
+async Task<int> ApprovedRequest(int product, decimal quantity)
+{
+    var owner = await Query(db => db.Users.Where(row => row.BoPhanId == department.Id).Select(row => row.Id).FirstAsync());
+    var id = await CreateRequest(owner, AppRoles.NhanVien, (product, quantity)); Assert((await ApproveAll(id, actor)).Succeeded, "Không duyệt được fixture."); return id;
+}
+async Task Receive(int product, decimal quantity, int? at = null) { var draft = Draft(product, quantity, 100); if (at.HasValue) draft.Lines[0].LocationId = at.Value; await Confirm(Kind.Receipt, await Save(Kind.Receipt, draft)); }
+async Task<CatalogResult> SaveLinked(int request, int product, decimal quantity, int? at = null, int? partner = null, string? actorId = null, string role = AppRoles.ThuKho)
+{
+    var draft = Draft(product, quantity, 0, issue: true); draft.RequestId = request; draft.Lines[0].LocationId = at ?? location.Id; draft.PartnerId = partner ?? department.Id;
+    return await Run(s => s.SaveAsync(Kind.Issue, draft, default), actorId ?? keeperId, role);
+}
+async Task<CatalogResult> ConfirmLinked(int id) { var version = await Version(Kind.Issue, id); return await Run(s => s.ConfirmAsync(Kind.Issue, id, version, default), keeperId, AppRoles.ThuKho); }
+async Task<(TrangThaiYeuCau, decimal)> State(int id) => (await Query(db => db.YeuCauCapPhats.Where(row => row.Id == id).Select(row => row.TrangThai).SingleAsync()), await Query(db => db.ChiTietYeuCaus.Where(row => row.YeuCauCapPhatId == id).SumAsync(row => row.SoLuongDaCap)));
 internal sealed class InjectedFailure : Exception;
 internal sealed class FailSecondSave : SaveChangesInterceptor
 {

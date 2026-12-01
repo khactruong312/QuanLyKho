@@ -33,11 +33,14 @@
                     field.setCustomValidity(valid ? "" : `Nhập ${key === "Quantity" ? "số dương" : "số không âm"}, tối đa ${field.dataset.scale} chữ số thập phân, không dùng dấu phân cách hàng nghìn.`);
                 }
             });
+            // Form yêu cầu cấp phát không có cột vị trí.
             const location = row.querySelector('[data-field="LocationId"]');
-            const warehouse = form.querySelector('[name="WarehouseId"]').value;
-            [...location.options].forEach((option) => { option.hidden = option.value !== "" && option.dataset.warehouse !== warehouse; });
-            // Giữ lựa chọn cũ để người dùng thấy lỗi; server cũng kiểm tra kho/vị trí.
-            location.setCustomValidity(location.value && location.selectedOptions[0]?.dataset.warehouse !== warehouse ? "Chọn vị trí thuộc kho đã chọn." : "");
+            if (location) {
+                const warehouse = form.querySelector('[name="WarehouseId"]').value;
+                [...location.options].forEach((option) => { option.hidden = option.value !== "" && option.dataset.warehouse !== warehouse; });
+                // Giữ lựa chọn cũ để người dùng thấy lỗi; server cũng kiểm tra kho/vị trí.
+                location.setCustomValidity(location.value && location.selectedOptions[0]?.dataset.warehouse !== warehouse ? "Chọn vị trí thuộc kho đã chọn." : "");
+            }
             const remove = row.querySelector("[data-remove-line]");
             remove.setAttribute("aria-label", `Xóa dòng ${index + 1}`);
             if (receipt) {

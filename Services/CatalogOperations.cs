@@ -19,6 +19,7 @@ using QuanLyKhoKCN.Security;
 namespace QuanLyKhoKCN.Services;
 
 public sealed record CatalogResult(bool Succeeded, int Id, IReadOnlyList<string> Errors, bool NotFound = false, bool Conflict = false);
+public sealed record CatalogActor(string Id, string Role);
 internal sealed class CatalogInputException(string message, bool notFound = false, bool conflict = false) : Exception(message)
 {
     internal bool NotFound { get; } = notFound;
@@ -29,6 +30,9 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
     IHttpContextAccessor http, ILogger<CatalogOperations> logger)
 {
     public async Task<string> DemandAsync(string policy, CancellationToken cancellationToken = default)
+        => (await DemandActorAsync(policy, cancellationToken)).Id;
+
+    public async Task<CatalogActor> DemandActorAsync(string policy, CancellationToken cancellationToken = default)
     {
         var principal = http.HttpContext?.User;
         if (principal is null || !(await authorization.AuthorizeAsync(principal, policy)).Succeeded)
@@ -40,11 +44,17 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
             join role in db.Roles.AsNoTracking() on membership.RoleId equals role.Id
             where user.Id == id && user.DangHoatDong && (!user.LockoutEnabled || user.LockoutEnd == null || user.LockoutEnd <= now)
             select role.Name).ToListAsync(cancellationToken);
-        var allowed = policy == AppPolicies.ManageCatalogs ? new[] { AppRoles.Admin }
-            : policy == AppPolicies.ViewProducts ? AppRoles.All : new[] { AppRoles.Admin, AppRoles.ThuKho };
+        string[] allowed = policy switch
+        {
+            AppPolicies.ManageCatalogs or AppPolicies.ApproveSupplies => [AppRoles.Admin],
+            AppPolicies.IssueSupplies => [AppRoles.ThuKho],
+            AppPolicies.ManageWarehouse => [AppRoles.Admin, AppRoles.ThuKho],
+            AppPolicies.ViewProducts or AppPolicies.RequestSupplies => AppRoles.All,
+            _ => [] // Quyền chưa khai báo ở đây luôn bị từ chối.
+        };
         if (roles.Count != 1 || roles[0] is null || !allowed.Contains(roles[0], StringComparer.Ordinal))
             throw new UnauthorizedAccessException("Quyền truy cập đã thay đổi. Vui lòng đăng nhập lại.");
-        return id!;
+        return new(id!, roles[0]!);
     }
 
     public async Task<CatalogResult> WriteAsync(string policy, Func<string, Task<int>> mutation, CancellationToken cancellationToken = default)
@@ -94,6 +104,31 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
             return new(false, 0, ["Có thao tác khác đang cập nhật dữ liệu. Vui lòng tải lại và thử lại."], Conflict: true);
         }
     }
+
+    public static string RequestLock(int id) => $"SupplyRequest:{id}";
+
+    /// <summary>Khóa trong transaction hiện tại. Thứ tự bắt buộc: chứng từ → yêu cầu cấp phát → tồn kho.</summary>
+    public async Task LockAsync(string resource, CancellationToken cancellationToken)
+    {
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
+        command.CommandText = "DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource=@resource, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=5000; SELECT @result;";
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = "@resource"; parameter.DbType = DbType.String; parameter.Size = 255; parameter.Value = "QuanLyKhoKCN:" + resource;
+        command.Parameters.Add(parameter);
+        if (Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken)) < 0)
+            throw new CatalogInputException("Phiếu, yêu cầu hoặc tồn kho đang được xử lý. Hãy tải lại và thử lại.", conflict: true);
+    }
+
+    /// <summary>Số lượng theo sản phẩm trong các phiếu xuất nháp của yêu cầu, trừ phiếu đang xử lý.</summary>
+    public Task<Dictionary<int, decimal>> DraftQuantitiesAsync(int requestId, int exceptIssueId, CancellationToken cancellationToken)
+        => db.ChiTietPhieuXuats.AsNoTracking()
+            .Where(row => row.PhieuXuat.YeuCauCapPhatId == requestId && row.PhieuXuat.TrangThai == TrangThaiChungTu.Nhap && row.PhieuXuatId != exceptIssueId)
+            .GroupBy(row => row.SanPhamId).Select(group => new { group.Key, Quantity = group.Sum(row => row.SoLuong) })
+            .ToDictionaryAsync(row => row.Key, row => row.Quantity, cancellationToken);
+
+    public static DateTimeOffset VietnamStart(DateOnly day)
+        => day == DateOnly.MinValue ? DateTimeOffset.MinValue : new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7));
 
     private static bool IsTransientSql(Exception exception)
     {

@@ -6,6 +6,8 @@ public static class AppPolicies
     public const string ManageUsers = "ManageUsers";
     public const string ManageWarehouse = "ManageWarehouse";
     public const string RequestSupplies = "RequestSupplies";
+    public const string ApproveSupplies = "ApproveSupplies";
+    public const string IssueSupplies = "IssueSupplies";
     public const string ViewProducts = "ViewProducts";
     public const string ManageCatalogs = "ManageCatalogs";
 }

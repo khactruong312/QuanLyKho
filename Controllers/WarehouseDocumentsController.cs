@@ -11,15 +11,16 @@ namespace QuanLyKhoKCN.Controllers;
 public abstract class WarehouseDocumentsController(InventoryDocumentService service) : CatalogControllerBase
 {
     protected abstract WarehouseDocumentKind Kind { get; }
-    private const string Folder = "~/Views/WarehouseDocuments/";
+    protected InventoryDocumentService Service { get; } = service;
+    protected const string Folder = "~/Views/WarehouseDocuments/";
     [HttpGet]
     public async Task<IActionResult> Index(string? search, int? warehouseId, TrangThaiChungTu? status, DateOnly? from, DateOnly? to, int page = 1, CancellationToken ct = default)
     {
         if (!ModelState.IsValid || (status.HasValue && !Enum.IsDefined(status.Value)) || (from.HasValue && to.HasValue && from > to)) return BadRequest("Bộ lọc/ngày không hợp lệ.");
-        return View(Folder + "Index.cshtml", await service.ListAsync(Kind, search, warehouseId, status, from, to, page, ct));
+        return View(Folder + "Index.cshtml", await Service.ListAsync(Kind, search, warehouseId, status, from, to, page, ct));
     }
     [HttpGet]
-    public async Task<IActionResult> Create(CancellationToken ct) => View(Folder + "Edit.cshtml", await service.EditorAsync(Kind, 0, ct));
+    public async Task<IActionResult> Create(CancellationToken ct) => View(Folder + "Edit.cshtml", await Service.EditorAsync(Kind, 0, ct));
     [HttpPost]
     public async Task<IActionResult> Create(WarehouseDocumentEdit model, CancellationToken ct)
     {
@@ -29,7 +30,7 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
     [HttpGet]
     public async Task<IActionResult> Edit(int id, CancellationToken ct)
     {
-        var model = id <= 0 ? null : await service.EditorAsync(Kind, id, ct);
+        var model = id <= 0 ? null : await Service.EditorAsync(Kind, id, ct);
         return model is null ? NotFound() : View(Folder + "Edit.cshtml", model);
     }
     [HttpPost]
@@ -38,51 +39,72 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
         if (id <= 0 || id != model.Id) return BadRequest();
         return await Save(model, ct);
     }
-    private async Task<IActionResult> Save(WarehouseDocumentEdit model, CancellationToken ct)
+    protected async Task<IActionResult> Save(WarehouseDocumentEdit model, CancellationToken ct)
     {
         if (ModelState.IsValid)
         {
-            var result = await service.SaveAsync(Kind, model, ct);
+            var result = await Service.SaveAsync(Kind, model, ct);
             if (result.NotFound) return NotFound();
             if (result.Succeeded) { TempData["Success"] = "Đã lưu phiếu nháp. Tồn kho chỉ thay đổi khi xác nhận."; return RedirectToAction(nameof(Details), new { id = result.Id }); }
             ShowErrors(result);
         }
-        await service.PopulateAsync(Kind, model, ct);
+        await Service.PopulateAsync(Kind, model, ct);
         return View(Folder + "Edit.cshtml", model);
     }
     [HttpGet]
     public async Task<IActionResult> Details(int id, CancellationToken ct)
     {
-        var model = await service.DetailsAsync(Kind, id, ct);
+        var model = await Service.DetailsAsync(Kind, id, ct);
         return model is null ? NotFound() : View(Folder + "Details.cshtml", model);
     }
     [HttpGet]
     public async Task<IActionResult> Print(int id, CancellationToken ct)
     {
-        var model = await service.DetailsAsync(Kind, id, ct);
+        var model = await Service.DetailsAsync(Kind, id, ct);
         return model is null ? NotFound() : View(Folder + "Print.cshtml", model);
     }
     [HttpPost]
     public async Task<IActionResult> Confirm([FromRoute] int id, string? rowVersion, CancellationToken ct)
     {
         if (id <= 0 || !ModelState.IsValid) return BadRequest();
-        return await Complete(id, await service.ConfirmAsync(Kind, id, rowVersion, ct), "Phiếu đã xác nhận. Tồn kho đã được cập nhật một lần.", ct);
+        return await Complete(id, await Service.ConfirmAsync(Kind, id, rowVersion, ct), "Phiếu đã xác nhận. Tồn kho đã được cập nhật một lần.", ct);
     }
     [HttpPost]
     public async Task<IActionResult> Cancel([FromRoute] int id, string? rowVersion, CancellationToken ct)
     {
         if (id <= 0 || !ModelState.IsValid) return BadRequest();
-        return await Complete(id, await service.CancelAsync(Kind, id, rowVersion, ct), "Đã hủy phiếu nháp.", ct);
+        return await Complete(id, await Service.CancelAsync(Kind, id, rowVersion, ct), "Đã hủy phiếu nháp.", ct);
     }
     private async Task<IActionResult> Complete(int id, CatalogResult result, string message, CancellationToken ct)
     {
         if (result.NotFound) return NotFound();
         if (result.Succeeded) { TempData["Success"] = message; return RedirectToAction(nameof(Details), new { id }); }
         ShowErrors(result);
-        return View(Folder + "Details.cshtml", await service.DetailsAsync(Kind, id, ct));
+        return View(Folder + "Details.cshtml", await Service.DetailsAsync(Kind, id, ct));
     }
 }
 public sealed class ReceiptsController(InventoryDocumentService service) : WarehouseDocumentsController(service)
 { protected override WarehouseDocumentKind Kind => WarehouseDocumentKind.Receipt; }
 public sealed class IssuesController(InventoryDocumentService service) : WarehouseDocumentsController(service)
-{ protected override WarehouseDocumentKind Kind => WarehouseDocumentKind.Issue; }
+{
+    protected override WarehouseDocumentKind Kind => WarehouseDocumentKind.Issue;
+
+    /// <param name="id">Id của yêu cầu cấp phát.</param>
+    [HttpGet, Authorize(Policy = AppPolicies.IssueSupplies)]
+    public async Task<IActionResult> FromRequest(int id, CancellationToken ct)
+    {
+        var model = id <= 0 ? null : await Service.RequestEditorAsync(id, ct);
+        ModelState.Clear(); // Không để id yêu cầu trên đường dẫn hiện thành Id phiếu trong form.
+        return model is null ? NotFound() : View(Folder + "Edit.cshtml", model);
+    }
+
+    [HttpPost, Authorize(Policy = AppPolicies.IssueSupplies)]
+    public async Task<IActionResult> FromRequest([FromRoute] int id, WarehouseDocumentEdit model, CancellationToken ct)
+    {
+        // "Id" của form trùng tên với id yêu cầu trên đường dẫn nên phải đặt lại: đây luôn là phiếu mới.
+        if (id <= 0) return BadRequest();
+        ModelState.Remove(nameof(model.Id));
+        (model.Id, model.RequestId) = (0, id);
+        return await Save(model, ct);
+    }
+}
