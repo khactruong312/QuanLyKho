@@ -16,6 +16,8 @@ Migration đã có được áp dụng vào database tạm. Tài khoản và m�
 
 Các nhóm kiểm tra gồm khởi tạo Admin/vai trò và chạy lặp, quyền tại service/controller, đăng nhập ba vai trò, lỗi đăng nhập chung, cookie an toàn, CSRF, quản lý tài khoản, email trùng, mật khẩu yếu, vai trò không hợp lệ, concurrency stamp, reset/đổi mật khẩu, thu hồi phiên, khóa đăng nhập, tài khoản nhiều vai trò, redirect nội bộ và logout POST. Nhật ký được kiểm tra không chứa mật khẩu/hash.
 
+Ngày 02/12/2026 cập nhật theo [Bảo mật](../../docs/BAO_MAT.md): đăng nhập sai không còn khóa tài khoản; thêm kiểm tra bộ đếm, thời hạn 12 giờ, đăng xuất trên mọi thiết bị, giới hạn đổi mật khẩu, tiêu đề bảo vệ và trang lỗi, tổng cộng **34 nhóm đạt**.
+
 Kết quả đã chạy ngày 11/11/2026: **30 nhóm đạt**, build Release **0 warning/0 error**, mã thoát `0`. Có kiểm tra hai Admin đồng thời vô hiệu hóa nhau qua service: chỉ một thao tác thành công và vẫn giữ một Admin hoạt động. Các request thật cũng kiểm tra trang tổng quan được render từ database cho cả ba vai trò. Đây là kiểm thử HTTP/tầng nghiệp vụ, không thay thế kiểm tra hình ảnh trình duyệt hoặc chứng chỉ HTTPS.
 
 Khối `finally` dừng đúng tiến trình ứng dụng vừa tạo, dispose service/connection pool rồi xóa đúng database tạm đã xác thực tên. Nếu việc dọn dẹp thất bại, chương trình trả lỗi và nêu tên database tạm để người vận hành kiểm tra; không chuyển sang xóa database khác.

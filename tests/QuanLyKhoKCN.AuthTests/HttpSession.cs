@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 internal sealed class HttpSession : IDisposable
 {
     private readonly HttpClientHandler handler = new() { AllowAutoRedirect = false, CookieContainer = new CookieContainer() };
+    internal HttpClientHandler Handler => handler;
     internal HttpClient Client { get; }
 
     internal HttpSession(Uri address)

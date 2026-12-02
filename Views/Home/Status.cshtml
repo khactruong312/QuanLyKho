@@ -1,0 +1,15 @@
+@model StatusPageModel
+@{
+    var (title, text) = Model.Code switch
+    {
+        400 => ("Yêu cầu không hợp lệ", "Dữ liệu hoặc bộ lọc gửi lên không đúng. Hãy quay lại, kiểm tra rồi thử lại."),
+        404 => ("Không tìm thấy trang", "Trang hoặc dữ liệu bạn mở không tồn tại hoặc đã bị xóa."),
+        405 => ("Thao tác không được hỗ trợ", "Không thể thực hiện thao tác này theo cách vừa gửi. Hãy dùng nút trên giao diện."),
+        429 => ("Quá nhiều yêu cầu", "Bạn đã gửi quá nhiều yêu cầu trong thời gian ngắn. Hãy đợi một lát rồi thử lại."),
+        _ => ("Không thể hoàn tất yêu cầu", "Đã có sự cố. Hãy thử lại sau.")
+    };
+    ViewData["Title"] = title;
+}
+<section class="surface-card state-card"><span class="state-icon" aria-hidden="true">!</span><span class="eyebrow">MÃ @Model.Code</span><h1>@title</h1><p>@text</p>
+@if (Model.Detail is not null) { <p class="document-notes">@Model.Detail</p> }
+<div class="d-flex gap-2 justify-content-center flex-wrap"><a asp-controller="Home" asp-action="Index" class="btn btn-primary">Về trang chủ</a></div></section>

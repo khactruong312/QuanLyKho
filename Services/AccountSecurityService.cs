@@ -9,7 +9,7 @@ using QuanLyKhoKCN.Security;
 namespace QuanLyKhoKCN.Services;
 
 public sealed class AccountSecurityService(ApplicationDbContext db, UserManager<ApplicationUser> users,
-    IAuthorizationService authorization, IHttpContextAccessor accessor)
+    IAuthorizationService authorization, IHttpContextAccessor accessor, LoginThrottle throttle)
 {
     public async Task<IdentityResult> ChangePasswordAsync(ClaimsPrincipal principal, string currentPassword, string newPassword)
     {
@@ -21,9 +21,29 @@ public sealed class AccountSecurityService(ApplicationDbContext db, UserManager<
         if (currentPassword == newPassword)
             return IdentityResult.Failed(new IdentityError { Code = "PasswordUnchanged", Description = "Mật khẩu mới phải khác mật khẩu hiện tại." });
 
+        var keys = LoginThrottle.PasswordChangeKeys(user.Id);
+        if (throttle.IsBlocked(keys))
+            return IdentityResult.Failed(new IdentityError { Code = "TooManyAttempts", Description = "Bạn đã nhập sai mật khẩu hiện tại nhiều lần. Vui lòng thử lại sau 15 phút." });
+
         await using var transaction = await db.Database.BeginTransactionAsync();
         var result = await users.ChangePasswordAsync(user, currentPassword, newPassword);
-        if (!result.Succeeded) return result;
+        if (!result.Succeeded)
+        {
+            await transaction.RollbackAsync();
+            if (result.Errors.Any(error => error.Code == "PasswordMismatch"))
+            {
+                // Có thể là người khác dùng máy đang đăng nhập để dò mật khẩu: giới hạn và ghi lại.
+                throttle.Fail(keys);
+                db.NhatKyHoatDongs.Add(new NhatKyHoatDong
+                {
+                    NguoiThucHienId = user.Id, LoaiThaoTac = "DoiMatKhau", LoaiDoiTuong = "TaiKhoan", KhoaDoiTuong = user.Id, ThanhCong = false,
+                    ThongDiep = "Nhập sai mật khẩu hiện tại khi đổi mật khẩu.", DiaChiIp = accessor.HttpContext?.Connection.RemoteIpAddress?.ToString()
+                });
+                await db.SaveChangesAsync();
+            }
+            return result;
+        }
+        throttle.Reset(keys[0].Key);
         db.NhatKyHoatDongs.Add(new NhatKyHoatDong
         {
             NguoiThucHienId = user.Id, LoaiThaoTac = "DoiMatKhau", LoaiDoiTuong = "TaiKhoan",

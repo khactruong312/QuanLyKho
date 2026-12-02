@@ -12,6 +12,18 @@ obj/
 appsettings.Local.json
 secrets.json
 
+# Sao lưu, database, chứng chỉ và khóa: không bao giờ đưa lên Git.
+*.bak
+*.mdf
+*.ldf
+*.pfx
+*.p12
+*.pem
+*.key
+*.publishsettings
+*.pubxml.user
+DataProtection-Keys/
+
 # Log khi chạy ứng dụng.
 *.log
 

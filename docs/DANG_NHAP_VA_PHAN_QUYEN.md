@@ -56,7 +56,7 @@ Admin mở **Quản lý người dùng** để tìm kiếm, lọc vai trò/trạ
 
 1. Tạo tài khoản với tên đăng nhập/email duy nhất, họ tên, vai trò và bộ phận đang hoạt động nếu có.
 2. Sửa hồ sơ, đổi vai trò hoặc ngừng sử dụng; không có xóa tài khoản.
-3. Đặt lại mật khẩu bằng token Identity tạo tại server, xóa trạng thái khóa tạm và thu hồi các phiên cũ.
+3. Đặt lại mật khẩu bằng token Identity tạo tại server, xóa trạng thái khóa (nếu có) và thu hồi các phiên cũ.
 
 Tên đăng nhập không thay đổi qua form sửa. `ConcurrencyStamp` giúp từ chối form cũ khi tài khoản vừa được cập nhật. Admin không thể tự ngừng tài khoản hoặc tự gỡ vai trò Admin. Thao tác quản trị dùng transaction Serializable, khóa tập tài khoản theo cùng thứ tự trước khi kiểm tra Admin cuối và lưu thay đổi/nhật ký, tránh hai thao tác quản trị cùng làm mất quyền điều hành.
 
@@ -65,12 +65,12 @@ Thay đổi hồ sơ/quyền/trạng thái cập nhật Security Stamp. Nếu Ad
 ## Mật khẩu và phiên
 
 - Identity băm mật khẩu; chỉ `PasswordHash` được lưu. Mật khẩu/token không nằm trong dữ liệu nhật ký thay đổi.
-- Đăng nhập sai 5 lần sẽ khóa tài khoản trong 15 phút. Form dùng cùng thông báo cho sai mật khẩu, tài khoản không tồn tại, ngừng hoạt động hoặc đang khóa.
+- Đăng nhập sai **không khóa tài khoản**: cùng tài khoản từ cùng IP sai 5 lần thì tạm chặn thử tiếp 15 phút; phiên đang dùng không bị ảnh hưởng. Chi tiết trong [Bảo mật](BAO_MAT.md). Form dùng cùng thông báo cho mọi trường hợp và có thời gian trả lời gần như nhau.
 - Login POST có giới hạn 30 lần/phút theo địa chỉ kết nối để giảm yêu cầu đoán mật khẩu; hết giới hạn trả HTTP 429.
-- Cookie có HttpOnly, SameSite Lax và thời hạn ticket 8 giờ, sliding expiration. Production yêu cầu Secure/HTTPS; Development dùng theo giao thức request để chạy trên localhost.
+- Cookie có HttpOnly, SameSite Lax và thời hạn ticket 8 giờ, sliding expiration; mỗi lần đăng nhập có hạn tối đa 12 giờ. Production yêu cầu Secure/HTTPS; Development dùng theo giao thức request để chạy trên localhost.
 - Security Stamp và trạng thái tài khoản được kiểm tra ở mỗi request được xác thực; đổi quyền, đổi/reset mật khẩu hoặc ngừng tài khoản làm phiên cũ hết hiệu lực.
-- Đổi mật khẩu cá nhân yêu cầu mật khẩu hiện tại; không cho dùng lại ngay mật khẩu hiện tại. Phiên hiện tại được làm mới sau khi đổi thành công; các phiên khác bị thu hồi.
-- Đăng xuất chỉ nhận POST với anti-forgery token. Form đăng nhập, đổi mật khẩu và các thao tác tài khoản đều được kiểm tra anti-forgery phía server.
+- Đổi mật khẩu cá nhân yêu cầu mật khẩu hiện tại; sai 5 lần thì tạm chặn 15 phút; không cho dùng lại ngay mật khẩu hiện tại. Phiên hiện tại được làm mới sau khi đổi thành công; các phiên khác bị thu hồi.
+- Đăng xuất chỉ nhận POST với anti-forgery token và làm mọi phiên của tài khoản trên mọi thiết bị hết hiệu lực. Form đăng nhập, đổi mật khẩu và các thao tác tài khoản đều được kiểm tra anti-forgery phía server.
 - ReturnUrl chỉ nhận URL nội bộ; địa chỉ bên ngoài bị thay bằng trang tổng quan.
 
 Login, logout, đổi mật khẩu, tạo/sửa/reset tài khoản và khởi tạo Admin có ghi nhật ký tương ứng. Nhật ký đăng nhập thất bại không phản hồi cho người dùng rằng tài khoản có tồn tại hay không. Tra cứu nhật ký đầy đủ thuộc giai đoạn 8.

@@ -24,10 +24,12 @@ builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
     options.Filters.Add(new ResponseCacheAttribute { NoStore = true, Location = ResponseCacheLocation.None });
+    options.Filters.Add(new FriendlyBadRequestFilter());
 });
 builder.Services.AddWarehouseData(builder.Configuration);
 builder.Services.AddWarehouseIdentity(builder.Configuration, builder.Environment);
 
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 var app = builder.Build();
 
 if (initializeIdentity)
@@ -48,6 +50,10 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<ClientDisconnectMiddleware>();
+// Lỗi 4xx không có nội dung (ví dụ 404) hiện trang thông báo cùng giao diện.
+app.UseStatusCodePagesWithReExecute("/Home/Status", "?code={0}");
 app.UseHttpsRedirection();
 app.UseRouting();
 

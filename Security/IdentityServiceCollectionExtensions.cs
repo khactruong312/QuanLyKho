@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using QuanLyKhoKCN.Data;
@@ -23,6 +24,7 @@ public static class IdentityServiceCollectionExtensions
             options.Password.RequireLowercase = true;
             options.Password.RequireUppercase = true;
             options.Password.RequireNonAlphanumeric = true;
+            // Đăng nhập sai không khóa tài khoản (xem LoginThrottle). Giữ khóa cho trường hợp quản trị chủ động khóa.
             options.Lockout.AllowedForNewUsers = true;
             options.Lockout.MaxFailedAccessAttempts = 5;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
@@ -47,6 +49,18 @@ public static class IdentityServiceCollectionExtensions
             options.AccessDeniedPath = "/Account/AccessDenied";
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
+            var validateStamp = options.Events.OnValidatePrincipal;
+            options.Events.OnValidatePrincipal = async context =>
+            {
+                var now = context.HttpContext.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
+                if (!SessionLifetime.IsValid(context.Properties, now))
+                {
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                    return;
+                }
+                await validateStamp(context);
+            };
         });
         services.AddAntiforgery(options =>
         {
@@ -79,12 +93,19 @@ public static class IdentityServiceCollectionExtensions
             options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            // Trang kiểm tra kết nối database: mỗi người tối đa 20 lần/phút (giao diện chỉ gọi mỗi phút một lần).
+            options.AddPolicy("status", context => RateLimitPartition.GetFixedWindowLimiter(
+                context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             options.OnRejected = async (context, cancellationToken) =>
             {
                 context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
-                await context.HttpContext.Response.WriteAsync("Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau một phút.", cancellationToken);
+                var login = context.HttpContext.Request.Path.StartsWithSegments("/Account/Login");
+                await context.HttpContext.Response.WriteAsync(login ? "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau một phút."
+                    : "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau một phút.", cancellationToken);
             };
         });
+        services.AddSingleton<LoginThrottle>();
         services.AddScoped<AccountSecurityService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IUserAdministrationService, UserAdministrationService>();
