@@ -16,6 +16,7 @@ Mỗi bản sao lưu gồm **database** và **thư mục `App_Data`** (ảnh s�
    - `-Time 22:00` (mặc định): giờ chạy hằng ngày.
    - `-RunNow`: chạy thử một lần ngay sau khi cài.
    - Chạy lại lệnh này để đổi giờ hoặc ổ. Gỡ lịch bằng `-Remove`.
+   - Nếu web đã cài chạy trong mạng nội bộ ([hướng dẫn](CHAY_TREN_MANG_NOI_BO.md)), script tự sao lưu `C:\QuanLyKhoKCNpp\App_Data` của bản đang chạy; dòng kết quả in ra thư mục được dùng.
 3. Kiểm tra: trang **Tổng quan** của Admin hiện **"Sao lưu tự động đang hoạt động"**, và trong `E:\QuanLyKhoKCN-SaoLuu` có thư mục mang tên ngày giờ.
 
 Script được chép vào `%LOCALAPPDATA%\QuanLyKhoKCN\SaoLuu`, nên lịch vẫn chạy khi đổi nhánh Git trong dự án. **Nếu sửa script trong dự án, hãy chạy lại `Install-BackupTask.ps1`.**
@@ -41,15 +42,17 @@ Hai lần sao lưu không chạy cùng lúc: lần sau sẽ tự bỏ qua. Trên
 **Luôn khôi phục thử ra database mới trước.** Cách này không đụng tới database và ảnh đang dùng:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\backup\Restore-QuanLyKhoKCN.ps1 -BackupFolder E:\QuanLyKhoKCN-SaoLuu\20261203-220000 -ContentRoot C:\laragon\www\QuanLyKhoKCN
+powershell -ExecutionPolicy Bypass -File scripts\backup\Restore-QuanLyKhoKCN.ps1 -BackupFolder E:\QuanLyKhoKCN-SaoLuu\20261203-220000 -ContentRoot C:\QuanLyKhoKCNpp
 ```
+
+`-ContentRoot` là thư mục chứa `App_Data` của web đang chạy: `C:\QuanLyKhoKCNpp` nếu đã cài theo [hướng dẫn mạng nội bộ](CHAY_TREN_MANG_NOI_BO.md), hoặc thư mục dự án nếu chưa cài.
 
 - Script kiểm tra SHA256 của từng tệp; nếu tệp đã thay đổi, script dừng và không khôi phục.
 - Database được khôi phục thành `QuanLyKhoKCN_KhoiPhuc_<ngày giờ>`, hoặc tên đặt bằng `-TargetDatabase`. Ảnh được giải nén vào `App_Data.khoi-phuc-<ngày giờ>`.
 
 **Ghi đè dữ liệu đang dùng**, chỉ khi chắc chắn:
 
-1. Tắt web.
+1. Tắt web: `powershell -ExecutionPolicy Bypass -File C:\QuanLyKhoKCN\Stop-QuanLyKhoKCN.ps1` (sau khi khôi phục, bật lại bằng `Start-ScheduledTask -TaskName 'QuanLyKhoKCN - Web'`).
 2. Chạy lệnh trên kèm `-ReplaceLive`, rồi gõ đúng `KHOI PHUC`.
 3. Trước khi ghi đè, script sao lưu bản hiện tại vào `truoc-khoi-phuc-<ngày giờ>` cạnh thư mục sao lưu, và đổi tên `App_Data` hiện tại thành `App_Data.truoc-khoi-phuc-<ngày giờ>`. Nếu khôi phục nhầm, vẫn quay lại được.
 4. Mọi dữ liệu nhập sau thời điểm của bản sao lưu sẽ không còn trong database đang dùng.

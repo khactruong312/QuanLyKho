@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using QuanLyKhoKCN.Data;
 using QuanLyKhoKCN.Models.Entities;
@@ -14,6 +15,14 @@ public static class IdentityServiceCollectionExtensions
         IConfiguration configuration, IWebHostEnvironment environment)
     {
         services.AddHttpContextAccessor();
+        // Ngoài máy phát triển, khóa mã hóa cookie phải nằm ở thư mục cố định; nếu không, mỗi lần web khởi động lại
+        // mọi người bị đăng xuất. Trên Windows, khóa được mã hóa bằng DPAPI của tài khoản Windows chạy web.
+        if (!environment.IsDevelopment() || configuration["DataProtection:KeysFolder"] is { Length: > 0 })
+        {
+            var keysFolder = configuration["DataProtection:KeysFolder"] is { Length: > 0 } folder ? folder : Path.Combine(environment.ContentRootPath, "App_Data", "keys");
+            var dataProtection = services.AddDataProtection().SetApplicationName("QuanLyKhoKCN").PersistKeysToFileSystem(new DirectoryInfo(keysFolder));
+            if (OperatingSystem.IsWindows()) dataProtection.ProtectKeysWithDpapi();
+        }
         services.AddIdentity<ApplicationUser, IdentityRole>(options =>
         {
             options.Stores.MaxLengthForKeys = 128;

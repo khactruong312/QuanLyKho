@@ -20,6 +20,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 để $PSScriptRoot trống khi dùng làm giá trị mặc định của tham số, nên tính ở đây.
+# Nếu web đã được cài chạy trong mạng nội bộ (scripts/lan), ảnh và khóa của bản đang chạy nằm ở C:\QuanLyKhoKCNpp.
+if (-not $ContentRoot -and (Test-Path -LiteralPath 'C:\QuanLyKhoKCNpp\QuanLyKhoKCN.dll')) { $ContentRoot = 'C:\QuanLyKhoKCNpp' }
 if (-not $ContentRoot) { $ContentRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 if (-not $InstallFolder) { $InstallFolder = Join-Path $env:LOCALAPPDATA 'QuanLyKhoKCN\SaoLuu' }
 if ($Remove) {
@@ -44,7 +46,7 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
 $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
     -Description 'Sao lưu database QuanLyKhoKCN và App_Data, khôi phục thử, giữ 14 bản hằng ngày và 12 bản hằng tháng.' -Force | Out-Null
-Write-Host "Đã cài lịch '$TaskName' lúc $Time hằng ngày, lưu vào $Destination."
+Write-Host "Đã cài lịch '$TaskName' lúc $Time hằng ngày: sao lưu database và $ContentRoot\App_Data vào $Destination."
 Write-Host "Script được chép vào $InstallFolder. Nếu sửa script trong dự án, hãy chạy lại Install-BackupTask.ps1."
 if ($RunNow) {
     Start-ScheduledTask -TaskName $TaskName

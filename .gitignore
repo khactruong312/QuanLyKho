@@ -33,5 +33,6 @@ node_modules/
 # Ảnh sản phẩm do người dùng tải lên, lưu ngoài wwwroot.
 App_Data/ProductImages/
 App_Data/backup-status.json
+App_Data/keys/
 App_Data.khoi-phuc-*/
 App_Data.truoc-khoi-phuc-*/
