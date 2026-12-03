@@ -20,8 +20,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 để $PSScriptRoot trống khi dùng làm giá trị mặc định của tham số, nên tính ở đây.
-# Nếu web đã được cài chạy trong mạng nội bộ (scripts/lan), ảnh và khóa của bản đang chạy nằm ở C:\QuanLyKhoKCNpp.
-if (-not $ContentRoot -and (Test-Path -LiteralPath 'C:\QuanLyKhoKCNpp\QuanLyKhoKCN.dll')) { $ContentRoot = 'C:\QuanLyKhoKCNpp' }
+# Nếu web đã được cài chạy trong mạng nội bộ (scripts/lan), ảnh và khóa của bản đang chạy nằm ở C:\QuanLyKhoKCN\app.
+if (-not $ContentRoot -and (Test-Path -LiteralPath 'C:\QuanLyKhoKCN\app\QuanLyKhoKCN.dll')) { $ContentRoot = 'C:\QuanLyKhoKCN\app' }
 if (-not $ContentRoot) { $ContentRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 if (-not $InstallFolder) { $InstallFolder = Join-Path $env:LOCALAPPDATA 'QuanLyKhoKCN\SaoLuu' }
 if ($Remove) {
