@@ -111,6 +111,36 @@ Sau khi cài, mở `https://192.168.1.15:8443`. Thanh địa chỉ không còn c
 - Nếu web tắt bất thường 5 lần trong 10 phút, web không tự bật lại nữa. Khi đó hãy xem log, sửa lỗi, rồi bật lại.
 - **Lịch sao lưu:** khi cài lịch, `Install-BackupTask.ps1` tự dùng `C:\QuanLyKhoKCN\app` để sao lưu ảnh của bản đang chạy.
 
+## Tài khoản SQL riêng của web
+
+Mặc định, web đăng nhập SQL Server bằng tài khoản Windows đang dùng. Tài khoản này là **quản trị SQL Server**. Script dưới đây cho web dùng tài khoản SQL `QuanLyKhoKCN_Web`. Tài khoản này chỉ được đọc và ghi dữ liệu của database `QuanLyKhoKCN`:
+
+- **không** sửa hoặc xóa được lịch sử kho và nhật ký hoạt động;
+- **không** đổi được cấu trúc database;
+- **không** đọc được database khác.
+
+Danh sách quyền đầy đủ nằm trong `scripts/sql/QuyenTaiKhoanWeb.sql`.
+
+Chạy trong PowerShell **Run as administrator**. Quyền quản trị chỉ cần ở lần đầu, để bật đăng nhập bằng tài khoản SQL và khởi động lại SQL Server.
+
+```powershell
+cd C:\laragon\www\QuanLyKhoKCN
+powershell -ExecutionPolicy Bypass -File scripts\sql\Set-WebSqlLogin.ps1
+```
+
+**Mật khẩu:**
+- Mật khẩu là chuỗi ngẫu nhiên dài, không ai cần nhớ.
+- Mật khẩu chỉ được lưu trong `C:\QuanLyKhoKCN\app\appsettings.Production.json`. Thư mục này chỉ quản trị, SYSTEM và tài khoản chạy web đọc được.
+- Chạy lại script để đổi mật khẩu.
+
+**Khi chạy lại `Install-LanHosting.ps1` để cập nhật web:** script giữ nguyên chuỗi kết nối này.
+
+**Quay lại dùng tài khoản Windows:** chạy script trên kèm `-Rollback`.
+
+**Cập nhật cấu trúc database (migration):** vẫn phải chạy bằng tài khoản quản trị, ví dụ `dotnet ef database update` trong dự án. Tài khoản của web không có quyền làm việc này.
+
+**Lưu ý:** web vẫn chạy bằng tài khoản Windows `PC`, và tài khoản này là quản trị SQL. Tài khoản SQL riêng chặn được lỗi trong code web và lỗi kiểu SQL injection. Nhưng nếu kẻ xấu chạy được chương trình trên máy, họ vẫn có quyền của `PC`. Muốn chặn cả trường hợp đó thì phải chạy web bằng một tài khoản Windows riêng không có quyền quản trị.
+
 ## Lưu ý cho người phát triển
 
 Khi chạy `dotnet run` trong dự án:
@@ -127,6 +157,5 @@ Khi chạy `dotnet run` trong dự án:
   - Khóa riêng của nó bị xóa ngay sau khi ký chứng chỉ web. Dù máy bị xâm nhập, không ai dùng được nó để giả mạo website khác trên các thiết bị đã cài.
   - Đổi lại, khi chứng chỉ web hết hạn (khoảng 2 năm) hoặc khi đổi IP, phải cài chứng chỉ gốc mới trên các thiết bị.
 - Thư mục `C:\QuanLyKhoKCN` chỉ cho quản trị Windows và tài khoản chạy web ghi.
-- **Còn phải làm trước khi nhập dữ liệu thật** ([BAO_MAT.md](BAO_MAT.md)):
-  - Cập nhật SQL Server.
-  - Cho web dùng tài khoản SQL riêng, ít quyền. Hiện web dùng tài khoản Windows, tài khoản này là quản trị SQL Server.
+- Web dùng tài khoản SQL riêng, ít quyền (xem [mục trên](#tài-khoản-sql-riêng-của-web)).
+- **Còn phải làm trước khi nhập dữ liệu thật:** cập nhật SQL Server ([BAO_MAT.md](BAO_MAT.md)).

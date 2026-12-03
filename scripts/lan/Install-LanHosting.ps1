@@ -73,6 +73,12 @@ try {
     $lan = Get-LanAddress
     if ($IpAddress) { $lan.IPAddress = $IpAddress }
     Write-Host "Kết nối '$($lan.InterfaceAlias)' ($($lan.NetworkName)), IP $($lan.IPAddress), MAC $($lan.MacAddress), loại mạng $($lan.NetworkCategory)."
+    # Cập nhật web: giữ chuỗi kết nối đang dùng (ví dụ tài khoản SQL riêng do scripts\sql\Set-WebSqlLogin.ps1 tạo).
+    $currentSettings = Join-Path $app 'appsettings.Production.json'
+    if (-not $ConnectionString -and (Test-Path -LiteralPath $currentSettings)) {
+        $ConnectionString = (Get-Content -LiteralPath $currentSettings -Raw -Encoding UTF8 | ConvertFrom-Json).ConnectionStrings.DefaultConnection
+        if ($ConnectionString) { Write-Host 'Giữ chuỗi kết nối database đang dùng của bản đã cài.' }
+    }
     if (-not $ConnectionString) { $ConnectionString = Read-DotEnvValue -Path (Join-Path $SourceRoot '.env') -Name 'ConnectionStrings__DefaultConnection' }
     if (-not $ConnectionString) { throw 'Không có chuỗi kết nối database: thêm vào .env của dự án hoặc truyền -ConnectionString.' }
     $busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
