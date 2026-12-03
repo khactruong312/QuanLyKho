@@ -7,11 +7,21 @@ using System.Globalization;
 const string checkDatabaseArgument = "--check-database";
 const string initializeIdentityArgument = "--initialize-identity";
 var checkDatabase = args.Contains(checkDatabaseArgument, StringComparer.OrdinalIgnoreCase);
+const string resetPasswordArgument = "--reset-password";
 var initializeIdentity = args.Contains(initializeIdentityArgument, StringComparer.OrdinalIgnoreCase);
+var resetPassword = args.Contains(resetPasswordArgument, StringComparer.OrdinalIgnoreCase);
 DotEnv.Load(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
 var builder = WebApplication.CreateBuilder(
     args.Where(argument => !string.Equals(argument, checkDatabaseArgument, StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(argument, initializeIdentityArgument, StringComparison.OrdinalIgnoreCase)).ToArray());
+        && !string.Equals(argument, initializeIdentityArgument, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(argument, resetPasswordArgument, StringComparison.OrdinalIgnoreCase)).ToArray());
+
+if (initializeIdentity || resetPassword)
+{
+    // Lệnh quản trị chạy trong cửa sổ PowerShell: tiếng Việt hiển thị đúng, không in log SQL lẫn vào phần nhập liệu.
+    Console.OutputEncoding = System.Text.Encoding.UTF8;
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
+}
 
 if (checkDatabase)
 {
@@ -35,6 +45,12 @@ var app = builder.Build();
 if (initializeIdentity)
 {
     Environment.ExitCode = await IdentityBootstrapper.RunAsync(app.Services, builder.Configuration);
+    return;
+}
+
+if (resetPassword)
+{
+    Environment.ExitCode = await PasswordResetTool.RunAsync(app.Services, builder.Configuration);
     return;
 }
 

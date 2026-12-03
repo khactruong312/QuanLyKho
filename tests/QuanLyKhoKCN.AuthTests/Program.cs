@@ -83,6 +83,46 @@ try
         Assert(await db.Users.CountAsync() == 1 && await db.Roles.CountAsync() == 3, "Khởi tạo lặp tạo trùng tài khoản hoặc vai trò.");
     }
     Pass("Khởi tạo ba vai trò/Admin an toàn, chạy lại không đổi mật khẩu hoặc tạo trùng");
+
+    // Lệnh --reset-password trên máy chủ (khi quên mật khẩu Admin duy nhất).
+    var resetTarget = await CreateUser("NhanVien");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await users.FindByIdAsync(resetTarget.Id))!;
+        CheckIdentity(await users.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddHours(1)));
+        CheckIdentity(await users.AccessFailedAsync(user));
+    }
+    IConfiguration ResetConfig(string userName, string password) => new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        { ["ResetPassword:UserName"] = userName, ["ResetPassword:Password"] = password }).Build();
+    var stampBeforeReset = (await LookupUser(resetTarget.Login))!.SecurityStamp;
+    var cliPassword = RandomPassword();
+    Assert(await PasswordResetTool.RunAsync(identityHost.Services, ResetConfig(resetTarget.Login, "yeu")) == 1
+        && await PasswordResetTool.RunAsync(identityHost.Services, ResetConfig("khong_co_" + Guid.NewGuid().ToString("N"), cliPassword)) == 1,
+        "Đặt lại bằng mật khẩu yếu hoặc tài khoản không có phải bị từ chối.");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await users.FindByIdAsync(resetTarget.Id))!;
+        Assert(await users.CheckPasswordAsync(user, resetTarget.Password) && user.SecurityStamp == stampBeforeReset && user.LockoutEnd is not null,
+            "Lần đặt lại bị từ chối vẫn làm thay đổi tài khoản.");
+    }
+    Assert(await PasswordResetTool.RunAsync(identityHost.Services, ResetConfig(resetTarget.Login, cliPassword)) == 0, "Không đặt lại được mật khẩu.");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = (await users.FindByIdAsync(resetTarget.Id))!;
+        Assert(await users.CheckPasswordAsync(user, cliPassword) && !await users.CheckPasswordAsync(user, resetTarget.Password),
+            "Mật khẩu mới chưa thay mật khẩu cũ.");
+        Assert(user.SecurityStamp != stampBeforeReset && user.LockoutEnd is null && user.AccessFailedCount == 0, "Chưa đăng xuất phiên cũ hoặc chưa bỏ khóa.");
+        Assert(await users.IsInRoleAsync(user, "NhanVien") && !await users.IsInRoleAsync(user, "Admin"), "Đặt lại mật khẩu làm đổi vai trò.");
+        var resetLogs = await db.NhatKyHoatDongs.AsNoTracking().Where(row => row.KhoaDoiTuong == resetTarget.Id && row.LoaiThaoTac == "DatLaiMatKhau").ToListAsync();
+        Assert(resetLogs.Count == 1 && resetLogs[0].NguoiThucHienId is null && resetLogs[0].ThanhCong
+            && !(resetLogs[0].DuLieuThayDoi ?? "").Contains(cliPassword, StringComparison.Ordinal), "Nhật ký đặt lại mật khẩu không đúng hoặc lộ mật khẩu.");
+    }
+    resetTarget = resetTarget with { Password = cliPassword };
+    Pass("Lệnh --reset-password: đúng quy tắc mật khẩu, bỏ khóa, đăng xuất phiên cũ, giữ vai trò, ghi nhật ký không lộ mật khẩu; tài khoản lạ hoặc mật khẩu yếu không đổi gì");
     var warehouse = await CreateUser("ThuKho");
     var employee = await CreateUser("NhanVien");
     var disabled = await CreateUser("NhanVien", active: false);

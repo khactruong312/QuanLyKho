@@ -18,7 +18,36 @@ Lệnh kiểm tra các migration đã được áp dụng, sau đó tạo ba vai
 
 Nếu chạy tự động không có terminal tương tác, cung cấp `BootstrapAdmin:UserName`, `BootstrapAdmin:Email`, `BootstrapAdmin:FullName`, `BootstrapAdmin:Password` qua User Secrets hoặc các biến môi trường tương ứng với dấu `__`. Dọn giá trị mật khẩu bootstrap sau khi khởi tạo thành công. Tránh đưa mật khẩu vào lệnh, source, log hoặc file cấu hình trong dự án.
 
-Chạy web:
+## Quên mật khẩu
+
+- **Nhân viên hoặc Thủ kho quên mật khẩu:** Admin vào **Quản lý tài khoản** → **Đặt lại mật khẩu**.
+- **Quên mật khẩu Admin**, và không còn Admin nào khác đăng nhập được: đặt lại ngay trên máy chủ. Mở PowerShell thường (không cần Run as administrator) ở thư mục dự án và chạy:
+
+  ```powershell
+  dotnet bin/Release/net10.0/QuanLyKhoKCN.dll --reset-password
+  ```
+
+Lệnh in danh sách tài khoản hiện có. Bạn nhập tên đăng nhập, rồi nhập mật khẩu mới hai lần (hiện dấu `*`). Mật khẩu mới phải theo cùng quy tắc như trên.
+
+Lệnh làm giống chức năng **Đặt lại mật khẩu** của Admin trên web:
+
+- bỏ khóa tài khoản;
+- đăng xuất mọi phiên cũ của tài khoản đó trên mọi thiết bị;
+- ghi vào nhật ký hoạt động với người thực hiện để trống, kèm tài khoản Windows đã chạy lệnh;
+- không đổi vai trò, và không mở lại tài khoản đang ngừng hoạt động.
+
+Lệnh dùng database trong `.env` của dự án. Chỉ người ngồi tại máy chủ, có quyền vào database, mới chạy được; không có cách nào làm việc này qua web.
+
+Nếu web đang tạm chặn vì nhập sai nhiều lần, hãy chờ 15 phút, hoặc khởi động lại web:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\QuanLyKhoKCN\Stop-QuanLyKhoKCN.ps1
+Start-ScheduledTask -TaskName 'QuanLyKhoKCN - Web'
+```
+
+Để không phải dùng cách này, hãy luôn có **ít nhất hai Admin**.
+
+## Chạy web khi phát triển
 
 ```powershell
 dotnet run --project QuanLyKhoKCN.csproj --launch-profile http
