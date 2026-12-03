@@ -1140,7 +1140,16 @@ try
             "Admin khác dùng được tệp của người khác: " + stolen.StatusCode + " " + stolen.Headers.Location + " " + stateBefore + " → " + await ImportState());
     }
     var adminId = admin.Id;
-    var confirmed = await a.PostAsync("/DataImports/Confirm", new() { ["token"] = importToken! }, formPath: "/DataImports");
+    // Gửi đúng form Xác nhận trên trang kết quả như trình duyệt: địa chỉ action và mọi ô ẩn lấy từ chính form đó.
+    var confirmForm = System.Text.RegularExpressions.Regex.Match(importHtml, "<form\\b(?<attributes>[^>]*)>(?<body>(?:(?!</form>).)*name=\"token\"(?:(?!</form>).)*)</form>", System.Text.RegularExpressions.RegexOptions.Singleline);
+    Assert(confirmForm.Success, "Trang kết quả không có form Xác nhận.");
+    // Nút Xác nhận phải ở đầu trang (trước các thẻ tóm tắt), kèm lời nhắc chưa ghi gì; trước đây nằm cuối trang nên người dùng tưởng đã nhập xong.
+    Assert(importHtml.IndexOf("name=\"token\"", StringComparison.Ordinal) < importHtml.IndexOf("class=\"supply-cards\"", StringComparison.Ordinal) && importHtml.Contains("CHƯA ghi gì vào hệ thống"), "Nút Xác nhận không nằm ở đầu trang.");
+    var confirmAction = System.Text.RegularExpressions.Regex.Match(confirmForm.Groups["attributes"].Value, "action=\"([^\"]*)\"").Groups[1].Value;
+    var confirmFields = HttpSession.Form(confirmForm.Value);
+    Console.WriteLine($"     (form Xác nhận: action=\"{confirmAction}\", các ô: {string.Join(", ", confirmFields.Keys)})");
+    Assert(confirmAction == "/DataImports/Confirm" && confirmFields.ContainsKey("__RequestVerificationToken") && confirmFields["token"] == importToken, "Form Xác nhận thiếu action, mã chống giả mạo hoặc token.");
+    var confirmed = await a.Client.PostAsync(confirmAction, new FormUrlEncodedContent(confirmFields));
     var confirmedHtml = WebUtility.HtmlDecode(await confirmed.Content.ReadAsStringAsync());
     Assert(Redirect(confirmed) && confirmed.Headers.Location!.OriginalString.Contains("/DataImports/Done", StringComparison.Ordinal),
         "Xác nhận nhập thất bại: " + confirmed.StatusCode + " " + string.Join(" | ", ImportFiles.Issues(confirmedHtml)) + " " + ImportFiles.Summary(confirmedHtml));

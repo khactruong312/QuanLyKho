@@ -20,11 +20,23 @@ else if (!Model.HasWork)
 {
     <div class="alert alert-warning mb-0" role="alert"><strong>Không có gì để nhập.</strong> Mọi sản phẩm trong tệp đã có sẵn và tệp không có dòng tồn đầu kỳ.</div>
 }
+@if (Model.CanImport)
+{
+    @* Đặt ngay đầu trang: tệp hợp lệ chưa có nghĩa là đã nhập, người dùng phải bấm Xác nhận. *@
+    <section class="import-ready" aria-labelledby="ready-title">
+        <form asp-action="Confirm" method="post" class="import-actions" data-confirm="Ghi toàn bộ dữ liệu này vào hệ thống? Tồn đầu kỳ sẽ thành phiếu nhập đã xác nhận và không xóa được.">
+            <input type="hidden" name="token" value="@Model.Token" />
+            <div class="import-ready-text"><h2 id="ready-title">Tệp hợp lệ — CHƯA ghi gì vào hệ thống</h2><p>Xem lại tóm tắt bên dưới, rồi bấm <strong>Xác nhận nhập</strong> để ghi tất cả cùng lúc. Hệ thống kiểm tra lại một lần nữa trước khi ghi; nếu có lỗi thì không ghi gì. Tệp được giữ 30 phút.</p></div>
+            <a class="btn btn-light" asp-action="Index">Hủy</a>
+            <button type="submit" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">upload</span> Xác nhận nhập</button>
+        </form>
+    </section>
+}
 
 <section class="supply-cards" aria-label="Tóm tắt">
-    <div class="supply-card supply-done"><span class="supply-card-label">Sản phẩm mới</span><span class="supply-card-value">@Count(Model.NewProducts)</span><span class="supply-card-note">trên @Count(Model.ProductRows) dòng trang SanPham</span></div>
+    <div class="supply-card supply-done"><span class="supply-card-label">Sản phẩm sẽ tạo mới</span><span class="supply-card-value">@Count(Model.NewProducts)</span><span class="supply-card-note">trên @Count(Model.ProductRows) dòng trang SanPham</span></div>
     <div class="supply-card supply-issuing"><span class="supply-card-label">Đã có, giữ nguyên</span><span class="supply-card-value">@Count(Model.ExistingProducts.Count)</span><span class="supply-card-note">không sửa sản phẩm đã có</span></div>
-    <div class="supply-card supply-approved"><span class="supply-card-label">Dòng tồn đầu kỳ</span><span class="supply-card-value">@Count(Model.OpeningLines)</span><span class="supply-card-note">@Count(Model.OpeningByWarehouse.Count) kho, mỗi kho một phiếu nhập</span></div>
+    <div class="supply-card supply-approved"><span class="supply-card-label">Dòng tồn đầu kỳ sẽ nhập</span><span class="supply-card-value">@Count(Model.OpeningLines)</span><span class="supply-card-note">@Count(Model.OpeningByWarehouse.Count) kho, mỗi kho một phiếu nhập</span></div>
     <div class="supply-card @(hasErrors ? "supply-rejected" : "supply-pending")"><span class="supply-card-label">Lỗi</span><span class="supply-card-value">@Count(Model.IssueCount)</span><span class="supply-card-note">@(hasErrors ? "phải sửa hết mới nhập được" : "không có lỗi")</span></div>
 </section>
 
@@ -91,15 +103,4 @@ else if (!Model.HasWork)
     </section>
 }
 
-@if (Model.CanImport)
-{
-    <section class="surface-card">
-        <form asp-action="Confirm" method="post" class="import-actions" data-confirm="Ghi toàn bộ dữ liệu này vào hệ thống? Tồn đầu kỳ sẽ thành phiếu nhập đã xác nhận và không xóa được.">
-            <input type="hidden" name="token" value="@Model.Token" />
-            <p>Bấm Xác nhận để ghi tất cả cùng lúc. Hệ thống kiểm tra lại một lần nữa trước khi ghi; nếu có lỗi thì không ghi gì.</p>
-            <a class="btn btn-light" asp-action="Index">Hủy</a>
-            <button type="submit" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">upload</span> Xác nhận nhập</button>
-        </form>
-    </section>
-}
 </div>

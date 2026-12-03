@@ -13,7 +13,7 @@ Dùng khi bắt đầu đưa hệ thống vào sử dụng: nhập danh sách s�
 3. Điền trang **SanPham** và/hoặc **TonDauKy**. Không đổi tên trang và dòng tiêu đề. Có thể đổi thứ tự cột.
 4. Chọn tệp rồi bấm **Kiểm tra tệp**. Hệ thống đọc toàn bộ tệp và liệt kê lỗi theo **trang, dòng, cột**. Bước này **chưa ghi gì**.
 5. Sửa lỗi trong Excel, lưu lại, rồi tải lên lần nữa cho đến khi không còn lỗi.
-6. Xem lại tóm tắt: số sản phẩm mới, sản phẩm đã có, đơn vị tính và danh mục sẽ tạo mới, tổng tồn theo kho. Bấm **Xác nhận nhập**.
+6. Khi tệp hợp lệ, đầu trang có khung viền xanh **"Tệp hợp lệ — CHƯA ghi gì vào hệ thống"**. Xem lại tóm tắt bên dưới: số sản phẩm sẽ tạo, sản phẩm đã có, đơn vị tính và danh mục sẽ tạo mới, tổng tồn theo kho. Sau đó bấm **Xác nhận nhập** trong khung đó, rồi chọn **OK** ở hộp thoại hỏi lại. Chỉ khi thấy trang **"Đã nhập dữ liệu"** thì dữ liệu mới được ghi.
    - Hệ thống kiểm tra lại lần nữa rồi ghi tất cả cùng lúc.
    - Nếu trong lúc đó có người vừa thay đổi dữ liệu và tệp có lỗi mới, hệ thống **không ghi gì** và hiện lỗi.
 
