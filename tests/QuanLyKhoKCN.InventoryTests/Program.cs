@@ -1030,6 +1030,238 @@ try
     File.Delete(backupStatusFile);
     Pass("Sao lưu: Tổng quan của Admin cảnh báo khi chưa có, bị lỗi hoặc quá 2 ngày; chỉ Admin thấy; thông báo được HTML encode");
 
+    // ----- Nhập dữ liệu từ Excel -----
+    var importWarehouse = new Kho { MaKho = "NX", TenKho = "Kho nhập Excel" };
+    var importWarehouse2 = new Kho { MaKho = "NY", TenKho = "Kho nhập Excel 2" };
+    var importShelf = new ViTriKho { MaViTri = "N1", TenViTri = "Kệ N1", Kho = importWarehouse };
+    var importShelf2 = new ViTriKho { MaViTri = "N2", TenViTri = "Kệ N2", Kho = importWarehouse };
+    var closedShelf = new ViTriKho { MaViTri = "N9", TenViTri = "Kệ đã đóng", Kho = importWarehouse, DangHoatDong = false };
+    var importShelf3 = new ViTriKho { MaViTri = "M1", TenViTri = "Kệ M1", Kho = importWarehouse2 };
+    var closedUnit = new DonViTinh { MaDonViTinh = "THUNGCU", TenDonViTinh = "Thùng cũ", DangHoatDong = false };
+    await Db(async db => { db.AddRange(importWarehouse, importWarehouse2, importShelf, importShelf2, closedShelf, importShelf3, closedUnit); await db.SaveChangesAsync(); });
+    async Task<string> ImportState() => string.Join("/", await Query(db => db.SanPhams.CountAsync()), await Query(db => db.DanhMucs.CountAsync()), await Query(db => db.DonViTinhs.CountAsync()),
+        await Query(db => db.NhaCungCaps.CountAsync()), await Query(db => db.PhieuNhaps.CountAsync()), await Query(db => db.TonKhos.CountAsync()), await Query(db => db.LichSuKhos.CountAsync()), await Query(db => db.NhatKyHoatDongs.CountAsync()));
+    Task<HttpResponseMessage> Upload(HttpSession session, byte[] data, string name = "du-lieu.xlsx") => session.UploadAsync("/DataImports/Preview", "file", name, data, "/DataImports");
+    async Task<string> UploadPage(byte[] data, string name = "du-lieu.xlsx")
+    {
+        var uploaded = await Upload(a, data, name);
+        Assert(uploaded.StatusCode == HttpStatusCode.OK, "Trang kiểm tra tệp lỗi: " + uploaded.StatusCode);
+        return WebUtility.HtmlDecode(await uploaded.Content.ReadAsStringAsync());
+    }
+    bool HasIssue(string page, string sheet, int row, string text) => ImportFiles.Issues(page).Any(issue => issue.Sheet == sheet && issue.Row == row.ToString() && issue.Message.Contains(text, StringComparison.Ordinal));
+
+    // Quyền: chỉ Admin; Thủ kho và Nhân viên bị từ chối cả trang, tệp mẫu và gửi tệp.
+    foreach (var path in new[] { "/DataImports", "/DataImports/Template" })
+    {
+        Assert(Redirect(await anonymous.GetAsync(path)), "Khách vào được " + path);
+        Denied(await w.GetAsync(path)); Denied(await e.GetAsync(path));
+    }
+    var stateBefore = await ImportState();
+    Denied(await w.UploadAsync("/DataImports/Preview", "file", "a.xlsx", ImportFiles.Excel(("SanPham", [ImportFiles.ProductHeaders, ["Z-1", "Tên", "Cái", "DM"]])), "/Account/ChangePassword"));
+    Denied(await w.PostAsync("/DataImports/Confirm", new() { ["token"] = Guid.NewGuid().ToString() }, formPath: "/Account/ChangePassword"));
+    Assert((await a.PostAsync("/DataImports/Confirm", new() { ["token"] = Guid.NewGuid().ToString() }, antiforgery: false)).StatusCode == HttpStatusCode.BadRequest, "Xác nhận nhập không cần CSRF.");
+    var template = await a.GetAsync("/DataImports/Template");
+    Assert(template.StatusCode == HttpStatusCode.OK && template.Content.Headers.ContentType?.MediaType == SimpleXlsx.ContentType, "Không tải được tệp mẫu.");
+    Dictionary<string, List<XlsxRow>> templateSheets;
+    using (var templateStream = new MemoryStream(await template.Content.ReadAsByteArrayAsync()))
+        templateSheets = XlsxReader.Read(templateStream, ["HuongDan", "SanPham", "TonDauKy", "MaHienCo"], 10000);
+    Assert(templateSheets.Count == 4 && templateSheets["SanPham"].Single().Cells.Values.Select(cell => cell.Text).SequenceEqual(ImportFiles.ProductHeaders)
+        && templateSheets["TonDauKy"].Single().Cells.Values.Select(cell => cell.Text).SequenceEqual(ImportFiles.OpeningHeaders), "Tiêu đề tệp mẫu sai.");
+    var codeRows = templateSheets["MaHienCo"].Select(row => (row[0]?.Text, row[1]?.Text, row[3]?.Text)).ToList();
+    Assert(codeRows.Contains(("Kho", "NX", null)) && codeRows.Contains(("Vị trí", "N1", "NX")) && !codeRows.Any(row => row.Item2 == "N9") && !codeRows.Any(row => row.Item2 == "THUNGCU")
+        && codeRows.Contains(("Nhà cung cấp", "NCC", null)), "Trang MaHienCo thiếu mã đang dùng hoặc có mã đã ngừng.");
+    Assert(await ImportState() == stateBefore, "Tải mẫu hoặc request bị từ chối làm đổi dữ liệu.");
+    Pass("Nhập Excel: chỉ Admin; CSRF; tệp mẫu đúng tiêu đề và chỉ liệt kê mã đang dùng");
+
+    // Tệp nhiều lỗi: báo đúng dòng/cột, không ghi gì và không cho xác nhận.
+    var badImport = ImportFiles.Excel(
+        ("SanPham", [ImportFiles.ProductHeaders,
+            ["X-001", "Ống nhựa", "Cái", "Vật tư thử", null, "#15000"],
+            ["x-001", "Trùng mã (khác hoa thường)", "Cái", "DM"],
+            ["X-003", null, "Cái", "DM"],
+            ["X-004", "Đơn vị ngừng", "Thùng cũ", "DM"],
+            ["X-005", "NCC sai", "Cái", "DM", "KHONGCO"],
+            ["X-006", "Số mơ hồ", "Cái", "DM", null, "1.500"],
+            ["X-007", "Tối đa nhỏ hơn tối thiểu", "Cái", "DM", null, null, "#10", "#5"],
+            ["X-008", "Barcode sai", "Cái", "DM", null, null, null, null, null, null, null, null, "SAI MA!"],
+            ["X-009", "Giá âm", "Cái", "DM", null, "#-1"],
+            ["X-010", "Giá chữ", "Cái", "DM", null, "mười nghìn"],
+            ["X-011", "Barcode trùng", "Cái", "DM", null, null, null, null, null, null, null, null, "BC-9"],
+            ["X-012", "Barcode trùng 2", "Cái", "DM", null, null, null, null, null, null, null, null, "bc-9"]]),
+        ("TonDauKy", [ImportFiles.OpeningHeaders,
+            ["X-001", "NX", "N1", "#10", "#15000"],
+            ["X-001", "nx", "n1", "#1", "#1"],
+            [products[0].MaSanPham, "K1", "A", "#5", "#100"],
+            ["KHONG", "NX", "N1", "#1", "#1"],
+            ["X-001", "NX", "N9", "#1", "#1"],
+            ["X-001", "ZZ", "N1", "#1", "#1"],
+            ["X-001", "NX", "N2", "#0", "#1"],
+            ["X-001", "NY", "M1", "#1.0001", "#1"],
+            ["X-001", "NY", "M1", null, "#1"]]));
+    var importHtml = await UploadPage(badImport);
+    Assert(HasIssue(importHtml, "SanPham", 3, "bị lặp (đã có ở dòng 2)") && HasIssue(importHtml, "SanPham", 4, "tên sản phẩm") && HasIssue(importHtml, "SanPham", 5, "Thùng cũ")
+        && HasIssue(importHtml, "SanPham", 6, "KHONGCO") && HasIssue(importHtml, "SanPham", 7, "1.500") && HasIssue(importHtml, "SanPham", 8, "tối đa")
+        && HasIssue(importHtml, "SanPham", 9, "Barcode chỉ gồm") && HasIssue(importHtml, "SanPham", 10, "số âm") && HasIssue(importHtml, "SanPham", 11, "không phải là số")
+        && HasIssue(importHtml, "SanPham", 13, "bị lặp (đã có ở dòng 12)"), "Thiếu lỗi trang SanPham: " + string.Join(" | ", ImportFiles.Issues(importHtml)));
+    Assert(HasIssue(importHtml, "TonDauKy", 3, "bị lặp") && HasIssue(importHtml, "TonDauKy", 4, "đã có tồn hoặc phiếu") && HasIssue(importHtml, "TonDauKy", 5, "Không có sản phẩm mã KHONG")
+        && HasIssue(importHtml, "TonDauKy", 6, "ngừng sử dụng") && HasIssue(importHtml, "TonDauKy", 7, "Không có kho mã ZZ") && HasIssue(importHtml, "TonDauKy", 8, "lớn hơn 0")
+        && HasIssue(importHtml, "TonDauKy", 9, "3 chữ số thập phân") && HasIssue(importHtml, "TonDauKy", 10, "Thiếu số lượng"), "Thiếu lỗi trang TonDauKy: " + string.Join(" | ", ImportFiles.Issues(importHtml)));
+    Assert(!ImportFiles.Issues(importHtml).Any(issue => issue.Row is "2" && issue.Sheet == "SanPham") && ImportFiles.Issues(importHtml).Single(issue => issue.Sheet == "SanPham" && issue.Row == "6").Column == "Mã nhà cung cấp", "Báo lỗi sai dòng/cột.");
+    Assert(ImportFiles.Token(importHtml) is null && await ImportState() == stateBefore, "Tệp lỗi vẫn cho xác nhận hoặc đã ghi dữ liệu.");
+    Pass("Nhập Excel: tệp lỗi báo đúng dòng/cột (trùng mã, thiếu tên, đơn vị/vị trí ngừng, số mơ hồ, âm, sai barcode, tồn đã có...) và không ghi gì");
+
+    // Tệp đúng như Excel thật: chuỗi dùng chung, chữ nhiều định dạng, số nhị phân 12.500000000000002, cột TonDauKy đổi thứ tự.
+    var good = ImportFiles.Excel(
+        ("HuongDan", [["Bỏ qua trang này"]]),
+        ("SanPham", [ImportFiles.ProductHeaders,
+            ["X-101", "Ống nhựa |PVC 21", "cái", "Văn phòng phẩm", "NCC", "15.000,5", "#2", "10", "5", "Bình Minh", null, "Ø21", null, "Ống nước"],
+            ["X-102", "Băng keo", "Cuộn", "dm", null, null, null, null, null, null, null, null, "BK-102"],
+            [products[1].MaSanPham, "Tên mới không được ghi đè", "Cái", "DM"],
+            ["X-103", "Băng keo trong", " cuộn ", "Văn  phòng phẩm"]]),
+        ("TonDauKy", [["Số lượng", "Mã sản phẩm", "Mã vị trí", "Mã kho", "Đơn giá"],
+            ["#12.500000000000002", "X-101", "N1", "NX", "#15000.5"],
+            ["#3", "X-102", "N2", "NX", "0"],
+            ["#4", products[1].MaSanPham, "N1", "NX", "200"],
+            ["#2", "x-101", "m1", "ny", "15000,5"]]));
+    importHtml = await UploadPage(good, "ton-dau-ky.xlsx");
+    var importToken = ImportFiles.Token(importHtml);
+    Assert(importToken is not null && ImportFiles.Issues(importHtml).Count == 0, "Tệp đúng bị báo lỗi: " + string.Join(" | ", ImportFiles.Issues(importHtml)));
+    Assert(importHtml.Contains("Ống nhựa PVC 21") && !importHtml.Contains("PHIENAM") && importHtml.Contains("VAN-PHONG-PHAM") && importHtml.Contains("CUON") && importHtml.Contains(products[1].MaSanPham)
+        && importHtml.Contains("NX — Kho nhập Excel") && importHtml.Contains("NY — Kho nhập Excel 2"), "Tóm tắt kiểm tra sai.");
+    Assert(await ImportState() == stateBefore, "Bước kiểm tra đã ghi dữ liệu.");
+    // Token chỉ dùng được bởi người đã tải lên (Admin khác không dùng được, cũng không làm mất token).
+    var otherAdmin = await Identity(AppRoles.Admin);
+    using (var otherAdminSession = new HttpSession(server.Address))
+    {
+        Assert(Redirect(await otherAdminSession.LoginAsync(otherAdmin.Login, otherAdmin.Password)), "Admin thứ hai không đăng nhập được.");
+        stateBefore = await ImportState(); // Đăng nhập ghi một dòng nhật ký.
+        var stolen = await otherAdminSession.PostAsync("/DataImports/Confirm", new() { ["token"] = importToken! }, formPath: "/DataImports");
+        Assert(Redirect(stolen) && stolen.Headers.Location!.OriginalString.EndsWith("/DataImports", StringComparison.Ordinal) && await ImportState() == stateBefore,
+            "Admin khác dùng được tệp của người khác: " + stolen.StatusCode + " " + stolen.Headers.Location + " " + stateBefore + " → " + await ImportState());
+    }
+    var adminId = admin.Id;
+    var confirmed = await a.PostAsync("/DataImports/Confirm", new() { ["token"] = importToken! }, formPath: "/DataImports");
+    var confirmedHtml = WebUtility.HtmlDecode(await confirmed.Content.ReadAsStringAsync());
+    Assert(Redirect(confirmed) && confirmed.Headers.Location!.OriginalString.Contains("/DataImports/Done", StringComparison.Ordinal),
+        "Xác nhận nhập thất bại: " + confirmed.StatusCode + " " + string.Join(" | ", ImportFiles.Issues(confirmedHtml)) + " " + ImportFiles.Summary(confirmedHtml));
+    Assert((await a.GetAsync(confirmed.Headers.Location!.OriginalString)).StatusCode == HttpStatusCode.OK, "Trang hoàn tất lỗi.");
+    await Db(async db =>
+    {
+        var x101 = await db.SanPhams.Include(row => row.DanhMuc).Include(row => row.DonViTinh).SingleAsync(row => row.MaSanPham == "X-101");
+        Assert(x101 is { TenSanPham: "Ống nhựa PVC 21", GiaNhap: 15000.5m, TonKhoToiThieu: 2m, TonKhoToiDa: 10m, DiemDatHangLai: 5m, HangSanXuat: "Bình Minh", QuyCach: "Ø21", MoTa: "Ống nước", DangHoatDong: true }
+            && x101.DanhMuc.MaDanhMuc == "VAN-PHONG-PHAM" && x101.DanhMuc.TenDanhMuc == "Văn phòng phẩm" && x101.DonViTinh.MaDonViTinh == "DVT" && x101.NhaCungCapId == supplier.Id, "Sản phẩm X-101 ghi sai.");
+        var x102 = await db.SanPhams.Include(row => row.DanhMuc).Include(row => row.DonViTinh).SingleAsync(row => row.MaSanPham == "X-102");
+        var x103 = await db.SanPhams.SingleAsync(row => row.MaSanPham == "X-103");
+        Assert(x102.DonViTinh is { MaDonViTinh: "CUON", TenDonViTinh: "Cuộn" } && x102.DanhMuc.MaDanhMuc == "DM" && x102.Barcode == "BK-102" && x103.DonViTinhId == x102.DonViTinhId && x103.DanhMucId == x101.DanhMucId, "Đơn vị/danh mục mới bị tạo trùng hoặc sai.");
+        Assert(await db.SanPhams.Where(row => row.Id == products[1].Id).Select(row => row.TenSanPham).SingleAsync() == products[1].TenSanPham, "Ghi đè sản phẩm đã có.");
+        var openingSupplier = await db.NhaCungCaps.SingleAsync(row => row.MaNhaCungCap == DataImportService.OpeningSupplierCode);
+        Assert(!openingSupplier.DangHoatDong, "Nhà cung cấp tồn đầu kỳ đang hoạt động.");
+        var openingReceipts = await db.PhieuNhaps.Include(row => row.ChiTiets).Where(row => row.NhaCungCapId == openingSupplier.Id).ToListAsync();
+        Assert(openingReceipts.Count == 2 && openingReceipts.All(row => row.TrangThai == TrangThaiChungTu.DaXacNhan && row.NguoiTaoId == adminId && row.NguoiXacNhanId == adminId && row.NgayXacNhan != null && row.GhiChu!.Contains("ton-dau-ky.xlsx"))
+            && openingReceipts.Single(row => row.KhoId == importWarehouse.Id).ChiTiets.Count == 3 && openingReceipts.Single(row => row.KhoId == importWarehouse2.Id).ChiTiets.Count == 1, "Phiếu nhập tồn đầu kỳ sai.");
+        var stock = await db.TonKhos.AsNoTracking().SingleAsync(row => row.SanPhamId == x101.Id && row.ViTriKhoId == importShelf.Id);
+        Assert(stock is { SoLuong: 12.5m, DonGiaBinhQuan: 15000.5m, GiaTriTon: 187506.25m }, "Tồn X-101 sai: " + stock.SoLuong + " " + stock.DonGiaBinhQuan + " " + stock.GiaTriTon);
+        var history = await db.LichSuKhos.AsNoTracking().SingleAsync(row => row.SanPhamId == x101.Id && row.ViTriKhoId == importShelf.Id);
+        Assert(history is { LoaiBienDong: LoaiBienDongKho.NhapKho, SoLuongTruoc: 0, SoLuongBienDong: 12.5m, SoLuongSau: 12.5m, GiaTriTonTruoc: 0, GiaTriTonSau: 187506.25m, ChiTietPhieuNhapId: not null } && history.NguoiThucHienId == adminId, "Lịch sử kho tồn đầu kỳ sai.");
+        Assert(await db.TonKhos.AnyAsync(row => row.SanPhamId == products[1].Id && row.ViTriKhoId == importShelf.Id && row.SoLuong == 4 && row.DonGiaBinhQuan == 200)
+            && await db.TonKhos.AnyAsync(row => row.SanPhamId == x102.Id && row.SoLuong == 3 && row.DonGiaBinhQuan == 0)
+            && await db.TonKhos.AnyAsync(row => row.SanPhamId == x101.Id && row.ViTriKhoId == importShelf3.Id && row.SoLuong == 2), "Tồn các dòng khác sai.");
+        var audits = await db.NhatKyHoatDongs.AsNoTracking().Where(row => row.NguoiThucHienId == adminId).ToListAsync();
+        var summary = audits.Single(row => row.LoaiDoiTuong == AuditCatalog.Import);
+        Assert(summary.LoaiThaoTac == AuditCatalog.ImportExcel && summary.DuLieuThayDoi!.Contains("\"SanPhamMoi\":3") && summary.DuLieuThayDoi.Contains("\"DongTonDauKy\":4") && summary.DuLieuThayDoi.Contains("ton-dau-ky.xlsx")
+            && audits.Count(row => row.LoaiThaoTac == AuditCatalog.OpeningStock && row.LoaiDoiTuong == "PhieuNhap") == 2
+            && audits.Count(row => row.LoaiDoiTuong == "SanPham" && row.LoaiThaoTac == "ThemMoi" && row.DuLieuThayDoi!.Contains("Nhập Excel")) == 3
+            && audits.Count(row => row.LoaiDoiTuong == nameof(CatalogKind.Categories) && row.LoaiThaoTac == "ThemMoi") == 1
+            && audits.Count(row => row.LoaiDoiTuong == nameof(CatalogKind.Units) && row.LoaiThaoTac == "ThemMoi") == 1
+            && audits.Count(row => row.LoaiDoiTuong == "NhaCungCap") == 1, "Nhật ký nhập Excel thiếu hoặc sai.");
+    });
+    var afterImport = await ImportState();
+    // Dùng lại token sau khi nhập: không ghi lần hai.
+    var reused = await a.PostAsync("/DataImports/Confirm", new() { ["token"] = importToken! }, formPath: "/DataImports");
+    Assert(Redirect(reused) && reused.Headers.Location!.OriginalString.EndsWith("/DataImports", StringComparison.Ordinal) && await ImportState() == afterImport, "Token dùng lại được.");
+    // Tải lại đúng tệp đó: sản phẩm đã có thì giữ nguyên, tồn đầu kỳ bị chặn vì đã có tồn/phiếu.
+    importHtml = await UploadPage(good, "ton-dau-ky.xlsx");
+    Assert(ImportFiles.Token(importHtml) is null && Enumerable.Range(2, 4).All(row => HasIssue(importHtml, "TonDauKy", row, "đã có tồn hoặc phiếu")) && !ImportFiles.Issues(importHtml).Any(issue => issue.Sheet == "SanPham"), "Nhập lại cùng tệp không bị chặn đúng.");
+    importHtml = await UploadPage(ImportFiles.Excel(("SanPham", [ImportFiles.ProductHeaders, ["X-101", "Đã có", "Cái", "DM"]])));
+    Assert(ImportFiles.Token(importHtml) is null && importHtml.Contains("Không có gì để nhập") && await ImportState() == afterImport, "Tệp không có gì mới vẫn cho nhập.");
+    // Thẻ kho đọc được tồn đầu kỳ như phiếu nhập thường.
+    var openingReport = await Report(new StockReportFilter { WarehouseId = importWarehouse.Id });
+    Assert(openingReport.Mismatches.Count == 0 && openingReport.Totals.Closing == 187506.25m + 800m, "Báo cáo sau nhập Excel sai: " + openingReport.Totals.Closing);
+    Pass("Nhập Excel: tệp như Excel thật được kiểm tra, xác nhận ghi đúng sản phẩm/danh mục/đơn vị/phiếu/tồn/lịch sử/nhật ký; token chỉ chủ dùng một lần; nhập lại bị chặn");
+
+    // Tệp hỏng, độc hại hoặc quá lớn: chỉ báo lỗi, máy chủ vẫn chạy, không ghi gì.
+    importHtml = await UploadPage(System.Text.Encoding.UTF8.GetBytes("Mã,Tên\nA,B"), "du-lieu.csv");
+    Assert(importHtml.Contains("Chỉ nhận tệp Excel .xlsx"), "Nhận tệp .csv.");
+    importHtml = await UploadPage(System.Text.Encoding.UTF8.GetBytes("không phải zip"));
+    Assert(importHtml.Contains("không phải Excel .xlsx hợp lệ"), "Không báo tệp hỏng.");
+    importHtml = await UploadPage(ImportFiles.Package(["SanPham"], [("xl/worksheets/sheet1.xml", "<?xml version=\"1.0\"?><worksheet/>")],
+        "<?xml version=\"1.0\"?><!DOCTYPE lol [<!ENTITY lol \"lol\"><!ENTITY lol2 \"&lol;&lol;&lol;&lol;\">]><workbook>&lol2;</workbook>"));
+    Assert(importHtml.Contains("không phải Excel .xlsx hợp lệ") && !importHtml.Contains("lollol"), "DTD/entity không bị chặn.");
+    var bomb = ImportFiles.Bomb();
+    Assert(bomb.Length < DataImportService.MaxFileBytes, "Tệp bom quá lớn để thử.");
+    importHtml = await UploadPage(bomb);
+    Assert(importHtml.Contains("quá lớn sau khi giải nén"), "Không chặn zip bomb.");
+    importHtml = await UploadPage(ImportFiles.Excel(("SanPham", [ImportFiles.ProductHeaders, .. Enumerable.Range(1, DataImportService.MaxDataRows + 1).Select(i => new string?[] { "R-" + i, "Tên " + i, "Cái", "DM" })])));
+    Assert(importHtml.Contains("quá 5.000 dòng"), "Không chặn quá 5.000 dòng.");
+    importHtml = await UploadPage(new byte[DataImportService.MaxFileBytes + 1]);
+    Assert(importHtml.Contains("lớn hơn 5 MB"), "Không chặn tệp lớn hơn 5 MB.");
+    // Request quá giới hạn: máy chủ trả 413/400 hoặc đóng kết nối trước khi nhận hết (phía gửi thấy lỗi mạng). Cả hai đều là bị chặn.
+    HttpStatusCode? hugeStatus;
+    try { hugeStatus = (await Upload(a, new byte[8 * 1024 * 1024])).StatusCode; } catch (HttpRequestException) { hugeStatus = null; }
+    Assert(hugeStatus is null or HttpStatusCode.RequestEntityTooLarge or HttpStatusCode.BadRequest, "Request quá lớn không bị chặn: " + hugeStatus);
+    importHtml = await UploadPage(ImportFiles.Excel(("SanPham", [["Mã", "Tên"], ["A", "B"]])));
+    Assert(importHtml.Contains("Thiếu cột: Đơn vị tính, Danh mục") || importHtml.Contains("Thiếu cột: Mã sản phẩm"), "Không báo thiếu cột.");
+    importHtml = await UploadPage(ImportFiles.Excel(("Trang1", [["A"]])));
+    Assert(importHtml.Contains("Không thấy trang"), "Không báo thiếu trang.");
+    Assert((await a.GetAsync("/DataImports")).StatusCode == HttpStatusCode.OK && await ImportState() == afterImport, "Tệp độc hại làm hỏng máy chủ hoặc ghi dữ liệu.");
+    Pass("Nhập Excel: chặn .csv, tệp hỏng, DTD, zip bomb, quá 5.000 dòng, quá 5 MB, thiếu cột/trang");
+
+    // Tệp lớn nhất cho phép: 5.000 sản phẩm mới + 5.000 dòng tồn đầu kỳ, kiểm tra và ghi trong thời gian chấp nhận được.
+    var bigShelf = new ViTriKho { MaViTri = "BIG", TenViTri = "Kệ lớn", Kho = importWarehouse2 };
+    await Db(async db => { db.Attach(importWarehouse2); db.Add(bigShelf); await db.SaveChangesAsync(); });
+    var bigFile = ImportFiles.Excel(
+        ("SanPham", [ImportFiles.ProductHeaders, .. Enumerable.Range(1, DataImportService.MaxDataRows).Select(i => new string?[] { $"L-{i:0000}", "Hàng lớn " + i, "Cái", "DM", null, "#" + (1000 + i) })]),
+        ("TonDauKy", [ImportFiles.OpeningHeaders, .. Enumerable.Range(1, DataImportService.MaxDataRows).Select(i => new string?[] { $"L-{i:0000}", "NY", "BIG", "#" + (i % 7 + 1), "#" + (1000 + i) })]));
+    // Phiên riêng của cùng Admin, chờ tới 2 phút: ghi 25.000 dòng mất khoảng 15 giây và dao động theo tải máy.
+    using var slowAdmin = new HttpSession(server.Address, TimeSpan.FromMinutes(2));
+    Assert(Redirect(await slowAdmin.LoginAsync(admin.Login, admin.Password)), "Không đăng nhập được phiên Admin chờ lâu.");
+    var bigWatch = System.Diagnostics.Stopwatch.StartNew();
+    var bigUpload = await slowAdmin.UploadAsync("/DataImports/Preview", "file", "lon.xlsx", bigFile, "/DataImports");
+    importHtml = WebUtility.HtmlDecode(await bigUpload.Content.ReadAsStringAsync());
+    var bigPreview = bigWatch.Elapsed;
+    var bigToken = ImportFiles.Token(importHtml);
+    Assert(bigToken is not null, "Tệp 5.000 dòng bị lỗi: " + string.Join(" | ", ImportFiles.Issues(importHtml).Take(5)));
+    bigWatch.Restart();
+    var bigConfirm = await slowAdmin.PostAsync("/DataImports/Confirm", new() { ["token"] = bigToken! }, formPath: "/DataImports");
+    var bigWrite = bigWatch.Elapsed;
+    Assert(Redirect(bigConfirm) && bigConfirm.Headers.Location!.OriginalString.Contains("/DataImports/Done", StringComparison.Ordinal), "Không nhập được tệp 5.000 dòng.");
+    Assert(await Query(db => db.TonKhos.CountAsync(row => row.ViTriKhoId == bigShelf.Id)) == DataImportService.MaxDataRows
+        && await Query(db => db.LichSuKhos.CountAsync(row => row.ViTriKhoId == bigShelf.Id)) == DataImportService.MaxDataRows, "Tệp lớn ghi thiếu tồn/lịch sử.");
+    Console.WriteLine($"     (5.000 + 5.000 dòng: kiểm tra {bigPreview.TotalSeconds:0.0} giây, xác nhận {bigWrite.TotalSeconds:0.0} giây)");
+    // Ngưỡng rộng: chỉ bắt lỗi chậm bất thường (ví dụ thuật toán bình phương), không đo hiệu năng chính xác.
+    Assert(bigPreview < TimeSpan.FromSeconds(20) && bigWrite < TimeSpan.FromSeconds(60), "Tệp lớn xử lý quá chậm.");
+    Pass("Nhập Excel: tệp tối đa 5.000 sản phẩm + 5.000 dòng tồn đầu kỳ kiểm tra và ghi đủ trong thời gian cho phép");
+
+    // Đọc số và tạo mã: các trường hợp biên.
+    decimal? Parse(XlsxCell cell, int digits = 15, int scale = 3) { string? error = null; var value = DataImportService.ParseNumber(cell, digits, scale, message => error = message); return error is null ? value : -1; }
+    XlsxCell T(string text) => new(text, null);
+    Assert(Parse(T("1.234,5")) == 1234.5m && Parse(T("1234,5")) == 1234.5m && Parse(T("1234")) == 1234 && Parse(T("1.5")) == 1.5m && Parse(T("1.25")) == 1.25m
+        && Parse(T("1.2345"), 14, 4) == 1.2345m && Parse(T("1.000.000")) == 1000000 && Parse(T("1.000.000 ₫")) == 1000000 && Parse(T("15.000")) == -1 && Parse(T("1.500")) == -1 && Parse(T("1,000.5")) == -1
+        && Parse(T("abc")) == -1 && Parse(T("-1")) == -1 && Parse(T("1,2345")) == -1 && Parse(new XlsxCell("100000000000000", 100000000000000m), 14, 4) == -1
+        && Parse(new XlsxCell("99999999999999.9999", 99999999999999.9999m), 14, 4) == 99999999999999.9999m && Parse(new XlsxCell(null, null)) is null, "Đọc số sai.");
+    var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "VAN-PHONG-PHAM" };
+    Assert(DataImportService.NewCode("Văn phòng phẩm", "DM", used) == "VAN-PHONG-PHAM-2" && DataImportService.NewCode("Đồng hồ đo", "DM", used) == "DONG-HO-DO"
+        && DataImportService.NewCode("###", "DVT", used) == "DVT" && DataImportService.NewCode(new string('a', 60), "DM", used).Length == 40, "Tạo mã từ tên sai.");
+    var clock = new MovingClock(DateTimeOffset.UtcNow);
+    var uploads = new ImportUploadStore(clock);
+    var kept = uploads.Add("owner", [1, 2, 3], "a.xlsx");
+    Assert(uploads.Get(kept, "other") is null && uploads.Get(kept, "owner") is { FileName: "a.xlsx" }, "Kho tạm cho người khác dùng tệp.");
+    clock.Now += ImportUploadStore.Lifetime + TimeSpan.FromSeconds(1);
+    Assert(uploads.Get(kept, "owner") is null, "Tệp tạm không hết hạn sau 30 phút.");
+    var tokens = Enumerable.Range(0, 25).Select(i => uploads.Add("owner", [], i + ".xlsx")).ToList();
+    Assert(tokens.Count(token => uploads.Get(token, "owner") is not null) == 20 && uploads.Get(tokens[^1], "owner") is not null, "Kho tạm không giới hạn 20 tệp.");
+    Pass("Nhập Excel: đọc số kiểu Việt Nam, chặn số mơ hồ/âm/quá lớn; tạo mã không dấu không trùng; tệp tạm theo người, hết hạn 30 phút, tối đa 20");
+
 
 
 
@@ -1047,7 +1279,7 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký/sao lưu.");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký/sao lưu/nhập Excel.");
 }
 catch (Exception ex)
 {
@@ -1183,6 +1415,7 @@ async Task<T> Log<T>(Func<AuditLogService, Task<T>> action, string? userId = nul
     return await action(scope.ServiceProvider.GetRequiredService<AuditLogService>());
 }
 internal sealed class FixedClock(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
+internal sealed class MovingClock(DateTimeOffset now) : TimeProvider { public DateTimeOffset Now { get; set; } = now; public override DateTimeOffset GetUtcNow() => Now; }
 internal sealed class FailEverySave : SaveChangesInterceptor
 {
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)

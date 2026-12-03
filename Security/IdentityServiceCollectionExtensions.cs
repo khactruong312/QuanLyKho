@@ -131,6 +131,8 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<AuditLogService>();
         services.AddSingleton<BackupStatusService>();
         services.AddScoped<StockQueryService>();
+        services.AddSingleton<ImportUploadStore>();
+        services.AddScoped<DataImportService>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);
         return services;
     }

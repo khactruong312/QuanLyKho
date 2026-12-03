@@ -1,0 +1,20 @@
+/* Nhập dữ liệu từ Excel: dùng chung thẻ, bảng với trang cấp phát; phần dưới chỉ là bố cục riêng. */
+.import-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.import-step { display: flex; gap: 12px; padding: 16px; border-radius: 12px; background: var(--surface-container-lowest); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+.import-step-number { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; color: var(--on-primary); background: var(--primary-container); font-weight: 600; }
+.import-step h2 { margin: 0 0 4px; font-size: 15px; line-height: 22px; font-weight: 600; }
+.import-step p { margin: 0; color: var(--on-surface-variant); font-size: 13px; line-height: 20px; }
+.import-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 16px; }
+.import-form > div { flex: 1 1 320px; }
+.import-rules { margin: 0; padding: 0 16px 16px 36px; color: var(--on-surface-variant); font-size: 13px; line-height: 22px; }
+.import-file { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--on-surface-variant); font-size: 13px; }
+.import-file code { color: var(--on-surface-variant); font-size: 12px; }
+.import-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; }
+.import-actions p { flex: 1 1 320px; margin: 0; color: var(--on-surface-variant); font-size: 13px; }
+.import-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 16px; }
+.import-chips span { padding: 2px 10px; border-radius: 999px; background: var(--surface-container-high); font-size: 12px; line-height: 22px; }
+.import-chips code { color: inherit; font-size: 11px; }
+.import-issue-table td:nth-child(-n+3) { white-space: nowrap; }
+.import-more { margin: 0; padding: 12px 16px; color: var(--on-surface-variant); font-size: 12px; }
+
+@media (max-width: 991.98px) { .import-steps { grid-template-columns: minmax(0, 1fr); } }

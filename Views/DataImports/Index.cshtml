@@ -1,0 +1,28 @@
+@{
+    ViewData["Title"] = "Nhập dữ liệu từ Excel";
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/data-import.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>Nhập dữ liệu từ Excel</h1><p>Nhập danh sách sản phẩm và số tồn đầu kỳ khi bắt đầu dùng hệ thống.</p></div>
+<a class="btn btn-outline-primary" asp-action="Template"><span class="material-symbols-outlined" aria-hidden="true">download</span> Tải tệp mẫu</a></div>
+
+<ol class="import-steps" aria-label="Các bước nhập">
+    <li class="import-step"><span class="import-step-number">1</span><div><h2>Điền tệp mẫu</h2><p>Tải tệp mẫu, điền trang <strong>SanPham</strong> và/hoặc <strong>TonDauKy</strong>. Trang <strong>HuongDan</strong> giải thích từng cột; trang <strong>MaHienCo</strong> liệt kê mã kho, vị trí, nhà cung cấp đang có.</p></div></li>
+    <li class="import-step"><span class="import-step-number">2</span><div><h2>Tải lên để kiểm tra</h2><p>Hệ thống đọc toàn bộ tệp và báo lỗi theo từng dòng. Bước này <strong>chưa ghi gì</strong> vào dữ liệu.</p></div></li>
+    <li class="import-step"><span class="import-step-number">3</span><div><h2>Xác nhận nhập</h2><p>Khi không còn lỗi, xem lại tóm tắt rồi bấm Xác nhận. Tất cả được ghi cùng lúc; tồn đầu kỳ thành phiếu nhập đã xác nhận.</p></div></li>
+</ol>
+
+<section class="surface-card" aria-labelledby="upload-title">
+    <div class="supply-list-heading"><h2 id="upload-title">Tải tệp lên</h2></div>
+    <form asp-action="Preview" method="post" enctype="multipart/form-data" class="import-form">
+        <div><label for="file" class="form-label required">Tệp Excel (.xlsx, tối đa 5 MB)</label><input id="file" name="file" type="file" class="form-control" required accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" /></div>
+        <button type="submit" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span> Kiểm tra tệp</button>
+    </form>
+    <ul class="import-rules">
+        <li>Sản phẩm có mã <strong>đã có</strong> trong hệ thống được giữ nguyên, không bị sửa.</li>
+        <li>Tồn đầu kỳ chỉ nhập cho sản phẩm <strong>chưa từng có tồn hoặc phiếu</strong> tại vị trí đó, nên nhập lại cùng tệp không làm tồn tăng gấp đôi.</li>
+        <li>Kho và vị trí phải tạo trước ở mục <a asp-controller="Catalogs" asp-action="Index">Danh mục, đơn vị &amp; kho</a>.</li>
+        <li>Tệp đã kiểm tra được giữ 30 phút để xác nhận. Quá thời gian thì tải lên lại.</li>
+    </ul>
+</section>
+</div>
