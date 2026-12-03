@@ -120,6 +120,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<StockCardService>();
         services.AddScoped<StockReportService>();
         services.AddScoped<AuditLogService>();
+        services.AddSingleton<BackupStatusService>();
         services.AddScoped<StockQueryService>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);
         return services;

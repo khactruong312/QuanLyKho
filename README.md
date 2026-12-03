@@ -2,7 +2,7 @@
 
 Hệ thống quản lý kho vật tư – sản phẩm khu công nghiệp, phát triển trên dự án ASP.NET Core MVC hiện có.
 
-**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát**, **kiểm kê** và **thẻ kho**; giai đoạn 7 đã có **báo cáo nhập–xuất–tồn** và **quét mã trong phiếu** (cần thử với máy quét thật); giai đoạn 8 đã có **trang tra cứu nhật ký** và lần **kiểm tra, sửa lỗi bảo mật** đầu tiên; xem [việc bắt buộc trước khi triển khai](docs/BAO_MAT.md). Schema gồm migration ban đầu và ProductMetadata; giai đoạn 6 không cần migration mới. Ngày 01/12/2026: ngày 02/12/2026: tổng cộng 128 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký 60, danh mục 34, Identity 34).
+**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát**, **kiểm kê** và **thẻ kho**; giai đoạn 7 đã có **báo cáo nhập–xuất–tồn** và **quét mã trong phiếu** (cần thử với máy quét thật); giai đoạn 8 đã có **trang tra cứu nhật ký** và lần **kiểm tra, sửa lỗi bảo mật** đầu tiên và **script sao lưu tự động** (chưa cài lịch vì chưa có ổ ngoài); xem [việc bắt buộc trước khi triển khai](docs/BAO_MAT.md). Schema gồm migration ban đầu và ProductMetadata; giai đoạn 6 không cần migration mới. Ngày 01/12/2026: ngày 02/12/2026: tổng cộng 129 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký/sao lưu 61, danh mục 34, Identity 34).
 
 ## Môi trường
 
@@ -141,6 +141,7 @@ Kết quả đã kiểm chứng ở giai đoạn 2: **20 kiểm tra đạt**, g�
 - [Hướng dẫn quét mã](docs/QUET_MA.md).
 - [Hướng dẫn nhật ký hoạt động](docs/NHAT_KY_HOAT_DONG.md).
 - [Bảo mật và việc bắt buộc trước khi triển khai](docs/BAO_MAT.md).
+- [Sao lưu và khôi phục](docs/SAO_LUU_VA_KHOI_PHUC.md).
 - [Báo cáo, tệp thay đổi và kiểm thử giai đoạn 5](docs/BAO_CAO_GIAI_DOAN_5.md).
 
 Thiết lập công cụ và secrets dựa trên tài liệu chính thức: [EF Core CLI](https://learn.microsoft.com/en-us/ef/core/cli/dotnet), [ASP.NET Core User Secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets?view=aspnetcore-10.0&tabs=windows).

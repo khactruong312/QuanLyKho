@@ -1,0 +1,19 @@
+@model QuanLyKhoKCN.Services.BackupStatus
+@using QuanLyKhoKCN.Services
+@{
+    string Time(DateTimeOffset? value) => value?.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "chưa có";
+    var ok = Model.State == BackupState.Ok;
+    var (title, text) = Model.State switch
+    {
+        BackupState.Ok => ("Sao lưu tự động đang hoạt động", $"Lần thành công gần nhất: {Time(Model.LastSuccess)}."),
+        BackupState.Failed => ("Lần sao lưu gần nhất bị lỗi", $"Lần chạy {Time(Model.LastAttempt)}. Lần thành công gần nhất: {Time(Model.LastSuccess)}."),
+        BackupState.Overdue => ("Đã quá 2 ngày chưa sao lưu được", $"Lần thành công gần nhất: {Time(Model.LastSuccess)}. Kiểm tra ổ sao lưu và lịch trong Task Scheduler."),
+        BackupState.Missing => ("Chưa có bản sao lưu tự động nào", "Hãy cài lịch sao lưu theo docs/SAO_LUU_VA_KHOI_PHUC.md."),
+        _ => ("Không đọc được trạng thái sao lưu", "Tệp App_Data/backup-status.json bị lỗi hoặc không đọc được.")
+    };
+}
+<div class="alert @(ok ? "alert-success" : "alert-danger") d-flex gap-2 align-items-start mb-0" role="@(ok ? "status" : "alert")" data-backup-state="@Model.State">
+    <span class="material-symbols-outlined" aria-hidden="true">@(ok ? "cloud_done" : "warning")</span>
+    <div><strong>@title</strong> @text
+    @if (!ok && Model.Message is not null) { <div class="small mt-1">Chi tiết: @Model.Message</div> }</div>
+</div>

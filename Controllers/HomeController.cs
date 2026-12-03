@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace QuanLyKhoKCN.Controllers;
 
 [Authorize(Policy = AppPolicies.AccessApplication)]
-public class HomeController(IDashboardService dashboard) : Controller
+public class HomeController(IDashboardService dashboard, BackupStatusService backups) : Controller
 {
     public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, CancellationToken cancellationToken,
         DashboardPeriod period = DashboardPeriod.Today)
@@ -18,6 +18,8 @@ public class HomeController(IDashboardService dashboard) : Controller
         if (!ModelState.IsValid || !Enum.IsDefined(period)
             || (period == DashboardPeriod.Custom && !DashboardService.IsValidRange(from, to)))
             return BadRequest("Kỳ thống kê hoặc ngày không hợp lệ.");
+        // Trạng thái sao lưu có đường dẫn và thông báo lỗi nội bộ nên chỉ Admin thấy.
+        if (User.IsInRole(AppRoles.Admin)) ViewData["Backup"] = backups.Get();
         return View(await dashboard.GetAsync(User, cancellationToken, period, from, to));
     }
 

@@ -32,7 +32,7 @@ Ngày cập nhật: **02/12/2026** (Asia/Saigon). Tài liệu này ghi lại cá
 1. Chạy ở chế độ **Production** với **HTTPS**. Lệnh `dotnet run --launch-profile http` dùng chế độ Development, hiện lỗi chi tiết và chỉ dành cho máy phát triển.
 2. Đặt `AllowedHosts` đúng tên miền hoặc địa chỉ thật thay cho `*`.
 3. Cho web dùng tài khoản SQL **riêng, chỉ có quyền cần thiết** trên database `QuanLyKhoKCN`. Không dùng tài khoản quản trị SQL Server (sysadmin); không cho tài khoản này sửa/xóa nhật ký.
-4. Cài bản cập nhật bảo mật mới nhất cho SQL Server, Windows và .NET. **Sao lưu ra ngoài máy trước khi cập nhật.**
+4. Cài bản cập nhật bảo mật mới nhất cho SQL Server, Windows và .NET. **Sao lưu ra ngoài máy trước khi cập nhật** ([hướng dẫn](SAO_LUU_VA_KHOI_PHUC.md)).
 5. Lưu và bảo vệ khóa Data Protection (khóa mã hóa cookie) ở thư mục cố định; nếu không, người dùng có thể bị đăng xuất mỗi khi web khởi động lại.
 6. Nếu đặt web sau reverse proxy, cấu hình Forwarded Headers chỉ tin proxy đó. Nếu không, mọi người dùng có cùng IP: bộ đếm theo IP có thể chặn tất cả mọi người, và nhật ký không ghi đúng IP.
 7. Tạo ít nhất **hai tài khoản Admin** để vẫn còn người quản trị khi một người vắng mặt.

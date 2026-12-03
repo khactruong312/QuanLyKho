@@ -26,6 +26,7 @@ WebApplication? host = null;
 AppServer? server = null;
 var passed = 0; var failed = false;
 string actor = ""; string keeperId = "";
+var backupStatusFile = Path.Combine(Path.GetTempPath(), "qlk-backup-status-" + Guid.NewGuid().ToString("N") + ".json");
 var countKhoId = new Lazy<int>(() => { using var scope = host!.Services.CreateScope(); return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Khos.Single(row => row.MaKho == "KK").Id; });
 var kho = new Kho { MaKho = "K1", TenKho = "Kho chính" };
 var kho2 = new Kho { MaKho = "K2", TenKho = "Kho phụ" };
@@ -51,6 +52,8 @@ try
     var manager = await Identity(AppRoles.ThuKho); keeperId = manager.Id; var employee = await Identity(AppRoles.NhanVien);
     await Db(async db => { db.AddRange(kho, kho2, location, location2, otherLocation, supplier, department); db.AddRange(products); await db.SaveChangesAsync(); });
     Pass("Dùng nguyên schema và fixture trong database riêng");
+    // Máy chủ thử đọc tệp trạng thái sao lưu ở thư mục tạm, không đụng App_Data thật.
+    Environment.SetEnvironmentVariable("Backup__StatusFile", backupStatusFile);
     server = await AppServer.StartAsync(root, database.ConnectionString);
     using var a = new HttpSession(server.Address); using var w = new HttpSession(server.Address); using var e = new HttpSession(server.Address); using var anonymous = new HttpSession(server.Address);
     Assert(Redirect(await a.LoginAsync(admin.Login, admin.Password)) && Redirect(await w.LoginAsync(manager.Login, manager.Password)) && Redirect(await e.LoginAsync(employee.Login, employee.Password)), "Đăng nhập thất bại.");
@@ -1006,6 +1009,28 @@ try
     }
     Pass("Nhật ký: Excel đúng bộ lọc và ẩn bí mật; mỗi lần xuất ghi một dòng; đúng giới hạn 10.000; không ghi được nhật ký thì không xuất");
 
+    // ----- Trạng thái sao lưu trên Tổng quan -----
+    var backupNow = DateTimeOffset.Parse("2026-12-03T10:00:00+07:00", System.Globalization.CultureInfo.InvariantCulture);
+    string BackupJson(bool ok, string? success) => $$"""{"ok":{{(ok ? "true" : "false")}},"lastAttempt":"2026-12-03T09:00:00+07:00","lastSuccess":{{(success is null ? "null" : $"\"{success}\"")}},"message":"<b>Không thấy ổ E:\\</b>","folder":null}""";
+    Assert(BackupStatusService.Evaluate(BackupJson(true, "2026-12-02T22:00:00+07:00"), backupNow).State == BackupState.Ok
+        && BackupStatusService.Evaluate(BackupJson(true, "2026-12-01T09:59:00+07:00"), backupNow).State == BackupState.Overdue
+        && BackupStatusService.Evaluate(BackupJson(false, "2026-12-02T22:00:00+07:00"), backupNow).State == BackupState.Failed
+        && BackupStatusService.Evaluate(BackupJson(true, null), backupNow).State == BackupState.Overdue
+        && BackupStatusService.Evaluate("{không phải json", backupNow).State == BackupState.Unreadable
+        && BackupStatusService.Evaluate("[]", backupNow).State == BackupState.Unreadable, "Đánh giá trạng thái sao lưu sai.");
+    // Máy chủ thử đọc tệp trạng thái ở thư mục tạm (Backup__StatusFile), không đụng App_Data thật.
+    foreach (var (json, expected) in new[] { ((string?)null, "Missing"), (BackupJson(false, null), "Failed"), (BackupJson(true, DateTimeOffset.Now.AddHours(-3).ToString("o")), "Ok"), (BackupJson(true, DateTimeOffset.Now.AddDays(-3).ToString("o")), "Overdue") })
+    {
+        if (json is null) File.Delete(backupStatusFile); else File.WriteAllText(backupStatusFile, json);
+        var adminHome = (await a.PageAsync("/")).Html;
+        Assert(adminHome.Contains($"data-backup-state=\"{expected}\""), "Tổng quan không hiện đúng trạng thái sao lưu: " + expected);
+        if (expected == "Failed") Assert(!adminHome.Contains("<b>Không thấy") && WebUtility.HtmlDecode(adminHome).Contains("<b>Không thấy ổ E:"), "Thông báo lỗi sao lưu không được HTML encode.");
+        Assert(!(await w.PageAsync("/")).Html.Contains("data-backup-state") && !(await e.PageAsync("/")).Html.Contains("data-backup-state"), "Thủ kho/Nhân viên thấy trạng thái sao lưu.");
+    }
+    File.Delete(backupStatusFile);
+    Pass("Sao lưu: Tổng quan của Admin cảnh báo khi chưa có, bị lỗi hoặc quá 2 ngày; chỉ Admin thấy; thông báo được HTML encode");
+
+
 
 
 
@@ -1022,7 +1047,7 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký.");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký/sao lưu.");
 }
 catch (Exception ex)
 {

@@ -75,6 +75,8 @@
         }
     </header>
 
+    @if (ViewData["Backup"] is QuanLyKhoKCN.Services.BackupStatus backup) { <partial name="_BackupStatus" model="backup" /> }
+
     @if (Model.CanViewWarehouseMetrics)
     {
         <section class="ov-kpis" aria-label="Số liệu chính">

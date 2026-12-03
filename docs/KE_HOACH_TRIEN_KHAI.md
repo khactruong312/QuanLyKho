@@ -1,6 +1,6 @@
 # Kiểm tra hiện trạng và kế hoạch triển khai
 
-Ngày kiểm tra ban đầu: **11/11/2026** (Asia/Saigon). Đã triển khai chức năng giai đoạn 1–5 theo yêu cầu của người dùng. Ngày 01/12/2026 đã làm thêm [yêu cầu cấp phát](YEU_CAU_CAP_PHAT.md) , [kiểm kê](KIEM_KE_KHO.md) và [thẻ kho](THE_KHO.md) của giai đoạn 6, cùng [báo cáo nhập–xuất–tồn](BAO_CAO_NHAP_XUAT_TON.md) và [quét mã](QUET_MA.md) của giai đoạn 7; [trang tra cứu nhật ký](NHAT_KY_HOAT_DONG.md) và [lần sửa lỗi bảo mật đầu tiên](BAO_MAT.md) của giai đoạn 8. Chi tiết mới nhất ở [báo cáo giai đoạn 5](BAO_CAO_GIAI_DOAN_5.md); còn kiểm tra trực quan giao diện/bản in. Giai đoạn 7–8 chưa hoàn tất.
+Ngày kiểm tra ban đầu: **11/11/2026** (Asia/Saigon). Đã triển khai chức năng giai đoạn 1–5 theo yêu cầu của người dùng. Ngày 01/12/2026 đã làm thêm [yêu cầu cấp phát](YEU_CAU_CAP_PHAT.md) , [kiểm kê](KIEM_KE_KHO.md) và [thẻ kho](THE_KHO.md) của giai đoạn 6, cùng [báo cáo nhập–xuất–tồn](BAO_CAO_NHAP_XUAT_TON.md) và [quét mã](QUET_MA.md) của giai đoạn 7; [trang tra cứu nhật ký](NHAT_KY_HOAT_DONG.md) và [lần sửa lỗi bảo mật đầu tiên](BAO_MAT.md) và [script sao lưu, khôi phục](SAO_LUU_VA_KHOI_PHUC.md) của giai đoạn 8. Chi tiết mới nhất ở [báo cáo giai đoạn 5](BAO_CAO_GIAI_DOAN_5.md); còn kiểm tra trực quan giao diện/bản in. Giai đoạn 7–8 chưa hoàn tất.
 
 ## Hiện trạng trước thay đổi
 
