@@ -22,6 +22,7 @@ while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Q
 var root = directory?.FullName ?? throw new AuthTestFailure("Không tìm thấy dự án.");
 var configuration = new ConfigurationBuilder().AddUserSecrets<ApplicationDbContext>(true).AddEnvironmentVariables().Build();
 IsolatedDatabase? database = null;
+IsolatedDatabase? legacyDatabase = null;
 WebApplication? host = null;
 AppServer? server = null;
 var passed = 0; var failed = false;
@@ -410,6 +411,140 @@ try
         Assert(decisions.Count(result => result.Succeeded) == 1, "Duyệt/từ chối/hủy đồng thời không cho đúng một kết quả.");
     }
     Pass("Cấp phát: 5 vòng đồng thời lập phiếu, xác nhận (kể cả bấm hai lần) và duyệt/từ chối/hủy đều đúng");
+
+    // ----- Đóng yêu cầu xuất dở -----
+    await Receive(supplies[4].Id, 20);
+    var closeDepartment = new BoPhan { MaBoPhan = "BPD", TenBoPhan = "Bộ phận có yêu cầu bị đóng" };
+    await Db(async db => { db.Add(closeDepartment); await db.SaveChangesAsync(); });
+    var closeCreate = await Supply(s => s.CreateAsync(new SupplyRequestCreate { WarehouseId = kho.Id, DepartmentId = closeDepartment.Id, Reason = "Yêu cầu sẽ bị đóng",
+        Lines = [new() { ProductId = supplies[4].Id, Quantity = 10 }] }, default), admin2.Id, AppRoles.Admin);
+    Assert(closeCreate.Succeeded && (await ApproveAll(closeCreate.Id, admin.Id)).Succeeded, "Không tạo/duyệt được yêu cầu để đóng.");
+    var closeId = closeCreate.Id;
+    var closeCode = await Query(db => db.YeuCauCapPhats.Where(row => row.Id == closeId).Select(row => row.MaYeuCau).SingleAsync());
+    var partial = await SaveLinked(closeId, supplies[4].Id, 4, partner: closeDepartment.Id);
+    Assert(partial.Succeeded && (await ConfirmLinked(partial.Id)).Succeeded && await State(closeId) == (TrangThaiYeuCau.DangCapPhat, 4m), "Không xuất được một phần.");
+    Assert(!(await DeactivateDepartment(closeDepartment.Id)).Succeeded, "Ngừng được bộ phận còn yêu cầu đang cấp phát.");
+    var closeDraft = await SaveLinked(closeId, supplies[4].Id, 2, partner: closeDepartment.Id);
+    Assert(closeDraft.Succeeded, "Không lập được phiếu nháp.");
+    var blockedClose = await Supply(async s => await s.CloseAsync(closeId, await RequestVersion(closeId), "Hết hàng", default), admin.Id, AppRoles.Admin);
+    Assert(!blockedClose.Succeeded && blockedClose.Errors.Any(error => error.Contains("phiếu xuất nháp")), "Đóng được yêu cầu còn phiếu xuất nháp.");
+    var blockedPage = WebUtility.HtmlDecode((await a.PageAsync($"/SupplyRequests/Details/{closeId}")).Html);
+    Assert(blockedPage.Contains("thủ kho cần xác nhận hoặc hủy phiếu nháp trước") && !blockedPage.Contains("Đóng yêu cầu…"), "Trang chi tiết không nhắc phiếu nháp hoặc vẫn hiện nút đóng.");
+    Assert((await Run(async s => await s.CancelAsync(Kind.Issue, closeDraft.Id, await Version(Kind.Issue, closeDraft.Id), default), manager.Id, AppRoles.ThuKho)).Succeeded, "Không hủy được phiếu nháp.");
+    Pass("Đóng yêu cầu: không đóng khi còn phiếu xuất nháp, trang chi tiết nhắc thủ kho xử lý phiếu nháp");
+
+    var closeVersion = await RequestVersion(closeId);
+    foreach (var session in new[] { e, w })
+        Denied(await session.PostAsync($"/SupplyRequests/Close/{closeId}", new() { ["rowVersion"] = closeVersion, ["reason"] = "Thử" }, formPath: "/Account/ChangePassword"));
+    await Forbidden(() => Supply(s => s.CloseAsync(closeId, closeVersion, "Thử", default), manager.Id, AppRoles.Admin));
+    Assert((await a.PostAsync($"/SupplyRequests/Close/{closeId}", new() { ["rowVersion"] = closeVersion, ["reason"] = "Thử" }, antiforgery: false)).StatusCode == HttpStatusCode.BadRequest, "Thiếu CSRF vẫn đóng được.");
+    foreach (var (version, reason) in new (string?, string?)[] { (closeVersion, "   "), (closeVersion, null), (closeVersion, new string('a', 1001)), (null, "Thử"), ("AAAAAAAAAAA=", "Thử") })
+        Assert(!(await Supply(s => s.CloseAsync(closeId, version, reason, default), admin.Id, AppRoles.Admin)).Succeeded, "Đóng được với lý do hoặc phiên bản sai.");
+    foreach (var other in new[] { waitingId, rejectedId, cancelledId, requestId })
+        Assert((await Supply(async s => await s.CloseAsync(other, await RequestVersion(other), "Thử", default), admin.Id, AppRoles.Admin)).Conflict, "Đóng được yêu cầu chờ duyệt/từ chối/đã hủy/hoàn thành.");
+    Assert(await State(closeId) == (TrangThaiYeuCau.DangCapPhat, 4m) && await RequestVersion(closeId) == closeVersion, "Lần đóng lỗi vẫn thay đổi yêu cầu.");
+    Assert(!WebUtility.HtmlDecode((await w.PageAsync($"/SupplyRequests/Details/{closeId}")).Html).Contains("Đóng yêu cầu…")
+        && WebUtility.HtmlDecode((await a.PageAsync($"/SupplyRequests/Details/{closeId}")).Html).Contains("Đóng yêu cầu…"), "Nút đóng hiện sai vai trò.");
+    Pass("Đóng yêu cầu: chỉ Admin, có CSRF, bắt buộc lý do ≤ 1.000 ký tự, đúng phiên bản và chỉ khi đã duyệt/đang cấp phát");
+
+    response = await a.PostAsync($"/SupplyRequests/Close/{closeId}", new() { ["rowVersion"] = closeVersion, ["reason"] = "  <b>Hết hàng</b>, nhà cung cấp ngừng bán  " }, formPath: $"/SupplyRequests/Details/{closeId}");
+    Assert(Redirect(response), "Admin không đóng được yêu cầu qua HTTP.");
+    var closedRow = await Query(db => db.YeuCauCapPhats.AsNoTracking().SingleAsync(row => row.Id == closeId));
+    Assert(closedRow.TrangThai == TrangThaiYeuCau.DaDong && closedRow.NguoiDongId == admin.Id && closedRow.NgayDong >= closedRow.NgayDuyet
+        && closedRow.LyDoDong == "<b>Hết hàng</b>, nhà cung cấp ngừng bán" && closedRow.NguoiDuyetId == admin.Id
+        && await Query(db => db.ChiTietYeuCaus.AnyAsync(row => row.YeuCauCapPhatId == closeId && row.SoLuongDuyet == 10 && row.SoLuongDaCap == 4)), "Đóng yêu cầu lưu sai trạng thái, người, thời điểm, lý do hoặc số lượng.");
+    Assert(await Query(db => db.NhatKyHoatDongs.CountAsync(row => row.LoaiDoiTuong == "YeuCauCapPhat" && row.KhoaDoiTuong == closeId.ToString() && row.LoaiThaoTac == "Đóng yêu cầu" && row.NguoiThucHienId == admin.Id)) == 1, "Nhật ký đóng yêu cầu thiếu hoặc lặp.");
+    Assert(!(await SaveLinked(closeId, supplies[4].Id, 1, partner: closeDepartment.Id)).Succeeded && (await w.GetAsync($"/Issues/FromRequest/{closeId}")).StatusCode == HttpStatusCode.NotFound, "Vẫn xuất được cho yêu cầu đã đóng.");
+    Assert((await Supply(async s => await s.CloseAsync(closeId, await RequestVersion(closeId), "Lần hai", default), admin.Id, AppRoles.Admin)).Conflict, "Đóng lần hai không bị chặn.");
+    var closedHtml = (await a.PageAsync($"/SupplyRequests/Details/{closeId}")).Html;
+    var closedText = WebUtility.HtmlDecode(closedHtml);
+    Assert(closedText.Contains("Đã đóng") && closedText.Contains("Lý do đóng yêu cầu") && closedText.Contains("Không cấp") && closedText.Contains("<b>Hết hàng</b>, nhà cung cấp ngừng bán")
+        && !closedHtml.Contains("<b>H") && !closedText.Contains("Đóng yêu cầu…") && !closedText.Contains("Lập phiếu xuất kho"), "Trang yêu cầu đã đóng hiển thị sai hoặc không HTML encode lý do.");
+    Assert((await a.PageAsync("/SupplyRequests?status=6")).Html.Contains(closeCode) && (await e.GetAsync("/SupplyRequests?status=6")).StatusCode == HttpStatusCode.OK, "Lọc trạng thái Đã đóng sai.");
+    Assert((await DeactivateDepartment(closeDepartment.Id)).Succeeded, "Yêu cầu đã đóng vẫn chặn ngừng sử dụng bộ phận.");
+    Pass("Đóng yêu cầu: giữ số đã cấp, ghi người/thời điểm/lý do và nhật ký, không xuất thêm, không còn chặn ngừng sử dụng bộ phận");
+
+    var untouched = await ApprovedRequest(supplies[5].Id, 3);
+    Assert(!(await SetProductActive(supplies[5].Id, false)).Succeeded, "Ngừng được sản phẩm còn yêu cầu chờ xuất.");
+    Assert((await Supply(async s => await s.CloseAsync(untouched, await RequestVersion(untouched), "Bộ phận không cần nữa", default), admin.Id, AppRoles.Admin)).Succeeded
+        && await State(untouched) == (TrangThaiYeuCau.DaDong, 0m), "Không đóng được yêu cầu chưa xuất lần nào.");
+    Assert(WebUtility.HtmlDecode((await e.PageAsync($"/SupplyRequests/Details/{untouched}")).Html).Contains("Chưa xuất lần nào"), "Người yêu cầu không thấy yêu cầu đã đóng khi chưa xuất.");
+    Assert((await SetProductActive(supplies[5].Id, false)).Succeeded && (await SetProductActive(supplies[5].Id, true)).Succeeded, "Yêu cầu đã đóng vẫn chặn ngừng sử dụng sản phẩm.");
+    for (var round = 0; round < 3; round++)
+    {
+        var closeRaceId = await ApprovedRequest(supplies[4].Id, 2);
+        var closeRaceVersion = await RequestVersion(closeRaceId);
+        var race = await Task.WhenAll(Supply(s => s.CloseAsync(closeRaceId, closeRaceVersion, "Đóng đồng thời", default), admin.Id, AppRoles.Admin), SaveLinked(closeRaceId, supplies[4].Id, 1));
+        Assert(race.Count(result => result.Succeeded) == 1, "Đóng và lập phiếu nháp đồng thời không cho đúng một kết quả: " + string.Join("; ", race.SelectMany(result => result.Errors)));
+        var raceState = await Query(db => db.YeuCauCapPhats.Where(row => row.Id == closeRaceId).Select(row => row.TrangThai).SingleAsync());
+        var raceDrafts = await Query(db => db.PhieuXuats.CountAsync(row => row.YeuCauCapPhatId == closeRaceId && row.TrangThai == TrangThaiChungTu.Nhap));
+        Assert(raceState == TrangThaiYeuCau.DaDong ? raceDrafts == 0 : raceDrafts == 1, "Yêu cầu đã đóng vẫn còn phiếu nháp.");
+        if (raceDrafts == 1)
+        {
+            var leftover = race[1].Id;
+            Assert((await Run(async s => await s.CancelAsync(Kind.Issue, leftover, await Version(Kind.Issue, leftover), default), manager.Id, AppRoles.ThuKho)).Succeeded, "Không hủy được phiếu nháp còn lại.");
+        }
+    }
+    Pass("Đóng yêu cầu chưa xuất lần nào; không còn chặn ngừng sử dụng sản phẩm; đóng và lập phiếu đồng thời chỉ một bên thành công");
+
+    // ----- Lệnh cập nhật cấu trúc database mà script cài đặt gọi khi bản mới có migration -----
+    legacyDatabase = new IsolatedDatabase(configuration.GetConnectionString("DefaultConnection")!);
+    await legacyDatabase.CreateAsync();
+    var legacyOptions = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(legacyDatabase.ConnectionString).Options;
+    // Giống chuỗi kết nối của web (tài khoản SQL riêng): lệnh phải bỏ tài khoản này, dùng tài khoản Windows và không in mật khẩu.
+    var webStyle = legacyDatabase.ConnectionString + ";User ID=qlk_khong_ton_tai;Password=MatKhauGia_123";
+    var tool = await DatabaseTool(webStyle, "--update-database");
+    Assert(tool.ExitCode == 1 && tool.Output.Contains("chưa có migration nào") && !tool.Output.Contains("MatKhauGia"), "Lệnh cập nhật chạy trên database trống hoặc in mật khẩu: " + tool.Output);
+    var missingName = IsolatedDatabase.Prefix + "khongco_" + Guid.NewGuid().ToString("N");
+    var missing = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(legacyDatabase.ConnectionString) { InitialCatalog = missingName };
+    tool = await DatabaseTool(missing.ConnectionString, "--update-database");
+    Assert(tool.ExitCode == 1 && tool.Output.Contains("Không có database"), "Lệnh cập nhật không báo database không tồn tại: " + tool.Output);
+    Assert(await Query(db => db.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM sys.databases WHERE name = {missingName}").SingleAsync()) == 0, "Lệnh cập nhật tự tạo database mới.");
+    await using (var legacyDb = new ApplicationDbContext(legacyOptions))
+    {
+        Assert(await legacyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM sys.tables").SingleAsync() == 0, "Lệnh cập nhật tạo bảng trong database trống.");
+        await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(legacyDb).MigrateAsync("20261111173241_ProductMetadata");
+        await legacyDb.Database.ExecuteSqlRawAsync("""
+            INSERT dbo.AspNetUsers (Id, HoTen, DangHoatDong, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount) VALUES (N'nguoi-cu', N'Người dùng cũ', 1, 0, 0, 0, 0, 0);
+            INSERT dbo.Kho (MaKho, TenKho, DangHoatDong) VALUES (N'KC', N'Kho cũ', 1);
+            INSERT dbo.BoPhan (MaBoPhan, TenBoPhan, DangHoatDong) VALUES (N'BC', N'Bộ phận cũ', 1);
+            INSERT dbo.YeuCauCapPhat (MaYeuCau, KhoId, BoPhanId, NguoiYeuCauId, LyDoSuDung, TrangThai, NguoiDuyetId, NgayTao, NgayDuyet)
+            SELECT N'YC-CU', k.Id, b.Id, N'nguoi-cu', N'Dữ liệu có trước khi cập nhật', 3, N'nguoi-cu', '2026-11-20T01:00:00+00:00', '2026-11-20T02:00:00+00:00' FROM dbo.Kho k CROSS JOIN dbo.BoPhan b;
+            """);
+    }
+    tool = await DatabaseTool(webStyle, "--pending-migrations");
+    Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
+    await using (var legacyDb = new ApplicationDbContext(legacyOptions))
+        Assert(await legacyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.__EFMigrationsHistory").SingleAsync() == 2, "Lệnh chỉ xem lại thay đổi database.");
+    tool = await DatabaseTool(webStyle, "--update-database");
+    Assert(tool.ExitCode == 0 && tool.Output.Contains("Đã cập nhật cấu trúc database (1 migration)"), "Cập nhật cấu trúc thất bại: " + tool.Output);
+    tool = await DatabaseTool(webStyle, "--pending-migrations");
+    Assert(tool.ExitCode == 0 && tool.Output.Contains("đã đúng với bản web này"), "Sau khi cập nhật vẫn còn migration: " + tool.Output);
+    await using (var legacyDb = new ApplicationDbContext(legacyOptions))
+    {
+        var old = await legacyDb.YeuCauCapPhats.AsNoTracking().SingleAsync();
+        Assert(!(await legacyDb.Database.GetPendingMigrationsAsync()).Any() && old.MaYeuCau == "YC-CU" && old.TrangThai == TrangThaiYeuCau.DangCapPhat
+            && old.NguoiDongId == null && old.NgayDong == null && old.LyDoDong == null, "Cập nhật làm đổi dữ liệu cũ.");
+        foreach (var bad in new[]
+        {
+            "UPDATE dbo.YeuCauCapPhat SET TrangThai = 6",
+            "UPDATE dbo.YeuCauCapPhat SET TrangThai = 6, NguoiDongId = N'nguoi-cu', NgayDong = '2026-11-20T01:30:00+00:00', LyDoDong = N'Đóng trước lúc duyệt'",
+            "UPDATE dbo.YeuCauCapPhat SET TrangThai = 6, NguoiDongId = N'nguoi-cu', NgayDong = '2026-11-21T00:00:00+00:00', LyDoDong = N'   '",
+            "UPDATE dbo.YeuCauCapPhat SET LyDoDong = N'Yêu cầu chưa đóng'",
+            "UPDATE dbo.YeuCauCapPhat SET TrangThai = 7"
+        })
+        {
+            var rejected = false;
+            try { await legacyDb.Database.ExecuteSqlRawAsync(bad); } catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 547) { rejected = true; }
+            Assert(rejected, "SQL nhận trạng thái đóng sai: " + bad);
+        }
+        Assert(await legacyDb.Database.ExecuteSqlRawAsync("UPDATE dbo.YeuCauCapPhat SET TrangThai = 6, NguoiDongId = N'nguoi-cu', NgayDong = '2026-11-21T00:00:00+00:00', LyDoDong = N'Hết hàng'") == 1, "SQL từ chối yêu cầu đóng hợp lệ.");
+        await legacyDb.Database.ExecuteSqlRawAsync("INSERT dbo.__EFMigrationsHistory (MigrationId, ProductVersion) VALUES (N'29991231000000_BanMoiHon', N'10.0.15')");
+    }
+    tool = await DatabaseTool(webStyle, "--update-database");
+    Assert(tool.ExitCode == 1 && tool.Output.Contains("bản web mới hơn"), "Lệnh cập nhật chạy trên database của bản web mới hơn: " + tool.Output);
+    await legacyDatabase.DropAsync(); legacyDatabase = null;
+    Pass("Cập nhật cấu trúc database: dùng tài khoản Windows, không tạo/sửa database lạ hoặc mới hơn, chỉ xem thì không ghi, giữ dữ liệu cũ, SQL ràng buộc trạng thái Đã đóng");
 
     await Db(async db =>
     {
@@ -1301,6 +1436,7 @@ finally
 {
     if (server is not null) await server.DisposeAsync();
     if (host is not null) await host.DisposeAsync();
+    if (legacyDatabase is not null) { try { await legacyDatabase.DropAsync(); } catch { failed = true; Console.Error.WriteLine("FAIL Dọn database: " + legacyDatabase.Name); } }
     if (database is not null) { try { await database.DropAsync(); Console.WriteLine("PASS Đã dọn đúng database tạm."); } catch { failed = true; Console.Error.WriteLine("FAIL Dọn database: " + database.Name); } }
 }
 return failed ? 1 : 0;
@@ -1361,6 +1497,41 @@ async Task<CatalogResult> SaveLinked(int request, int product, decimal quantity,
     return await Run(s => s.SaveAsync(Kind.Issue, draft, default), actorId ?? keeperId, role);
 }
 async Task<CatalogResult> ConfirmLinked(int id) { var version = await Version(Kind.Issue, id); return await Run(s => s.ConfirmAsync(Kind.Issue, id, version, default), keeperId, AppRoles.ThuKho); }
+async Task<CatalogResult> DeactivateDepartment(int id)
+{
+    await using var scope = host!.Services.CreateAsyncScope();
+    scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(actor, AppRoles.Admin);
+    var catalogs = scope.ServiceProvider.GetRequiredService<MasterCatalogService>();
+    var model = await catalogs.EditorAsync(CatalogKind.Departments, id, default) ?? throw new AuthTestFailure("Không mở được bộ phận.");
+    model.Active = false;
+    return await catalogs.SaveAsync(CatalogKind.Departments, model, default);
+}
+async Task<CatalogResult> SetProductActive(int id, bool active)
+{
+    await using var scope = host!.Services.CreateAsyncScope();
+    scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(actor, AppRoles.Admin);
+    var version = Convert.ToBase64String(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().SanPhams.Where(row => row.Id == id).Select(row => row.RowVersion).SingleAsync());
+    return await scope.ServiceProvider.GetRequiredService<ProductCatalogService>().SetActiveAsync(id, active, version, default);
+}
+// Chạy lệnh --pending-migrations / --update-database của bản web đã build, như script cài đặt gọi.
+async Task<(int ExitCode, string Output)> DatabaseTool(string connection, string command)
+{
+    var dll = Path.Combine(root, "bin", "Release", "net10.0", "QuanLyKhoKCN.dll");
+    var start = new System.Diagnostics.ProcessStartInfo("dotnet")
+    {
+        WorkingDirectory = Path.GetDirectoryName(dll)!, UseShellExecute = false, CreateNoWindow = true,
+        RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8
+    };
+    start.ArgumentList.Add(dll); start.ArgumentList.Add(command);
+    start.Environment["ConnectionStrings__DefaultConnection"] = connection;
+    start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production"; start.Environment["DOTNET_ENVIRONMENT"] = "Production";
+    using var process = System.Diagnostics.Process.Start(start) ?? throw new AuthTestFailure("Không chạy được lệnh cập nhật database.");
+    var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
+    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+    try { await process.WaitForExitAsync(timeout.Token); }
+    catch (OperationCanceledException) { process.Kill(true); throw new AuthTestFailure("Lệnh cập nhật database chạy quá 2 phút."); }
+    return (process.ExitCode, await output + await error);
+}
 async Task<(TrangThaiYeuCau, decimal)> State(int id) => (await Query(db => db.YeuCauCapPhats.Where(row => row.Id == id).Select(row => row.TrangThai).SingleAsync()), await Query(db => db.ChiTietYeuCaus.Where(row => row.YeuCauCapPhatId == id).SumAsync(row => row.SoLuongDaCap)));
 async Task<T> Count<T>(Func<StockCountService, Task<T>> action, string userId, string role)
 {

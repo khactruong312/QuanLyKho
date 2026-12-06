@@ -2,7 +2,7 @@
 
 Hệ thống quản lý kho vật tư – sản phẩm khu công nghiệp, phát triển trên dự án ASP.NET Core MVC hiện có.
 
-**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát**, **kiểm kê** và **thẻ kho**; giai đoạn 7 đã có **báo cáo nhập–xuất–tồn** và **quét mã trong phiếu** (cần thử với máy quét thật); giai đoạn 8 đã có **trang tra cứu nhật ký** và lần **kiểm tra, sửa lỗi bảo mật** đầu tiên và **script sao lưu tự động** (chưa cài lịch vì chưa có ổ ngoài); xem [việc bắt buộc trước khi triển khai](docs/BAO_MAT.md). Schema gồm migration ban đầu và ProductMetadata; giai đoạn 6 không cần migration mới. Ngày 01/12/2026: ngày 02/12/2026: tổng cộng 129 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký/sao lưu 61, danh mục 34, Identity 34).
+**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát** (Admin đóng được yêu cầu chưa xuất đủ), **kiểm kê** và **thẻ kho**; giai đoạn 7 đã có **báo cáo nhập–xuất–tồn** và **quét mã trong phiếu** (cần thử với máy quét thật); giai đoạn 8 đã có **trang tra cứu nhật ký**, lần **kiểm tra, sửa lỗi bảo mật** đầu tiên và **script sao lưu tự động**; ngoài ra có [nhập sản phẩm và tồn đầu kỳ từ Excel](docs/NHAP_EXCEL.md). Xem [việc bắt buộc trước khi triển khai](docs/BAO_MAT.md). Schema gồm migration ban đầu, ProductMetadata và SupplyRequestClose (06/12/2026). Ngày 06/12/2026: tổng cộng 141 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký/sao lưu/nhập Excel 72, danh mục 34, Identity 35).
 
 ## Môi trường
 

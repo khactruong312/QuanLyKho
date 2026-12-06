@@ -6,15 +6,17 @@ using System.Globalization;
 
 const string checkDatabaseArgument = "--check-database";
 const string initializeIdentityArgument = "--initialize-identity";
-var checkDatabase = args.Contains(checkDatabaseArgument, StringComparer.OrdinalIgnoreCase);
 const string resetPasswordArgument = "--reset-password";
+const string pendingMigrationsArgument = "--pending-migrations";
+const string updateDatabaseArgument = "--update-database";
+string[] commandArguments = [checkDatabaseArgument, initializeIdentityArgument, resetPasswordArgument, pendingMigrationsArgument, updateDatabaseArgument];
+var checkDatabase = args.Contains(checkDatabaseArgument, StringComparer.OrdinalIgnoreCase);
 var initializeIdentity = args.Contains(initializeIdentityArgument, StringComparer.OrdinalIgnoreCase);
 var resetPassword = args.Contains(resetPasswordArgument, StringComparer.OrdinalIgnoreCase);
+var pendingMigrations = args.Contains(pendingMigrationsArgument, StringComparer.OrdinalIgnoreCase);
+var updateDatabase = args.Contains(updateDatabaseArgument, StringComparer.OrdinalIgnoreCase);
 DotEnv.Load(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
-var builder = WebApplication.CreateBuilder(
-    args.Where(argument => !string.Equals(argument, checkDatabaseArgument, StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(argument, initializeIdentityArgument, StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(argument, resetPasswordArgument, StringComparison.OrdinalIgnoreCase)).ToArray());
+var builder = WebApplication.CreateBuilder(args.Where(argument => !commandArguments.Contains(argument, StringComparer.OrdinalIgnoreCase)).ToArray());
 
 if (initializeIdentity || resetPassword)
 {
@@ -26,6 +28,13 @@ if (initializeIdentity || resetPassword)
 if (checkDatabase)
 {
     Environment.ExitCode = await SqlServerConnectionCheck.RunAsync(builder.Configuration, Console.Out);
+    return;
+}
+
+if (pendingMigrations || updateDatabase)
+{
+    Console.OutputEncoding = System.Text.Encoding.UTF8;
+    Environment.ExitCode = await DatabaseUpdateTool.RunAsync(builder.Configuration, apply: updateDatabase, Console.Out);
     return;
 }
 

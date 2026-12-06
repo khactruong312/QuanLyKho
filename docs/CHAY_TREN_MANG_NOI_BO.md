@@ -1,12 +1,12 @@
 # Chạy web trên máy này cho các máy trong mạng nội bộ
 
-Ngày cập nhật: **03/12/2026** (Asia/Saigon). Các script nằm trong `scripts/lan`. Chúng chạy bằng Windows PowerShell 5.1.
+Ngày cập nhật: **06/12/2026** (Asia/Saigon). Các script nằm trong `scripts/lan`. Chúng chạy bằng Windows PowerShell 5.1.
 
 Sau khi cài, các máy tính và điện thoại **cùng Wi-Fi/mạng LAN** mở web tại `https://<IP máy này>:8443`, ví dụ `https://192.168.1.15:8443`. Web **không** mở được từ Internet.
 
 ## Trước khi cài
 
-- Script không sửa database. Nhưng khi đã cho người khác nhập liệu, **phải có lịch sao lưu ra ổ ngoài** ([hướng dẫn](SAO_LUU_VA_KHOI_PHUC.md)).
+- Script chỉ sửa **cấu trúc** database khi bản web mới cần (xem bảng dưới), và luôn sao lưu trước. Khi đã cho người khác nhập liệu, **phải có lịch sao lưu ra ổ ngoài** ([hướng dẫn](SAO_LUU_VA_KHOI_PHUC.md)).
 - Máy chạy web được cắm sạc và kết nối vào **mạng của văn phòng/kho**. Không cài khi đang dùng Wi-Fi công cộng: script sẽ đánh dấu mạng đang dùng là mạng tin cậy (Private).
 - Cài bằng **chính tài khoản Windows sẽ chạy web hằng ngày**. Web chạy khi tài khoản đó đăng nhập Windows.
 
@@ -27,6 +27,7 @@ Script làm các việc sau:
 | Việc | Chi tiết |
 |---|---|
 | Đóng gói web | Đặt vào `C:\QuanLyKhoKCN\app`, chế độ **Production**. Lần đầu, ảnh sản phẩm của dự án được **chép** sang. Bản trong dự án vẫn giữ. |
+| Cấu trúc database | Chỉ khi bản mới cần cập nhật cấu trúc (migration): **sao lưu** database và ảnh trước (giống lịch sao lưu hằng ngày, có khôi phục thử), rồi mới cập nhật, trước khi thay web. Sao lưu hoặc cập nhật lỗi thì script dừng, web cũ vẫn chạy. |
 | Chứng chỉ HTTPS | Cấp cho IP và tên máy, thời hạn khoảng 2 năm. Khóa của chứng chỉ gốc bị xóa ngay sau khi ký (xem [Bảo mật](#bảo-mật)). |
 | Tường lửa | Mở **một cổng TCP 8443**, chỉ cho máy cùng mạng con, chỉ khi mạng là Private. |
 | Loại mạng | Đổi mạng đang dùng từ Public sang **Private**. Bỏ qua bằng `-KeepNetworkProfile`. |
@@ -45,6 +46,7 @@ Tùy chọn khác:
 |---|---|
 | `-Port 9443` | Đổi cổng |
 | `-RenewCertificate` | Tạo chứng chỉ mới |
+| `-BackupDestination E:\QuanLyKhoKCN-SaoLuu` | Thư mục sao lưu trước khi cập nhật cấu trúc database. Mặc định lấy từ lịch sao lưu hằng ngày đã cài. |
 | `-Remove` | Gỡ tác vụ, quy tắc tường lửa và chứng chỉ. Thư mục `C:\QuanLyKhoKCN` (có dữ liệu) được giữ. |
 
 ## Giữ IP cố định
@@ -137,7 +139,7 @@ powershell -ExecutionPolicy Bypass -File scripts\sql\Set-WebSqlLogin.ps1
 
 **Quay lại dùng tài khoản Windows:** chạy script trên kèm `-Rollback`.
 
-**Cập nhật cấu trúc database (migration):** vẫn phải chạy bằng tài khoản quản trị, ví dụ `dotnet ef database update` trong dự án. Tài khoản của web không có quyền làm việc này.
+**Cập nhật cấu trúc database (migration):** tài khoản SQL của web không có quyền làm việc này. `Install-LanHosting.ps1` tự làm, sau khi sao lưu, bằng tài khoản Windows đang chạy script (quản trị SQL). Lệnh bên trong là `dotnet QuanLyKhoKCN.dll --pending-migrations` (chỉ xem) và `--update-database` (áp dụng). Lệnh không tạo database mới và không chạy trên database đã được bản web mới hơn cập nhật.
 
 **Lưu ý:** web vẫn chạy bằng tài khoản Windows `PC`, và tài khoản này là quản trị SQL. Tài khoản SQL riêng chặn được lỗi trong code web và lỗi kiểu SQL injection. Nhưng nếu kẻ xấu chạy được chương trình trên máy, họ vẫn có quyền của `PC`. Muốn chặn cả trường hợp đó thì phải chạy web bằng một tài khoản Windows riêng không có quyền quản trị.
 

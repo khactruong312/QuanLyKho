@@ -6,6 +6,9 @@ Cài (hoặc cập nhật) web QuanLyKhoKCN chạy trên máy này cho các máy
 Phải chạy trong PowerShell "Run as administrator" bằng chính tài khoản Windows sẽ chạy web. Các bước:
  1. Đóng gói web từ mã nguồn hiện tại vào <InstallRoot>\app (chế độ Production). App_Data (ảnh, khóa) không bị thay.
     Lần cài đầu, ảnh sản phẩm trong App_Data của dự án được CHÉP sang (không xóa bản trong dự án).
+    Nếu bản mới cần cập nhật cấu trúc database (migration): sao lưu database trước (như lịch sao lưu hằng ngày,
+    có khôi phục thử), rồi mới cập nhật, trước khi thay bản web. Sao lưu hoặc cập nhật lỗi thì dừng, web cũ vẫn chạy.
+    Thư mục sao lưu lấy từ lịch sao lưu đã cài, hoặc truyền -BackupDestination.
  2. Tạo chứng chỉ HTTPS cho IP và tên máy (nếu chưa có hoặc sắp hết hạn), tin cậy trên máy này,
     và xuất chứng chỉ gốc ra <InstallRoot>\chung-chi\QuanLyKhoKCN-CA.cer để cài trên các máy khác.
  3. Ghi appsettings.Production.json: cổng HTTPS, AllowedHosts, chuỗi kết nối database (lấy từ .env của dự án).
@@ -25,6 +28,8 @@ param(
     [string]$SourceRoot,
     [string]$ConnectionString,
     [string]$TaskName = 'QuanLyKhoKCN - Web',
+    [string]$BackupDestination,
+    [string]$BackupTaskName = 'QuanLyKhoKCN - Sao luu hang ngay',
     [switch]$RenewCertificate,
     [switch]$KeepNetworkProfile,
     [switch]$SkipPowerSettings,
@@ -34,9 +39,40 @@ $ErrorActionPreference = 'Stop'
 if (-not $SourceRoot) { $SourceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 Import-Module (Join-Path $PSScriptRoot 'LanChung.psm1') -Force
 # PowerShell 5.1 coi mọi dòng stderr của chương trình ngoài là lỗi khi ErrorAction = Stop; chỉ xét mã thoát.
+# Khối lệnh chạy trong phạm vi của hàm này: trong khối lệnh, $Command và $saved là biến của Invoke-Native, không phải của nơi gọi.
 function Invoke-Native([scriptblock]$Command) {
     $saved = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try { & $Command } finally { $ErrorActionPreference = $saved }
+}
+# Chạy lệnh kiểm tra/cập nhật cấu trúc database của bản web mới (QuanLyKhoKCN.dll --pending-migrations | --update-database).
+# Lệnh tự đăng nhập SQL bằng tài khoản Windows này, nên chuỗi kết nối của web chỉ dùng để biết máy chủ và database.
+function Invoke-DatabaseTool([string]$Folder, [string]$ConnectionString, [string]$Argument) {
+    $saved = @{ Connection = $env:ConnectionStrings__DefaultConnection; Environment = $env:ASPNETCORE_ENVIRONMENT; Encoding = [Console]::OutputEncoding }
+    $env:ConnectionStrings__DefaultConnection = $ConnectionString
+    $env:ASPNETCORE_ENVIRONMENT = 'Production'
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    # Như Invoke-Native nhưng gọi trực tiếp: biến này chỉ có hiệu lực trong hàm.
+    $ErrorActionPreference = 'Continue'
+    # Chạy trong thư mục bản mới để không đọc nhầm .env hay cấu hình của nơi khác.
+    Push-Location -LiteralPath $Folder
+    try {
+        & dotnet (Join-Path $Folder 'QuanLyKhoKCN.dll') $Argument | Out-Host
+        return $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+        $env:ConnectionStrings__DefaultConnection = $saved.Connection
+        $env:ASPNETCORE_ENVIRONMENT = $saved.Environment
+        [Console]::OutputEncoding = $saved.Encoding
+    }
+}
+function Get-SqlTarget([string]$ConnectionString) {
+    $settings = New-Object System.Data.Common.DbConnectionStringBuilder
+    $settings.set_ConnectionString($ConnectionString)
+    $server = @('Server', 'Data Source', 'Address', 'Addr', 'Network Address') | Where-Object { $settings.ContainsKey($_) } | ForEach-Object { [string]$settings[$_] } | Select-Object -First 1
+    $database = @('Database', 'Initial Catalog') | Where-Object { $settings.ContainsKey($_) } | ForEach-Object { [string]$settings[$_] } | Select-Object -First 1
+    if (-not $server -or -not $database) { throw 'Chuỗi kết nối database thiếu tên máy chủ hoặc tên database.' }
+    return [pscustomobject]@{ Server = $server; Database = $database }
 }
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -93,10 +129,36 @@ try {
     Invoke-Native { & dotnet publish (Join-Path $SourceRoot 'QuanLyKhoKCN.csproj') -c Release -o $staging --nologo 2>&1 | Out-Host }
     if ($LASTEXITCODE -ne 0) { throw 'Đóng gói web thất bại; web đang chạy không bị thay đổi.' }
 
-    Write-Host '== 3. Thay bản web'
+    Write-Host '== 3. Cấu trúc database'
+    $check = Invoke-DatabaseTool -Folder $staging -ConnectionString $ConnectionString -Argument '--pending-migrations'
+    if ($check -eq 2) {
+        # Cập nhật trước khi thay web: các thay đổi chỉ thêm cột/ràng buộc nên web cũ vẫn chạy được trên cấu trúc mới.
+        $backupTask = Get-ScheduledTask -TaskName $BackupTaskName -ErrorAction SilentlyContinue
+        $backupArguments = if ($backupTask) { [string]$backupTask.Actions[0].Arguments } else { '' }
+        if (-not $BackupDestination -and $backupArguments -match '-Destination\s+"([^"]+)"') { $BackupDestination = $Matches[1] }
+        if (-not $BackupDestination) {
+            throw "Bản mới cần cập nhật cấu trúc database và phải sao lưu trước, nhưng chưa có lịch sao lưu '$BackupTaskName'. Chạy lại với -BackupDestination <thư mục sao lưu>. Web đang chạy không bị thay đổi."
+        }
+        $contentRoot = if ($backupArguments -match '-ContentRoot\s+"([^"]+)"') { $Matches[1] } elseif (Test-Path -LiteralPath (Join-Path $app 'App_Data')) { $app } else { $SourceRoot }
+        $target = Get-SqlTarget $ConnectionString
+        Write-Host "Sao lưu database $($target.Database) và $contentRoot\App_Data vào $BackupDestination trước khi cập nhật..."
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $SourceRoot 'scripts\backup\Backup-QuanLyKhoKCN.ps1') `
+            -Destination $BackupDestination -ContentRoot $contentRoot -Server $target.Server -Database $target.Database
+        if ($LASTEXITCODE -ne 0) {
+            throw "Sao lưu thất bại (mã $LASTEXITCODE) nên chưa cập nhật cấu trúc database. Web đang chạy không bị thay đổi. Xem log trong $BackupDestination\logs."
+        }
+        Write-Host 'Sao lưu xong. Cập nhật cấu trúc database...'
+        $check = Invoke-DatabaseTool -Folder $staging -ConnectionString $ConnectionString -Argument '--update-database'
+        if ($check -ne 0) {
+            throw "Cập nhật cấu trúc database thất bại. Web đang chạy không bị thay đổi. Bản sao lưu vừa tạo nằm trong $BackupDestination."
+        }
+    }
+    elseif ($check -ne 0) { throw 'Không kiểm tra được cấu trúc database (xem dòng LỖI ở trên). Web đang chạy không bị thay đổi.' }
+
+    Write-Host '== 4. Thay bản web'
     Stop-QuanLyKhoWeb -InstallRoot $InstallRoot -TaskName $TaskName
     New-Item -ItemType Directory -Force -Path $app | Out-Null
-    # /XD App_Data: không xóa ảnh, khóa, trạng thái sao lưu. appsettings.Production.json được ghi lại ở bước 5.
+    # /XD App_Data: không xóa ảnh, khóa, trạng thái sao lưu. appsettings.Production.json được ghi lại ở bước 6.
     & robocopy.exe $staging $app /MIR /XD App_Data /XF appsettings.Production.json /R:3 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Chép bản web thất bại (robocopy $LASTEXITCODE)." }
     Remove-Item -LiteralPath $staging -Recurse -Force
@@ -110,7 +172,7 @@ try {
     }
     Copy-Item -Path (Join-Path $PSScriptRoot 'LanChung.psm1'), (Join-Path $PSScriptRoot 'Start-QuanLyKhoKCN.ps1'), (Join-Path $PSScriptRoot 'Stop-QuanLyKhoKCN.ps1') -Destination $InstallRoot -Force
 
-    Write-Host '== 4. Chứng chỉ HTTPS'
+    Write-Host '== 5. Chứng chỉ HTTPS'
     $ips = @($lan.IPAddress, '127.0.0.1')
     $names = @($HostName, 'localhost')
     $current = Get-LanServerCertificate | Select-Object -First 1
@@ -125,11 +187,11 @@ try {
     }
     else { Write-Host "Giữ chứng chỉ hiện có, hạn đến $($current.NotAfter.ToString('dd/MM/yyyy')). Các máy đã cài chứng chỉ gốc không cần cài lại." }
 
-    Write-Host '== 5. Cấu hình web'
+    Write-Host '== 6. Cấu hình web'
     $hosts = @($lan.IPAddress, $HostName, 'localhost', '127.0.0.1') | Select-Object -Unique
     Write-WebSettings -Path (Join-Path $app 'appsettings.Production.json') -ConnectionString $ConnectionString -AllowedHosts $hosts -Port $Port
 
-    Write-Host '== 6. Tường lửa và mạng'
+    Write-Host '== 7. Tường lửa và mạng'
     Get-NetFirewallRule -Group $firewallGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     New-NetFirewallRule -DisplayName "QuanLyKhoKCN HTTPS $Port (mạng nội bộ)" -Group $firewallGroup -Direction Inbound -Action Allow `
         -Protocol TCP -LocalPort $Port -RemoteAddress LocalSubnet -Profile Private -Program (Get-Command dotnet.exe).Source | Out-Null
@@ -148,7 +210,7 @@ try {
         Write-Host 'Khi cắm sạc: không ngủ, không ngủ đông, gập màn hình không làm gì. Khi chạy pin: giữ nguyên.'
     }
 
-    Write-Host '== 7. Tự chạy web khi đăng nhập Windows'
+    Write-Host '== 8. Tự chạy web khi đăng nhập Windows'
     $launcher = Join-Path $InstallRoot 'Start-QuanLyKhoKCN.ps1'
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $InstallRoot `
         -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$launcher`""

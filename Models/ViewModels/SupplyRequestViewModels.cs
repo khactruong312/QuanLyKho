@@ -13,14 +13,14 @@ public static class SupplyLabels
     {
         TrangThaiYeuCau.ChoDuyet => "Chờ duyệt", TrangThaiYeuCau.DaDuyet => "Chờ xuất kho", TrangThaiYeuCau.TuChoi => "Từ chối",
         TrangThaiYeuCau.DangCapPhat => "Đang cấp phát", TrangThaiYeuCau.HoanThanh => "Hoàn thành", TrangThaiYeuCau.DaHuy => "Đã hủy",
-        _ => "Không hợp lệ"
+        TrangThaiYeuCau.DaDong => "Đã đóng", _ => "Không hợp lệ"
     };
     /// <summary>Rút gọn phần định danh dài để dễ đọc; mã đầy đủ vẫn có trong tooltip và trang chi tiết.</summary>
     public static string ShortCode(string code) => code.Length > 20 ? code[..20].ToUpperInvariant() : code;
     public static string Css(TrangThaiYeuCau status) => status switch
     {
         TrangThaiYeuCau.ChoDuyet => "pending", TrangThaiYeuCau.DaDuyet => "approved", TrangThaiYeuCau.DangCapPhat => "issuing",
-        TrangThaiYeuCau.HoanThanh => "done", TrangThaiYeuCau.TuChoi => "rejected", _ => "cancelled"
+        TrangThaiYeuCau.HoanThanh => "done", TrangThaiYeuCau.TuChoi => "rejected", TrangThaiYeuCau.DaDong => "closed", _ => "cancelled"
     };
 }
 public sealed class SupplyLineInput
@@ -117,12 +117,19 @@ public sealed class SupplyRequestDetails
     public string? RejectReason { get; init; }
     public string? Approver { get; init; }
     public DateTimeOffset? ApprovedAt { get; init; }
+    public string? CloseReason { get; init; }
+    public string? Closer { get; init; }
+    public DateTimeOffset? ClosedAt { get; init; }
     public IReadOnlyList<SupplyRequestLine> Lines { get; init; } = [];
     public IReadOnlyList<SupplyIssueRow> Issues { get; init; } = [];
     public IReadOnlyList<WarehouseDocumentEvent> Events { get; init; } = [];
     public bool CanApprove { get; init; }
     public bool CanCancel { get; init; }
     public bool CanIssue { get; init; }
+    /// <summary>Admin đóng được yêu cầu đã duyệt mà chưa xuất đủ, khi không còn phiếu xuất nháp.</summary>
+    public bool CanClose { get; init; }
+    /// <summary>Admin muốn đóng nhưng yêu cầu còn phiếu xuất nháp.</summary>
+    public bool CloseBlockedByDrafts { get; init; }
     public bool CanOpenIssues { get; init; }
     /// <summary>Admin đang xem yêu cầu do chính mình tạo nên không được tự duyệt.</summary>
     public bool OwnPendingForAdmin { get; init; }

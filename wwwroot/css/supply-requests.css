@@ -13,6 +13,7 @@
 .supply-done { --tone: #166534; --tone-bg: #dcfce7; }
 .supply-rejected { --tone: #93000a; --tone-bg: #ffdad6; }
 .supply-cancelled { --tone: #444651; --tone-bg: #e6eeff; }
+.supply-closed { --tone: #334155; --tone-bg: #e2e8f0; }
 
 .supply-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .supply-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 16px; border-radius: 12px; color: var(--on-surface); background: var(--surface-container-lowest); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); text-decoration: none; }
@@ -52,6 +53,7 @@ a.supply-code:hover { text-decoration: underline; }
 .supply-section { padding: 14px 16px; border-top: 1px solid var(--surface-container); }
 .supply-section h3 { margin: 0 0 8px; color: var(--on-surface); font-size: 14px; font-weight: 700; }
 .supply-reject { color: #93000a; background: rgb(255 218 214 / 40%); }
+.supply-closed-reason { color: #334155; background: rgb(226 232 240 / 50%); }
 .supply-steps, .supply-items, .supply-issues, .supply-history ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .supply-steps li { display: flex; gap: 10px; }
 .supply-steps li > span:last-child { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
@@ -83,6 +85,7 @@ a.supply-code:hover { text-decoration: underline; }
 .supply-reject-box summary::-webkit-details-marker { display: none; }
 .supply-reject-box form { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
 .supply-reject-box .form-label { margin: 0; }
+.supply-box-note { margin: 0; color: var(--on-surface-variant); font-size: 12px; }
 .supply-history summary { font-size: 13px; font-weight: 600; cursor: pointer; }
 .supply-history ul { margin-top: 10px; }
 

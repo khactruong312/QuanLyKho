@@ -1438,6 +1438,10 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.Property<int>("KhoId")
                         .HasColumnType("int");
 
+                    b.Property<string>("LyDoDong")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("LyDoSuDung")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -1453,6 +1457,10 @@ namespace QuanLyKhoKCN.Data.Migrations
                         .HasColumnType("nvarchar(50)")
                         .UseCollation("Vietnamese_100_CI_AS");
 
+                    b.Property<DateTimeOffset?>("NgayDong")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
+
                     b.Property<DateTimeOffset?>("NgayDuyet")
                         .HasPrecision(3)
                         .HasColumnType("datetimeoffset(3)");
@@ -1462,6 +1470,10 @@ namespace QuanLyKhoKCN.Data.Migrations
                         .HasPrecision(3)
                         .HasColumnType("datetimeoffset(3)")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("NguoiDongId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<string>("NguoiDuyetId")
                         .HasMaxLength(128)
@@ -1490,6 +1502,8 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.HasIndex("MaYeuCau")
                         .IsUnique();
 
+                    b.HasIndex("NguoiDongId");
+
                     b.HasIndex("NguoiDuyetId");
 
                     b.HasIndex("NguoiYeuCauId", "NgayTao");
@@ -1498,13 +1512,15 @@ namespace QuanLyKhoKCN.Data.Migrations
 
                     b.ToTable("YeuCauCapPhat", null, t =>
                         {
-                            t.HasCheckConstraint("CK_YeuCauCapPhat_Duyet", "([TrangThai] IN (0, 5) AND [NguoiDuyetId] IS NULL AND [NgayDuyet] IS NULL) OR ([TrangThai] IN (1, 2, 3, 4) AND [NguoiDuyetId] IS NOT NULL AND [NgayDuyet] IS NOT NULL AND [NgayDuyet] >= [NgayTao])");
+                            t.HasCheckConstraint("CK_YeuCauCapPhat_Dong", "([TrangThai] = 6 AND [NguoiDongId] IS NOT NULL AND [NgayDong] IS NOT NULL AND [NgayDong] >= [NgayDuyet] AND [LyDoDong] IS NOT NULL AND LEN(LTRIM(RTRIM([LyDoDong]))) > 0) OR ([TrangThai] <> 6 AND [NguoiDongId] IS NULL AND [NgayDong] IS NULL AND [LyDoDong] IS NULL)");
+
+                            t.HasCheckConstraint("CK_YeuCauCapPhat_Duyet", "([TrangThai] IN (0, 5) AND [NguoiDuyetId] IS NULL AND [NgayDuyet] IS NULL) OR ([TrangThai] IN (1, 2, 3, 4, 6) AND [NguoiDuyetId] IS NOT NULL AND [NgayDuyet] IS NOT NULL AND [NgayDuyet] >= [NgayTao])");
 
                             t.HasCheckConstraint("CK_YeuCauCapPhat_LyDo", "LEN(LTRIM(RTRIM([LyDoSuDung]))) > 0");
 
                             t.HasCheckConstraint("CK_YeuCauCapPhat_MaYeuCau_NotBlank", "LEN(LTRIM(RTRIM([MaYeuCau]))) > 0");
 
-                            t.HasCheckConstraint("CK_YeuCauCapPhat_TrangThai", "[TrangThai] IN (0, 1, 2, 3, 4, 5)");
+                            t.HasCheckConstraint("CK_YeuCauCapPhat_TrangThai", "[TrangThai] IN (0, 1, 2, 3, 4, 5, 6)");
 
                             t.HasCheckConstraint("CK_YeuCauCapPhat_TuChoi", "[TrangThai] <> 2 OR ([LyDoTuChoi] IS NOT NULL AND LEN(LTRIM(RTRIM([LyDoTuChoi]))) > 0)");
                         });
@@ -1915,6 +1931,11 @@ namespace QuanLyKhoKCN.Data.Migrations
                         .HasForeignKey("KhoId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("NguoiDongId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("QuanLyKhoKCN.Models.Entities.ApplicationUser", null)
                         .WithMany()

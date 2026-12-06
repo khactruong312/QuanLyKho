@@ -148,6 +148,36 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
             return id;
         }, ct);
 
+    /// <summary>
+    /// Admin đóng yêu cầu đã duyệt nhưng không xuất tiếp (hết hàng, không còn cần...). Số đã cấp giữ nguyên,
+    /// phần còn lại không được xuất nữa. Không đóng khi còn phiếu xuất nháp: khóa yêu cầu chặn việc tạo hoặc
+    /// xác nhận phiếu của yêu cầu trong lúc đóng.
+    /// </summary>
+    public Task<CatalogResult> CloseAsync(int id, string? version, string? reason, CancellationToken ct)
+        => operations.WriteAsync(AppPolicies.ApproveSupplies, async actor =>
+        {
+            await operations.LockAsync(CatalogOperations.RequestLock(id), ct);
+            var request = await db.YeuCauCapPhats.Include(row => row.ChiTiets).SingleOrDefaultAsync(row => row.Id == id, ct)
+                ?? throw new CatalogInputException("Không tìm thấy yêu cầu.", notFound: true);
+            if (request.TrangThai is not (TrangThaiYeuCau.DaDuyet or TrangThaiYeuCau.DangCapPhat))
+                throw new CatalogInputException($"Yêu cầu đang ở trạng thái “{SupplyLabels.Status(request.TrangThai)}” nên không thể đóng. Chỉ đóng được yêu cầu đã duyệt mà chưa xuất đủ.", conflict: true);
+            CatalogOperations.Version(request, version);
+            reason = CatalogOperations.Clean(reason) ?? throw new CatalogInputException("Vui lòng nhập lý do đóng yêu cầu.");
+            if (reason.Length > 1000) throw new CatalogInputException("Lý do đóng tối đa 1.000 ký tự.");
+            var drafts = await db.PhieuXuats.Where(row => row.YeuCauCapPhatId == id && row.TrangThai == TrangThaiChungTu.Nhap)
+                .OrderBy(row => row.Id).Select(row => row.MaPhieuXuat).ToListAsync(ct);
+            if (drafts.Count > 0)
+                throw new CatalogInputException($"Yêu cầu còn {drafts.Count} phiếu xuất nháp ({string.Join(", ", drafts.Select(SupplyLabels.ShortCode))}). Thủ kho cần xác nhận hoặc hủy phiếu nháp trước khi đóng yêu cầu.");
+            var now = clock.GetUtcNow();
+            request.TrangThai = TrangThaiYeuCau.DaDong;
+            request.NguoiDongId = actor;
+            request.LyDoDong = reason;
+            // Cột lưu đến mili giây; không để thời điểm đóng nhỏ hơn thời điểm duyệt sau khi làm tròn.
+            request.NgayDong = request.NgayDuyet is { } approved && now < approved ? approved : now;
+            Audit(actor, request, "Đóng yêu cầu");
+            return id;
+        }, ct);
+
     public async Task<SupplyRequestDetails?> DetailsAsync(int id, CancellationToken ct)
     {
         var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
@@ -155,7 +185,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
         if (header is null) return null;
         // Dòng yêu cầu không sửa được khi chờ duyệt; rowversion chỉ cần khớp với trạng thái đang hiển thị.
         var state = await db.YeuCauCapPhats.AsNoTracking().Where(row => row.Id == id)
-            .Select(row => new { row.TrangThai, row.RowVersion, row.LyDoTuChoi, row.NguoiDuyetId, row.NgayDuyet }).SingleAsync(ct);
+            .Select(row => new { row.TrangThai, row.RowVersion, row.LyDoTuChoi, row.NguoiDuyetId, row.NgayDuyet, row.NguoiDongId, row.NgayDong, row.LyDoDong }).SingleAsync(ct);
         var lines = await db.ChiTietYeuCaus.AsNoTracking().Where(row => row.YeuCauCapPhatId == id).OrderBy(row => row.Id)
             .Select(row => new SupplyRequestLine
             {
@@ -182,17 +212,22 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
             orderby audit.Id
             select new WarehouseDocumentEvent(audit.ThoiGian, user.HoTen, audit.LoaiThaoTac)).ToListAsync(ct);
         var pending = state.TrangThai == TrangThaiYeuCau.ChoDuyet && header.Status == TrangThaiYeuCau.ChoDuyet;
+        var issuing = state.TrangThai == header.Status && header.Status is (TrangThaiYeuCau.DaDuyet or TrangThaiYeuCau.DangCapPhat);
         var own = header.RequesterId == actor.Id;
         var admin = actor.Role == AppRoles.Admin;
+        var issues = await db.PhieuXuats.AsNoTracking().Where(row => row.YeuCauCapPhatId == id).OrderBy(row => row.Id)
+            .Select(row => new SupplyIssueRow(row.Id, row.MaPhieuXuat, row.TrangThai, row.NgayTao, row.NgayXacNhan)).ToListAsync(ct);
+        var hasDrafts = issues.Any(issue => issue.Status == TrangThaiChungTu.Nhap);
         return new()
         {
             Header = header, RowVersion = Convert.ToBase64String(state.RowVersion), RejectReason = state.LyDoTuChoi, ApprovedAt = state.NgayDuyet,
             Approver = await db.Users.Where(row => row.Id == state.NguoiDuyetId).Select(row => row.HoTen).SingleOrDefaultAsync(ct),
-            Lines = lines, Events = events,
-            Issues = await db.PhieuXuats.AsNoTracking().Where(row => row.YeuCauCapPhatId == id).OrderBy(row => row.Id)
-                .Select(row => new SupplyIssueRow(row.Id, row.MaPhieuXuat, row.TrangThai, row.NgayTao, row.NgayXacNhan)).ToListAsync(ct),
+            CloseReason = state.LyDoDong, ClosedAt = state.NgayDong,
+            Closer = await db.Users.Where(row => row.Id == state.NguoiDongId).Select(row => row.HoTen).SingleOrDefaultAsync(ct),
+            Lines = lines, Events = events, Issues = issues,
             CanApprove = pending && admin && !own, OwnPendingForAdmin = pending && admin && own, CanCancel = pending && own,
-            CanIssue = actor.Role == AppRoles.ThuKho && header.Status is TrangThaiYeuCau.DaDuyet or TrangThaiYeuCau.DangCapPhat && lines.Any(line => line.Remaining > 0),
+            CanIssue = actor.Role == AppRoles.ThuKho && issuing && lines.Any(line => line.Remaining > 0),
+            CanClose = admin && issuing && !hasDrafts, CloseBlockedByDrafts = admin && issuing && hasDrafts,
             CanOpenIssues = manager
         };
     }

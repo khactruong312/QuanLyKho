@@ -64,6 +64,13 @@ public sealed class SupplyRequestsController(SupplyRequestService service) : Cat
         return await Complete(id, await service.RejectAsync(id, rowVersion, reason, ct), "Đã từ chối yêu cầu.", ct);
     }
 
+    [HttpPost, Authorize(Policy = AppPolicies.ApproveSupplies)]
+    public async Task<IActionResult> Close([FromRoute] int id, string? rowVersion, string? reason, CancellationToken ct)
+    {
+        if (id <= 0 || !ModelState.IsValid) return BadRequest();
+        return await Complete(id, await service.CloseAsync(id, rowVersion, reason, ct), "Đã đóng yêu cầu. Phần chưa xuất sẽ không được cấp nữa.", ct);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Cancel([FromRoute] int id, string? rowVersion, CancellationToken ct)
     {
