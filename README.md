@@ -2,7 +2,7 @@
 
 Hệ thống quản lý kho vật tư – sản phẩm khu công nghiệp, phát triển trên dự án ASP.NET Core MVC hiện có.
 
-**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát** (Admin đóng được yêu cầu chưa xuất đủ), **kiểm kê** và **thẻ kho**; giai đoạn 7 đã có **báo cáo nhập–xuất–tồn** và **quét mã trong phiếu** (cần thử với máy quét thật); giai đoạn 8 đã có **trang tra cứu nhật ký**, lần **kiểm tra, sửa lỗi bảo mật** đầu tiên và **script sao lưu tự động**; ngoài ra có [nhập sản phẩm và tồn đầu kỳ từ Excel](docs/NHAP_EXCEL.md). Xem [việc bắt buộc trước khi triển khai](docs/BAO_MAT.md). Schema gồm migration ban đầu, ProductMetadata và SupplyRequestClose (06/12/2026). Ngày 06/12/2026: tổng cộng 141 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký/sao lưu/nhập Excel 72, danh mục 34, Identity 35).
+**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát** (Admin đóng được yêu cầu chưa xuất đủ), **kiểm kê** và **thẻ kho**; giai đoạn 7 đã có **báo cáo nhập–xuất–tồn**, **quét mã trong phiếu** và trang **In & Quét Barcode/QR** (tra nhanh một mã, in tem hàng loạt; cần thử với máy quét thật); giai đoạn 8 đã có **trang tra cứu nhật ký**, lần **kiểm tra, sửa lỗi bảo mật** đầu tiên và **script sao lưu tự động**; ngoài ra có [nhập sản phẩm và tồn đầu kỳ từ Excel](docs/NHAP_EXCEL.md). Xem [việc bắt buộc trước khi triển khai](docs/BAO_MAT.md). Schema gồm migration ban đầu, ProductMetadata và SupplyRequestClose (06/12/2026). Ngày 06/12/2026: tổng cộng 144 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/in tem/nhật ký/sao lưu/nhập Excel 75, danh mục 34, Identity 35).
 
 ## Môi trường
 
@@ -139,6 +139,7 @@ Kết quả đã kiểm chứng ở giai đoạn 2: **20 kiểm tra đạt**, g�
 - [Hướng dẫn thẻ kho](docs/THE_KHO.md).
 - [Hướng dẫn báo cáo nhập–xuất–tồn](docs/BAO_CAO_NHAP_XUAT_TON.md).
 - [Hướng dẫn quét mã](docs/QUET_MA.md).
+- [Hướng dẫn trang In & Quét Barcode/QR](docs/IN_VA_QUET_MA.md).
 - [Hướng dẫn nhật ký hoạt động](docs/NHAT_KY_HOAT_DONG.md).
 - [Bảo mật và việc bắt buộc trước khi triển khai](docs/BAO_MAT.md).
 - [Sao lưu và khôi phục](docs/SAO_LUU_VA_KHOI_PHUC.md).

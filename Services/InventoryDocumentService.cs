@@ -44,6 +44,28 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         return model;
     }
 
+    /// <summary>
+    /// Phiếu mới có sẵn một dòng cho sản phẩm vừa quét ở trang In &amp; Quét: số lượng 1, vị trí đã chọn
+    /// (phiếu nhập không chọn vị trí thì lấy vị trí mặc định của sản phẩm) và kho của vị trí đó.
+    /// Sản phẩm hoặc vị trí không còn dùng được thì bỏ qua, như mở phiếu trống. Chỉ điền form, không ghi dữ liệu.
+    /// </summary>
+    public async Task<WarehouseDocumentEdit?> StarterAsync(WarehouseDocumentKind kind, int? productId, int? locationId, CancellationToken ct)
+    {
+        var model = await EditorAsync(kind, 0, ct);
+        if (model is null || productId is not > 0) return model;
+        var product = await db.SanPhams.AsNoTracking()
+            .Where(row => row.Id == productId && row.DangHoatDong && row.DanhMuc.DangHoatDong && row.DonViTinh.DangHoatDong)
+            .Select(row => new { row.Id, row.ViTriMacDinhId }).SingleOrDefaultAsync(ct);
+        if (product is null) return model;
+        var wanted = locationId ?? (kind == WarehouseDocumentKind.Receipt ? product.ViTriMacDinhId : null);
+        var location = wanted is not > 0 ? null : await db.ViTriKhos.AsNoTracking()
+            .Where(row => row.Id == wanted && row.DangHoatDong && row.Kho.DangHoatDong)
+            .Select(row => new { row.Id, row.KhoId }).SingleOrDefaultAsync(ct);
+        model.Lines = [new() { ProductId = product.Id, LocationId = location?.Id ?? 0, Quantity = 1 }];
+        if (location is not null) model.WarehouseId = location.KhoId;
+        return model;
+    }
+
     /// <summary>Mở phiếu xuất mới cho yêu cầu đã duyệt, gợi ý vị trí theo số tồn hiện có.</summary>
     public async Task<WarehouseDocumentEdit?> RequestEditorAsync(int requestId, CancellationToken ct)
     {
@@ -101,22 +123,15 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         await operations.DemandAsync(Policy, ct);
         static DocumentScanResult Fail(string message) => new(false, 0, "", message);
         code = CatalogOperations.Clean(code);
-        if (code is null) return Fail("Chưa có mã để tìm.");
-        if (code.Length > 200) return Fail("Mã quá dài. Hãy quét lại từng tem.");
-        var scanCode = Guid.TryParse(code, out var parsed) && parsed != Guid.Empty ? parsed : (Guid?)null;
-        var candidates = await db.SanPhams.AsNoTracking()
-            .Where(row => row.Barcode == code || row.MaSanPham == code || (scanCode != null && row.MaQuet == scanCode))
-            .Select(row => new { row.Id, row.MaSanPham, row.TenSanPham, row.Barcode, row.MaQuet, Active = row.DangHoatDong && row.DanhMuc.DangHoatDong && row.DonViTinh.DangHoatDong })
-            .ToListAsync(ct);
-        // SQL có thể coi một số ký tự khác nhau là bằng nhau; so lại để chỉ bỏ qua khác biệt chữ hoa/thường.
-        var matches = candidates.Where(row => string.Equals(row.Barcode, code, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(row.MaSanPham, code, StringComparison.OrdinalIgnoreCase) || (scanCode is not null && row.MaQuet == scanCode)).ToList();
-        if (matches.Count == 0) return Fail($"Không tìm thấy mã “{code}”. Nếu đang bật Unikey/EVKey, hãy chuyển sang tiếng Anh rồi quét lại.");
+        if (code is null) return Fail(ProductCodeLookup.Empty);
+        if (code.Length > ProductCodeLookup.MaxLength) return Fail(ProductCodeLookup.TooLong);
+        var matches = await ProductCodeLookup.FindAsync(db, code, ct);
+        if (matches.Count == 0) return Fail(ProductCodeLookup.NotFound(code));
         // Tính cả sản phẩm đã ngừng: một mã trỏ tới hai sản phẩm thì không tự chọn.
-        if (matches.Count > 1) return Fail($"Mã “{code}” trùng với {matches.Count} sản phẩm ({string.Join(", ", matches.Select(row => row.MaSanPham).Order())}). Hãy chọn sản phẩm bằng tay.");
+        if (matches.Count > 1) return Fail($"Mã “{code}” trùng với {matches.Count} sản phẩm ({string.Join(", ", matches.Select(row => row.Code))}). Hãy chọn sản phẩm bằng tay.");
         var product = matches[0];
-        return product.Active ? new(true, product.Id, $"{product.MaSanPham} — {product.TenSanPham}", "")
-            : Fail($"{product.MaSanPham} — {product.TenSanPham}: sản phẩm, danh mục hoặc đơn vị tính đã ngừng sử dụng.");
+        return product.Usable ? new(true, product.Id, $"{product.Code} — {product.Name}", "")
+            : Fail($"{product.Code} — {product.Name}: sản phẩm, danh mục hoặc đơn vị tính đã ngừng sử dụng.");
     }
 
     public Task<CatalogResult> SaveAsync(WarehouseDocumentKind kind, WarehouseDocumentEdit model, CancellationToken ct)

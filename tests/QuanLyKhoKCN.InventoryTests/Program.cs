@@ -1014,6 +1014,120 @@ try
     { var html = (await session.PageAsync(path)).Html; Assert(html.Contains(marker) && html.Contains("document-scan.js") && !html.Contains("name=\"document-scan\""), "Form thiếu ô quét hoặc số còn được cấp: " + path); }
     Pass("Quét mã: chỉ Admin/Thủ kho dùng, không ghi dữ liệu; phiếu cấp phát có đúng số còn lại sau khi trừ phiếu nháp khác");
 
+    // ----- 8. In & Quét Barcode/QR -----
+    var iqGood = new SanPham { MaSanPham = "IQ-01", TenSanPham = "<i>Tem & quét</i>", DanhMucId = category.Id, DonViTinhId = unit.Id, Barcode = "8930000000097", KhoMacDinhId = kho.Id, ViTriMacDinhId = location2.Id, GiaNhap = 987654m };
+    var iqOff = new SanPham { MaSanPham = "IQ-02", TenSanPham = "Tem đã ngừng", DanhMucId = category.Id, DonViTinhId = unit.Id, Barcode = "8930000000103", DangHoatDong = false };
+    var iqShelf = new ViTriKho { MaViTri = "IQ-X", TenViTri = "Kệ sắp bỏ", KhoId = kho.Id };
+    await Db(async db => { db.AddRange(iqGood, iqOff, iqShelf); await db.SaveChangesAsync(); });
+    await Receive(iqGood.Id, 7); await Receive(iqGood.Id, 3, location2.Id); await Receive(iqGood.Id, 2, iqShelf.Id);
+    await Db(db => db.ViTriKhos.Where(row => row.Id == iqShelf.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.DangHoatDong, false)));
+    var iqGuid = await Query(db => db.SanPhams.Where(row => row.Id == iqGood.Id).Select(row => row.MaQuet).SingleAsync());
+    var iqCounts = await Query(async db => (await db.PhieuNhaps.CountAsync(), await db.PhieuXuats.CountAsync(), await db.LichSuKhos.CountAsync(), await db.NhatKyHoatDongs.CountAsync()));
+    foreach (var code in new[] { "8930000000097", "iq-01", "  IQ-01  ", LabelCodes.QrText(iqGuid), LabelCodes.QrText(iqGuid).ToLowerInvariant(), iqGuid.ToString() })
+    {
+        var iqFound = await Barcode(s => s.LookupAsync(code, default), keeperId, AppRoles.ThuKho);
+        Assert(iqFound.Product?.Id == iqGood.Id && iqFound.Usable && iqFound.Message is null && iqFound.Product.Price is null, "Tra mã sai hoặc lộ giá: " + code);
+        Assert(iqFound.Positions.Select(row => (row.LocationId, row.Quantity, row.LocationActive)).SequenceEqual(new[] { (location.Id, 7m, true), (location2.Id, 3m, true), (iqShelf.Id, 2m, false) }), "Tồn theo vị trí sai: " + code);
+    }
+    var iqClash = await Barcode(s => s.LookupAsync("QM-02", default));
+    Assert(iqClash.Product is null && iqClash.Matches.Select(row => row.Code).SequenceEqual(new[] { "QM-02", "QM-04" }) && iqClash.Message!.Contains("2 sản phẩm"), "Mã trùng hai sản phẩm vẫn tự chọn.");
+    var iqMissing = await Barcode(s => s.LookupAsync("KHÔNG-CÓ", default)); var iqLong = await Barcode(s => s.LookupAsync(new string('9', 201), default));
+    Assert(iqMissing.Product is null && iqMissing.Message!.Contains("Unikey") && iqLong.Product is null && iqLong.Message!.Contains("quá dài") && (await Barcode(s => s.LookupAsync("   ", default))).Code is null, "Mã không có/quá dài/ô trống xử lý sai.");
+    foreach (var code in new[] { "QM-0", "893000000009", "IQ_01", Guid.Empty.ToString("N") }) Assert((await Barcode(s => s.LookupAsync(code, default))).Product is null, "Mã gần giống vẫn ra sản phẩm: " + code);
+    var iqOffLookup = await Barcode(s => s.LookupAsync("8930000000103", default)); var iqOffCategory = await Barcode(s => s.LookupAsync("QM-05", default));
+    Assert(iqOffLookup.Product?.Id == iqOff.Id && !iqOffLookup.Usable && iqOffCategory.Product?.Id == scanOffCategory.Id && iqOffCategory.Product.Active && !iqOffCategory.Usable, "Sản phẩm/danh mục ngừng sử dụng phải hiện nhưng không lập phiếu được.");
+    await Forbidden(() => Barcode(s => s.LookupAsync("IQ-01", default), employee.Id));
+    await Forbidden(() => Barcode(s => s.LabelsAsync(new(), default), employee.Id));
+
+    foreach (var path in new[] { "/Barcodes", "/Barcodes?code=IQ-01", "/Barcodes/Labels" })
+    { Assert(Redirect(await anonymous.GetAsync(path)), "Khách mở được trang In & Quét: " + path); Denied(await e.GetAsync(path)); }
+    foreach (var session in new[] { a, w })
+    {
+        var (page, html) = await session.PageAsync("/Barcodes?code=" + Uri.EscapeDataString(LabelCodes.QrText(iqGuid)));
+        var text = WebUtility.HtmlDecode(html);
+        Assert(page.StatusCode == HttpStatusCode.OK && !html.Contains("<i>Tem") && text.Contains("<i>Tem & quét</i>") && text.Contains("A — Kệ A") && text.Contains("B — Kệ B") && text.Contains("IQ-X — Kệ sắp bỏ")
+            && html.Contains($"href=\"/Receipts/Create?productId={iqGood.Id}\"") && html.Contains($"href=\"/StockCards?productId={iqGood.Id}\"") && html.Contains($"href=\"/Products/Labels?ids={iqGood.Id}\"")
+            && html.Contains($"href=\"/Issues/Create?productId={iqGood.Id}&amp;locationId={location.Id}\"") && html.Contains($"href=\"/Issues/Create?productId={iqGood.Id}&amp;locationId={location2.Id}\"")
+            && !html.Contains($"locationId={iqShelf.Id}\"") && text.Contains("Vị trí hoặc kho đã ngừng sử dụng")
+            && !text.Contains("987.654") && !text.Contains("987654") && html.Contains("autofocus") && html.Contains("barcodes.js") && !System.Text.RegularExpressions.Regex.IsMatch(html, "name=\"code\"[^>]*value=\"[^\"]+\""),
+            "Trang tra mã thiếu thông tin/nút, lộ giá hoặc ô quét không trống.");
+    }
+    var iqOffHtml = (await a.PageAsync("/Barcodes?code=IQ-02")).Html; var iqClashHtml = (await a.PageAsync("/Barcodes?code=QM-02")).Html;
+    Assert(WebUtility.HtmlDecode(iqOffHtml).Contains("Sản phẩm đã ngừng sử dụng") && !iqOffHtml.Contains("/Receipts/Create?") && !iqOffHtml.Contains("/Issues/Create?") && iqOffHtml.Contains($"/Products/Labels?ids={iqOff.Id}")
+        && iqClashHtml.Contains($"href=\"/Products/Details/{scanPlain.Id}\"") && iqClashHtml.Contains($"href=\"/Products/Details/{scanClash.Id}\"") && !iqClashHtml.Contains("/Receipts/Create?"), "Trang tra mã hiện nút lập phiếu cho hàng ngừng/mã trùng.");
+    foreach (var (path, marker) in new[] { ("/Barcodes", "Chưa quét mã nào"), ("/Barcodes?code=" + Uri.EscapeDataString("KHÔNG-CÓ"), "Unikey"), ("/Barcodes?code=" + new string('9', 201), "Mã quá dài") })
+    { var (page, html) = await a.PageAsync(path); Assert(page.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(html).Contains(marker), "Trang tra mã báo sai: " + marker); }
+    foreach (var (session, visible) in new[] { (a, true), (w, true), (e, false) })
+    {
+        var html = (await session.PageAsync("/")).Html;
+        Assert(html.Contains("href=\"/Barcodes\"") == visible && !html.Contains("nav-unavailable"), "Menu 8. In & Quét hiện sai theo vai trò.");
+    }
+    Assert(await Query(async db => (await db.PhieuNhaps.CountAsync(), await db.PhieuXuats.CountAsync(), await db.LichSuKhos.CountAsync(), await db.NhatKyHoatDongs.CountAsync())) == iqCounts, "Tra mã làm thay đổi dữ liệu.");
+    Pass("In & Quét: chỉ Admin/Thủ kho; tra đúng barcode, QR, mã sản phẩm; tồn theo vị trí, nút lập phiếu/thẻ kho/in tem; mã trùng, ngừng, sai báo rõ; không lộ giá, không ghi dữ liệu");
+
+    var receiptStart = HttpSession.Form((await a.PageAsync($"/Receipts/Create?productId={iqGood.Id}")).Html);
+    Assert(receiptStart["Lines[0].ProductId"] == $"{iqGood.Id}" && receiptStart["Lines[0].LocationId"] == $"{location2.Id}" && receiptStart["WarehouseId"] == $"{kho.Id}" && receiptStart["Lines[0].Quantity"] == "1", "Phiếu nhập không điền sẵn sản phẩm và vị trí mặc định.");
+    var issuePath = $"/Issues/Create?productId={iqGood.Id}&locationId={location.Id}";
+    var issueStart = HttpSession.Form((await w.PageAsync(issuePath)).Html);
+    Assert(issueStart["Lines[0].ProductId"] == $"{iqGood.Id}" && issueStart["Lines[0].LocationId"] == $"{location.Id}" && issueStart["WarehouseId"] == $"{kho.Id}" && issueStart["Lines[0].Quantity"] == "1", "Phiếu xuất không điền sẵn vị trí đã chọn.");
+    var otherStart = HttpSession.Form((await w.PageAsync($"/Issues/Create?productId={iqGood.Id}&locationId={otherLocation.Id}")).Html);
+    Assert(otherStart["WarehouseId"] == $"{kho2.Id}" && otherStart["Lines[0].LocationId"] == $"{otherLocation.Id}", "Kho của phiếu không theo vị trí đã chọn.");
+    foreach (var path in new[] { $"/Receipts/Create?productId={iqOff.Id}", "/Receipts/Create?productId=999999", $"/Issues/Create?productId={scanOffCategory.Id}&locationId={location.Id}", "/Issues/Create?productId=-5&locationId=-1" })
+    {
+        var (page, html) = await a.PageAsync(path); var form = HttpSession.Form(html);
+        Assert(page.StatusCode == HttpStatusCode.OK && form["Lines[0].ProductId"] == "" && form["WarehouseId"] == "", "Điền sẵn sản phẩm không dùng được: " + path);
+    }
+    var shelfStart = HttpSession.Form((await a.PageAsync($"/Issues/Create?productId={iqGood.Id}&locationId={iqShelf.Id}")).Html);
+    Assert(shelfStart["Lines[0].ProductId"] == $"{iqGood.Id}" && shelfStart["Lines[0].LocationId"] == "" && shelfStart["WarehouseId"] == "", "Điền sẵn vị trí đã ngừng sử dụng.");
+    foreach (var path in new[] { "/Receipts/Create?productId=abc", "/Issues/Create?locationId=1x" }) Assert((await a.GetAsync(path)).StatusCode == HttpStatusCode.BadRequest, "Tham số sai không bị từ chối: " + path);
+    Denied(await e.GetAsync($"/Receipts/Create?productId={iqGood.Id}"));
+    Assert(await Query(async db => (await db.PhieuNhaps.CountAsync(), await db.PhieuXuats.CountAsync(), await db.LichSuKhos.CountAsync(), await db.NhatKyHoatDongs.CountAsync())) == iqCounts, "Mở phiếu điền sẵn làm thay đổi dữ liệu.");
+    // Form điền sẵn vẫn là form bình thường: chọn bộ phận, sửa số lượng rồi lưu nháp.
+    issueStart["PartnerId"] = $"{department.Id}"; issueStart["Lines[0].Quantity"] = "2";
+    var iqSaved = await w.PostAsync("/Issues/Create", issueStart, formPath: issuePath);
+    Assert(Redirect(iqSaved), "Không lưu được phiếu xuất điền sẵn.");
+    var iqDraft = int.Parse(iqSaved.Headers.Location!.OriginalString.Split('/').Last());
+    var iqLine = await Query(db => db.ChiTietPhieuXuats.Where(row => row.PhieuXuatId == iqDraft).Select(row => new { row.SanPhamId, row.ViTriKhoId, row.SoLuong }).SingleAsync());
+    Assert(iqLine.SanPhamId == iqGood.Id && iqLine.ViTriKhoId == location.Id && iqLine.SoLuong == 2 && await Quantity(iqGood.Id) == 12, "Phiếu xuất điền sẵn lưu sai dòng hoặc đã trừ tồn.");
+    var iqDraftVersion = await Version(Kind.Issue, iqDraft);
+    Assert((await Run(s => s.CancelAsync(Kind.Issue, iqDraft, iqDraftVersion, default))).Succeeded, "Không hủy được phiếu nháp thử.");
+    Pass("In & Quét: lập phiếu nhập/xuất điền sẵn sản phẩm, vị trí và kho; bỏ qua sản phẩm/vị trí ngừng hoặc không có; tham số sai bị từ chối; lưu nháp như form thường");
+
+    var iqCategory = new DanhMuc { MaDanhMuc = "IQT", TenDanhMuc = "Tem hàng loạt" };
+    var iqBatch = Enumerable.Range(1, 105).Select(i => new SanPham { MaSanPham = $"IQT-{i:000}", TenSanPham = i == 1 ? "<b>Tem</b> 001" : $"Tem hàng loạt {i:000}", DanhMuc = iqCategory, DonViTinhId = unit.Id, Barcode = i % 2 == 0 ? $"IQB{i:000}" : null, GiaNhap = 987654m }).ToList();
+    await Db(async db => { db.AddRange(iqBatch); await db.SaveChangesAsync(); });
+    async Task<List<int>> LabelIds(string query)
+    {
+        var (page, html) = await a.PageAsync("/Barcodes/Labels?" + query);
+        Assert(page.StatusCode == HttpStatusCode.OK, "Không mở được trang in tem: " + query);
+        return System.Text.RegularExpressions.Regex.Matches(html, "name=\"ids\" value=\"(\\d+)\"").Select(match => int.Parse(match.Groups[1].Value)).ToList();
+    }
+    var iqFirst = await LabelIds($"categoryId={iqCategory.Id}"); var iqSecond = await LabelIds($"categoryId={iqCategory.Id}&page=2");
+    Assert(iqFirst.Count == 100 && iqSecond.Count == 5 && iqFirst.Concat(iqSecond).Order().SequenceEqual(iqBatch.Select(row => row.Id).Order()), "Chia trang 100 sản phẩm để in tem sai.");
+    var (iqLabelPage, iqLabelHtml) = await w.PageAsync($"/Barcodes/Labels?categoryId={iqCategory.Id}");
+    var iqLabelText = WebUtility.HtmlDecode(iqLabelHtml);
+    var iqPrintTag = System.Text.RegularExpressions.Regex.Match(iqLabelHtml, "<form\\b[^>]*id=\"label-print\"[^>]*>").Value;
+    Assert(iqLabelPage.StatusCode == HttpStatusCode.OK && iqPrintTag.Contains("action=\"/Products/Labels\"") && iqPrintTag.Contains("target=\"_blank\"") && iqPrintTag.Contains("method=\"get\"")
+        && System.Text.RegularExpressions.Regex.Matches(iqLabelHtml, "name=\"ids\" value=\"\\d+\" checked").Count == 100 && iqLabelHtml.Contains("page=2")
+        && iqLabelHtml.Contains("name=\"copies\"") && iqLabelHtml.Contains("name=\"size\"") && iqLabelHtml.Contains("name=\"code\"")
+        && !iqLabelHtml.Contains("<b>Tem</b>") && iqLabelText.Contains("<b>Tem</b> 001") && iqLabelText.Contains("105 sản phẩm") && iqLabelText.Contains("Chưa có barcode, tem dùng mã sản phẩm")
+        && !iqLabelText.Contains("987.654") && !iqLabelText.Contains("987654"), "Trang in tem thiếu form in, chưa chọn sẵn, lộ giá hoặc không mã hóa HTML.");
+    var iqPrint = await a.GetAsync("/Products/Labels?" + string.Join("&", iqFirst.Select(id => "ids=" + id)) + "&size=Small&code=Both&copies=5");
+    Assert(iqPrint.StatusCode == HttpStatusCode.OK, "Không in được cả trang 100 sản phẩm x 5 tem.");
+    Assert((await LabelIds("search=IQT-10")).Count == 6 && (await LabelIds("search=IQB004")).SequenceEqual(new[] { iqBatch[3].Id }), "Tìm sản phẩm để in tem sai.");
+    await Db(db => db.SanPhams.Where(row => row.Id == iqBatch[104].Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.DangHoatDong, false)));
+    Assert((await LabelIds("search=IQT-10")).Count == 5 && (await LabelIds("search=IQT-10&inactive=true")).Count == 6, "Lọc sản phẩm ngừng sử dụng khi in tem sai.");
+    Assert((await LabelIds($"categoryId={iqCategory.Id}&warehouseId={kho2.Id}")).Count == 0, "Lọc theo kho lấy cả sản phẩm không có hàng trong kho.");
+    var iqOther = Draft(iqBatch[0].Id, 4, 10); iqOther.WarehouseId = kho2.Id; iqOther.Lines[0].LocationId = otherLocation.Id; await Confirm(Kind.Receipt, await Save(Kind.Receipt, iqOther));
+    Assert((await LabelIds($"categoryId={iqCategory.Id}&warehouseId={kho2.Id}")).SequenceEqual(new[] { iqBatch[0].Id }), "Lọc theo kho sai.");
+    var (iqEmpty, iqEmptyHtml) = await a.PageAsync("/Barcodes/Labels?search=KHONG-CO-SAN-PHAM-NAY");
+    Assert(iqEmpty.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(iqEmptyHtml).Contains("Không có sản phẩm phù hợp"), "Không báo khi không có sản phẩm để in.");
+    foreach (var query in new[] { "search=" + new string('x', 201), "categoryId=abc", "warehouseId=1x", "page=abc", "inactive=maybe" })
+        Assert((await a.GetAsync("/Barcodes/Labels?" + query)).StatusCode == HttpStatusCode.BadRequest, "Bộ lọc in tem sai không bị từ chối: " + query);
+    Assert((await a.GetAsync($"/Barcodes/Labels?categoryId={iqCategory.Id}&page=999")).StatusCode == HttpStatusCode.OK, "Trang vượt quá không về trang cuối.");
+    await Db(db => db.ViTriKhos.Where(row => row.Id == iqShelf.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.DangHoatDong, true)));
+    Pass("In & Quét: in tem hàng loạt theo tìm kiếm, danh mục, kho; chia trang 100 sản phẩm, chọn sẵn, mở đúng bản in; không lộ giá; bộ lọc sai bị từ chối");
+
     // ----- Nhật ký hoạt động -----
     foreach (var session in new[] { e, w }) Denied(await session.GetAsync("/AuditLogs"));
     Assert(Redirect(await anonymous.GetAsync("/AuditLogs")), "Khách xem được nhật ký.");
@@ -1423,7 +1537,7 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/nhật ký/sao lưu/nhập Excel.");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/in tem/nhật ký/sao lưu/nhập Excel.");
 }
 catch (Exception ex)
 {
@@ -1452,6 +1566,12 @@ async Task<T> Run<T>(Func<InventoryDocumentService, Task<T>> action, string? use
     await using var scope = host!.Services.CreateAsyncScope();
     scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? actor, role);
     return await action(scope.ServiceProvider.GetRequiredService<InventoryDocumentService>());
+}
+async Task<T> Barcode<T>(Func<BarcodeService, Task<T>> action, string? userId = null, string role = AppRoles.Admin)
+{
+    await using var scope = host!.Services.CreateAsyncScope();
+    scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? actor, role);
+    return await action(scope.ServiceProvider.GetRequiredService<BarcodeService>());
 }
 static DefaultHttpContext Context(string id, string role) => new() { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id), new Claim(ClaimTypes.Role, role)], "InventoryTest")) };
 async Task<(string Id, string Login, string Password)> Identity(string role)

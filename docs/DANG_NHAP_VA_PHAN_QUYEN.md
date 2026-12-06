@@ -63,7 +63,7 @@ Mở `http://localhost:5161`. Chưa đăng nhập sẽ được chuyển tới `
 | `ThuKho` | Thủ kho | Tổng quan số liệu kho thực tế và đổi mật khẩu cá nhân. Quyền nghiệp vụ nhập/xuất/tồn sẽ áp dụng khi triển khai module. |
 | `NhanVien` | Nhân viên | Tổng quan phù hợp với nhân viên và đổi mật khẩu cá nhân. Xem sản phẩm, tạo và theo dõi yêu cầu cấp phát của mình. |
 
-Mỗi tài khoản có đúng một vai trò ứng dụng. Tài khoản chưa có vai trò, có nhiều vai trò, bị ngừng hoạt động hoặc đang bị khóa không được cấp phiên đăng nhập. Các mục menu cho module tương lai chỉ là thông tin tiến độ, chưa trỏ tới trang nghiệp vụ chưa triển khai.
+Mỗi tài khoản có đúng một vai trò ứng dụng. Tài khoản chưa có vai trò, có nhiều vai trò, bị ngừng hoạt động hoặc đang bị khóa không được cấp phiên đăng nhập. Menu chỉ hiện các mục mà vai trò được dùng, và mọi mục đều trỏ tới trang đã triển khai (mục cuối cùng còn khóa, **8. In & Quét Barcode/QR**, đã mở ngày 06/12/2026).
 
 Policy được khai báo trong `Security/AppPolicies.cs`:
 

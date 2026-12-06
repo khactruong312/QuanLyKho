@@ -121,6 +121,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<CatalogOperations>();
         services.AddScoped<MasterCatalogService>();
         services.AddScoped<ProductCatalogService>();
+        services.AddScoped<BarcodeService>();
         services.AddScoped<ProductImageStore>();
         services.AddScoped<SupplierCatalogService>();
         services.AddScoped<InventoryDocumentService>();

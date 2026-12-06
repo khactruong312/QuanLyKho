@@ -21,8 +21,15 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
     }
     [HttpGet]
     public async Task<IActionResult> Scan(string? code, CancellationToken ct) => Json(await Service.ScanAsync(code, ct));
+    /// <param name="productId">Sản phẩm điền sẵn vào dòng đầu (từ trang In &amp; Quét). Không dùng được thì bỏ qua.</param>
+    /// <param name="locationId">Vị trí điền sẵn cho dòng đó; kho của phiếu lấy theo vị trí.</param>
     [HttpGet]
-    public async Task<IActionResult> Create(CancellationToken ct) => View(Folder + "Edit.cshtml", await Service.EditorAsync(Kind, 0, ct));
+    public async Task<IActionResult> Create(int? productId, int? locationId, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return BadRequest("Sản phẩm hoặc vị trí không hợp lệ.");
+        ModelState.Clear(); // Giá trị trên đường dẫn không được hiện thành giá trị của form.
+        return View(Folder + "Edit.cshtml", await Service.StarterAsync(Kind, productId, locationId, ct));
+    }
     [HttpPost]
     public async Task<IActionResult> Create(WarehouseDocumentEdit model, CancellationToken ct)
     {

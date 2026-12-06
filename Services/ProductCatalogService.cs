@@ -65,6 +65,16 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
         return await Rows(false).Where(row => ids.Contains(row.Id)).OrderBy(row => row.Code).ToListAsync(ct);
     }
 
+    /// <summary>Danh sách chọn sản phẩm để in tem hàng loạt: cùng cách tìm và thứ tự với trang sản phẩm, không có giá.</summary>
+    public async Task<PageResult<ProductRow>> LabelPageAsync(string? search, int? categoryId, int? warehouseId, bool includeInactive,
+        int page, int pageSize, CancellationToken ct)
+    {
+        await operations.DemandAsync(AppPolicies.ViewProducts, ct);
+        search = CleanSearch(search);
+        var query = Filter(Rows(false, warehouseId), search, categoryId, null, includeInactive ? null : true, warehouseId, null);
+        return await CatalogOperations.PageAsync(Sort(query, search), page, ct, pageSize);
+    }
+
     public Task<CatalogResult> SetActiveAsync(int id, bool active, string? rowVersion, CancellationToken ct)
         => operations.WriteAsync(AppPolicies.ManageWarehouse, async actor =>
         {
