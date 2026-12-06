@@ -38,7 +38,7 @@ Script làm các việc sau:
 
 - Ảnh, khóa đăng nhập và chứng chỉ được giữ nguyên.
 - Người dùng không phải đăng nhập lại, chỉ mất kết nối khoảng nửa phút.
-- Script đóng gói **nhánh Git đang mở** trong dự án. Tên nhánh và commit được ghi vào `C:\QuanLyKhoKCN\app\phien-ban.txt`.
+- Script đóng gói **mã nguồn đang có trong thư mục dự án**: nhánh Git đang mở, **kể cả thay đổi chưa commit**. Tên nhánh, commit và số tệp thay đổi chưa commit (nếu có) được ghi vào `C:\QuanLyKhoKCN\app\phien-ban.txt`; lúc cài, script cũng báo màu vàng. Nên commit trước khi cài để bản cài đúng với một commit.
 
 Tùy chọn khác:
 

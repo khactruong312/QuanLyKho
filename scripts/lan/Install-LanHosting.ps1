@@ -74,6 +74,17 @@ function Get-SqlTarget([string]$ConnectionString) {
     if (-not $server -or -not $database) { throw 'Chuỗi kết nối database thiếu tên máy chủ hoặc tên database.' }
     return [pscustomobject]@{ Server = $server; Database = $database }
 }
+# Nhánh, commit và số tệp chưa commit của mã nguồn. dotnet publish đóng gói tệp đang có trong thư mục, kể cả thay đổi
+# chưa commit, nên phien-ban.txt ghi rõ số tệp đó. --no-optional-locks: chỉ đọc, git status không ghi lại index của dự án.
+function Get-SourceVersion([string]$Root) {
+    # Như Invoke-Native: biến này chỉ có hiệu lực trong hàm.
+    $ErrorActionPreference = 'Continue'
+    $branch = & git -C $Root rev-parse --abbrev-ref HEAD 2>$null
+    $commit = & git -C $Root rev-parse --short HEAD 2>$null
+    $changes = @(& git -C $Root --no-optional-locks status --porcelain --untracked-files=all 2>$null).Count
+    $version = if ($changes -gt 0) { "commit $commit (kèm $changes tệp thay đổi chưa commit)" } else { "commit $commit" }
+    return [pscustomobject]@{ Branch = $branch; Commit = $commit; Changes = $changes; Version = $version }
+}
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -122,9 +133,11 @@ try {
     if ($busy) { throw "Cổng $Port đang được chương trình khác dùng (PID $($busy[0].OwningProcess)). Chọn cổng khác bằng -Port." }
 
     Write-Host '== 2. Đóng gói web'
-    $branch = Invoke-Native { & git -C $SourceRoot rev-parse --abbrev-ref HEAD 2>$null }
-    $commit = Invoke-Native { & git -C $SourceRoot rev-parse --short HEAD 2>$null }
-    Write-Host "Mã nguồn: $SourceRoot, nhánh $branch, commit $commit."
+    $source = Get-SourceVersion $SourceRoot
+    Write-Host "Mã nguồn: $SourceRoot, nhánh $($source.Branch), $($source.Version)."
+    if ($source.Changes -gt 0) {
+        Write-Host "Chú ý: bản cài gồm cả $($source.Changes) tệp đã sửa hoặc thêm mà chưa commit (ghi trong phien-ban.txt). Nên commit trước khi cài." -ForegroundColor Yellow
+    }
     if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
     Invoke-Native { & dotnet publish (Join-Path $SourceRoot 'QuanLyKhoKCN.csproj') -c Release -o $staging --nologo 2>&1 | Out-Host }
     if ($LASTEXITCODE -ne 0) { throw 'Đóng gói web thất bại; web đang chạy không bị thay đổi.' }
@@ -162,7 +175,7 @@ try {
     & robocopy.exe $staging $app /MIR /XD App_Data /XF appsettings.Production.json /R:3 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Chép bản web thất bại (robocopy $LASTEXITCODE)." }
     Remove-Item -LiteralPath $staging -Recurse -Force
-    "Nhánh $branch, commit $commit, cài lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Set-Content -LiteralPath (Join-Path $app 'phien-ban.txt') -Encoding UTF8
+    "Nhánh $($source.Branch), $($source.Version), cài lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Set-Content -LiteralPath (Join-Path $app 'phien-ban.txt') -Encoding UTF8
     $images = Join-Path $app 'App_Data\ProductImages'
     $sourceImages = Join-Path $SourceRoot 'App_Data\ProductImages'
     if (-not (Test-Path -LiteralPath $images) -and (Test-Path -LiteralPath $sourceImages)) {
