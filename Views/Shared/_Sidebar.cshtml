@@ -2,34 +2,54 @@
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var signedIn = User.Identity?.IsAuthenticated == true;
-    var manager = User.IsInRole("Admin") || User.IsInRole("ThuKho");
-    var links = new[] { ("Home", "1. Tổng quan"), ("Products", "2. Quản lý sản phẩm"), ("Receipts", "3. Nhập kho"), ("Issues", "4. Xuất kho"), ("Stocks", "5. Tồn kho"), ("StockCounts", "5.1. Kiểm kê kho"), ("StockCards", "5.2. Thẻ kho"), ("Suppliers", "6. Nhà cung cấp") };
+    var admin = User.IsInRole("Admin");
+    var manager = admin || User.IsInRole("ThuKho");
+    // Mỗi mục: controller, chữ trên menu, ai thấy. Mục của trang đang xem được tô navy (aria-current="page").
+    var mainLinks = new (string Controller, string Text, bool Visible)[]
+    {
+        ("Home", "1. Tổng quan", signedIn),
+        ("Products", "2. Quản lý sản phẩm", signedIn),
+        ("Receipts", "3. Nhập kho", manager),
+        ("Issues", "4. Xuất kho", manager),
+        ("Stocks", "5. Tồn kho", manager),
+        ("StockCounts", "5.1. Kiểm kê kho", manager),
+        ("StockCards", "5.2. Thẻ kho", manager),
+        ("Suppliers", "6. Nhà cung cấp", manager),
+        ("Reports", "7. Báo cáo & Thống kê", manager),
+        ("Barcodes", "8. In & Quét Barcode/QR", manager),
+        ("SupplyRequests", "9. Yêu cầu cấp phát", signedIn),
+        ("AuditLogs", "10. Nhật ký hoạt động", admin),
+        ("Users", "11. Quản lý người dùng", admin),
+    }.Where(link => link.Visible).ToArray();
+    var sharedLinks = new (string Controller, string Text, bool Visible)[]
+    {
+        ("Catalogs", "Danh mục, đơn vị & kho", manager),
+        ("DataImports", "Nhập dữ liệu từ Excel", admin),
+    }.Where(link => link.Visible).ToArray();
+    // Tổng quan chỉ là trang chủ; các mục khác sáng cho mọi trang con (thêm, sửa, chi tiết...).
+    bool IsCurrent(string name) => controller == name && (name != "Home" || action == "Index");
 }
 <aside class="offcanvas-lg offcanvas-start enterprise-sidebar fixed left-0 top-0 h-full w-64 bg-surface-container-low flex flex-col justify-between select-none" tabindex="-1" id="appSidebar" aria-labelledby="sidebar-brand-title">
-    <div class="sidebar-brand-wrapper h-16 px-space-lg flex items-center gap-space-sm bg-primary-container text-on-primary">
+    <div class="sidebar-brand-wrapper flex items-center gap-space-sm bg-primary-container text-on-primary">
         <a asp-controller="Home" asp-action="Index" class="sidebar-brand-link text-on-primary" aria-label="QuanLyKhoKCN - Tổng quan"><span class="material-symbols-outlined text-[24px]" aria-hidden="true">warehouse</span><span class="brand-text-group"><span class="brand-name" id="sidebar-brand-title">QuanLyKhoKCN</span><span class="brand-subtitle font-code-sm text-code-sm text-on-primary-container">Enterprise WMS</span></span></a>
         <button type="button" class="btn-sidebar-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#appSidebar" aria-label="Đóng menu"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
     </div>
-    <div class="sidebar-nav-scroll"><nav class="sidebar-nav-list" aria-label="Menu chức năng chính"><div class="nav-group-label">Hệ thống quản lý</div>
-        @foreach (var link in links)
+    <div class="sidebar-nav-scroll"><nav class="sidebar-nav-list" aria-label="Menu chức năng chính">
+        @if (mainLinks.Length > 0) { <div class="nav-group-label">Hệ thống quản lý</div> }
+        @foreach (var link in mainLinks)
         {
-            if (!signedIn || (!manager && link.Item1 is not ("Home" or "Products"))) { continue; }
-            var active = controller == link.Item1 && (controller != "Home" || action == "Index");
-            <a class="nav-item-link @(active ? "active bg-primary-container text-on-primary" : "text-on-surface-variant hover:bg-surface-container-high")" asp-controller="@link.Item1" asp-action="Index" aria-current="@(active ? "page" : null)"><span class="nav-item-text">@link.Item2</span></a>
+            var current = IsCurrent(link.Controller);
+            <a class="nav-item-link@(current ? " active" : null)" asp-controller="@link.Controller" asp-action="Index" aria-current="@(current ? "page" : null)"><span class="nav-item-text">@link.Text</span></a>
         }
-        @if (manager)
+        @if (sharedLinks.Length > 0) { <div class="nav-group-label nav-group-spaced">Dữ liệu dùng chung</div> }
+        @foreach (var link in sharedLinks)
         {
-            <a class="nav-item-link @(controller == "Reports" ? "active bg-primary-container text-on-primary" : "text-on-surface-variant hover:bg-surface-container-high")" asp-controller="Reports" asp-action="Index" aria-current="@(controller == "Reports" ? "page" : null)"><span class="nav-item-text">7. Báo cáo &amp; Thống kê</span></a>
-            <a class="nav-item-link @(controller == "Barcodes" ? "active bg-primary-container text-on-primary" : "text-on-surface-variant hover:bg-surface-container-high")" asp-controller="Barcodes" asp-action="Index" aria-current="@(controller == "Barcodes" ? "page" : null)"><span class="nav-item-text">8. In &amp; Quét Barcode/QR</span></a>
+            var current = IsCurrent(link.Controller);
+            <a class="nav-item-link@(current ? " active" : null)" asp-controller="@link.Controller" asp-action="Index" aria-current="@(current ? "page" : null)"><span class="nav-item-text">@link.Text</span></a>
         }
-        @if (signedIn) { <a class="nav-item-link @(controller == "SupplyRequests" ? "active bg-primary-container text-on-primary" : "text-on-surface-variant hover:bg-surface-container-high")" asp-controller="SupplyRequests" asp-action="Index" aria-current="@(controller == "SupplyRequests" ? "page" : null)"><span class="nav-item-text">9. Yêu cầu cấp phát</span></a> }
-        @if (User.IsInRole("Admin")) { <a class="nav-item-link @(controller == "AuditLogs" ? "active bg-primary-container text-on-primary" : "text-on-surface-variant hover:bg-surface-container-high")" asp-controller="AuditLogs" asp-action="Index" aria-current="@(controller == "AuditLogs" ? "page" : null)"><span class="nav-item-text">10. Nhật ký hoạt động</span></a> }
-        @if (User.IsInRole("Admin")) { <a class="nav-item-link @(controller == "Users" ? "active" : "")" asp-controller="Users" asp-action="Index" aria-current="@(controller == "Users" ? "page" : null)"><span class="nav-item-text">11. Quản lý người dùng</span></a> }
-        @if (manager) { <div class="nav-group-label nav-group-spaced">Dữ liệu dùng chung</div><a class="nav-item-link @(controller == "Catalogs" ? "active" : "")" asp-controller="Catalogs" asp-action="Index" aria-current="@(controller == "Catalogs" ? "page" : null)"><span class="nav-item-text">Danh mục, đơn vị &amp; kho</span></a> }
-        @if (User.IsInRole("Admin")) { <a class="nav-item-link @(controller == "DataImports" ? "active" : "")" asp-controller="DataImports" asp-action="Index" aria-current="@(controller == "DataImports" ? "page" : null)"><span class="nav-item-text">Nhập dữ liệu từ Excel</span></a> }
     </nav></div>
     <div class="sidebar-bottom-footer">
         @if (signedIn) { <form asp-controller="Account" asp-action="Logout" method="post" class="sidebar-logout-form" data-confirm="Bạn muốn đăng xuất khỏi hệ thống?"><button type="submit" class="nav-item-link nav-item-logout"><span class="nav-item-text">12. Đăng xuất</span></button></form> }
-        else { <a class="nav-item-link" asp-controller="Account" asp-action="Login">Đăng nhập</a> }
+        else { <a class="nav-item-link" asp-controller="Account" asp-action="Login"><span class="nav-item-text">Đăng nhập</span></a> }
     </div>
 </aside>

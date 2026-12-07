@@ -33,7 +33,7 @@
 
 .supply-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .supply-grid .surface-card { margin-bottom: 0; }
-.supply-side { min-width: 0; scroll-margin-top: 80px; }
+.supply-side { min-width: 0; scroll-margin-top: calc(var(--header-height) + 16px); }
 .supply-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; }
 .supply-list-heading h2 { margin: 0; font-size: 18px; }
 .supply-count { padding: 3px 10px; border-radius: 12px; color: var(--primary); background: var(--surface-container-high); font-size: 12px; font-weight: 600; }

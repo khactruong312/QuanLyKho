@@ -247,6 +247,42 @@ try
     }
     Pass("Không tải gì từ Internet: font chữ, biểu tượng và CSS là tệp của website, khách tải được; CSP chỉ cho phép website");
 
+    // Menu: đúng một mục sáng (class active + aria-current="page") cho trang đang xem, kể cả trang con; trang không có trong menu
+    // (đổi mật khẩu, bảo mật thông tin) thì không mục nào sáng. Trên điện thoại, nút menu mở ngăn kéo qua Bootstrap và báo trạng thái;
+    // site.js thêm lớp is-scrolled vào thanh trên cùng khi cuộn để CSS đổ bóng.
+    {
+        foreach (var (session, path, expected) in new (HttpSession Session, string Path, string? Expected)[]
+        {
+            (adminSession, "/", "/"), (adminSession, "/Receipts/Create", "/Receipts"), (adminSession, "/Catalogs", "/Catalogs"),
+            (adminSession, "/Users", "/Users"), (warehouseSession, "/StockCards", "/StockCards"), (employeeSession, "/SupplyRequests", "/SupplyRequests"),
+            (adminSession, "/Account/ChangePassword", null), (employeeSession, "/Home/Privacy", null), (anonymous, "/Home/Privacy", null),
+        })
+        {
+            var (page, html) = await session.PageAsync(path);
+            var menu = Regex.Match(html, "<aside\\b[^>]*\\bid=\"appSidebar\"[^>]*>.*?</aside>", RegexOptions.Singleline).Value;
+            Assert(page.StatusCode == HttpStatusCode.OK && menu.Length > 0, $"Trang {path}: HTTP {(int)page.StatusCode}, không thấy menu.");
+            var links = Regex.Matches(menu, "<a\\b[^>]*>").Select(link => link.Value).ToList();
+            var current = links.Where(link => link.Contains("aria-current=\"page\"", StringComparison.Ordinal)).ToList();
+            var lit = links.Where(link => Regex.IsMatch(link, "\\bclass=\"[^\"]*\\bactive\\b")).ToList();
+            Assert(current.Count == (expected is null ? 0 : 1) && lit.SequenceEqual(current)
+                && (expected is null || current[0].Contains($"href=\"{expected}\"", StringComparison.Ordinal)),
+                $"Trang {path}: mục sáng phải là {expected ?? "(không có)"}, đang là: {string.Join(" | ", current.Concat(lit).Distinct())}");
+            var toggle = Regex.Match(html, "<button\\b[^>]*\\bid=\"sidebarToggleBtn\"[^>]*>").Value;
+            Assert(new[] { "data-bs-toggle=\"offcanvas\"", "data-bs-target=\"#appSidebar\"", "aria-controls=\"appSidebar\"", "aria-expanded=\"false\"" }.All(toggle.Contains)
+                && menu.Contains("data-bs-dismiss=\"offcanvas\"", StringComparison.Ordinal) && Regex.IsMatch(html, "<header\\b[^>]*\\bid=\"enterpriseHeader\""),
+                $"Trang {path}: nút menu điện thoại, nút đóng ngăn kéo hoặc thanh trên cùng thiếu thuộc tính: {toggle}");
+        }
+        var (_, privacyHtml) = await anonymous.PageAsync("/Home/Privacy");
+        Assert(privacyHtml.Contains("href=\"/Account/Login\"", StringComparison.Ordinal) && !privacyHtml.Contains("nav-group-label", StringComparison.Ordinal),
+            "Khách xem trang công khai: menu chỉ có liên kết đăng nhập, không có nhóm chức năng rỗng.");
+        var script = await (await anonymous.GetAsync("/js/site.js")).Content.ReadAsStringAsync();
+        var theme = await (await anonymous.GetAsync("/css/enterprise-theme.css")).Content.ReadAsStringAsync();
+        Assert(script.Contains("\"is-scrolled\"", StringComparison.Ordinal) && theme.Contains(".enterprise-header.is-scrolled", StringComparison.Ordinal)
+            && script.Contains("aria-expanded", StringComparison.Ordinal),
+            "site.js và enterprise-theme.css phải cùng dùng lớp is-scrolled (bóng khi cuộn) và site.js phải báo aria-expanded của nút menu.");
+    }
+    Pass("Menu: đúng một mục sáng cho trang đang xem (cả trang con), nút menu điện thoại mở ngăn kéo và báo trạng thái, thanh trên cùng đổ bóng khi cuộn");
+
     var managedLogin = "managed_" + Guid.NewGuid().ToString("N");
     var managedPassword = RandomPassword();
     var createFields = new Dictionary<string, string>

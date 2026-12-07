@@ -6,9 +6,10 @@
     var roleLabel = User.IsInRole("Admin") ? "Quản trị viên" : User.IsInRole("ThuKho") ? "Thủ kho" : "Nhân viên";
     var initials = StringInfo.GetNextTextElement(string.IsNullOrWhiteSpace(fullName) ? "U" : fullName.Trim()).ToUpperInvariant();
 }
-<header class="enterprise-header fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl" id="enterpriseHeader">
+@* Thanh trên cùng luôn ghim ở đầu trang (is-fixed: Bootstrap giữ nguyên lề phải khi mở ngăn kéo menu); site.js thêm bóng khi cuộn. *@
+<header class="enterprise-header is-fixed" id="enterpriseHeader">
     <div class="header-left-group">
-        <button type="button" class="btn-toggle-sidebar d-lg-none" id="sidebarToggleBtn" aria-label="Mở menu điều hướng" aria-controls="appSidebar"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
+        <button type="button" class="btn-toggle-sidebar d-lg-none" id="sidebarToggleBtn" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-expanded="false" aria-label="Mở menu điều hướng"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
         @if (signedIn)
         {
             <div class="sql-status-container" id="sqlStatusWrapper" data-status-url="@Url.Action("CheckDatabaseStatus", "Home")" title="Trạng thái kết nối SQL Server"><span class="sql-status-dot" id="sqlStatusDot" aria-hidden="true"></span><span class="sql-status-label">SQL Server:</span><span class="sql-status-state" id="sqlStatusText" aria-live="polite">Đang kiểm tra</span></div>
@@ -22,7 +23,7 @@
             @if (manager) { <a asp-controller="Stocks" asp-action="Index" asp-route-lowOnly="true" class="btn-header-icon" title="Tra cứu vật tư dưới mức tối thiểu" aria-label="Tra cứu vật tư dưới mức tối thiểu"><span class="material-symbols-outlined" aria-hidden="true">notifications</span></a> }
             <span class="header-divider" aria-hidden="true"></span>
             <div class="dropdown"><button type="button" class="btn-user-profile" id="userMenuBtn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mở menu tài khoản của @fullName"><span class="user-meta-info"><strong class="user-display-name">@fullName</strong><span class="user-role-badge">@roleLabel</span></span><span class="user-avatar-circle" aria-hidden="true"><span class="material-symbols-outlined">person</span></span></button>
-                <ul class="dropdown-menu dropdown-menu-end user-dropdown-menu" aria-labelledby="userMenuBtn"><li class="dropdown-header">@fullName</li><li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><span class="material-symbols-outlined" aria-hidden="true">lock_reset</span> Đổi mật khẩu</a></li><li><a class="dropdown-item" asp-controller="Home" asp-action="Privacy"><span class="material-symbols-outlined" aria-hidden="true">shield</span> Bảo mật thông tin</a></li><li><hr class="dropdown-divider" /></li><li><form asp-controller="Account" asp-action="Logout" method="post" data-confirm="Bạn muốn đăng xuất khỏi hệ thống?"><button type="submit" class="dropdown-item text-danger"><span class="material-symbols-outlined" aria-hidden="true">logout</span> Đăng xuất</button></form></li></ul>
+                <ul class="dropdown-menu dropdown-menu-end user-dropdown-menu" aria-labelledby="userMenuBtn"><li class="dropdown-header user-dropdown-identity"><span class="user-dropdown-name">@fullName</span><span class="user-role-badge">@roleLabel</span></li><li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><span class="material-symbols-outlined" aria-hidden="true">lock_reset</span> Đổi mật khẩu</a></li><li><a class="dropdown-item" asp-controller="Home" asp-action="Privacy"><span class="material-symbols-outlined" aria-hidden="true">shield</span> Bảo mật thông tin</a></li><li><hr class="dropdown-divider" /></li><li><form asp-controller="Account" asp-action="Logout" method="post" data-confirm="Bạn muốn đăng xuất khỏi hệ thống?"><button type="submit" class="dropdown-item text-danger"><span class="material-symbols-outlined" aria-hidden="true">logout</span> Đăng xuất</button></form></li></ul>
             </div>
         }
         else { <a asp-controller="Account" asp-action="Login" class="btn btn-primary">Đăng nhập</a> }

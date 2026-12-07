@@ -82,21 +82,38 @@
     checkSqlServerStatus();
     setInterval(checkSqlServerStatus, 60000);
 
-    // 6. Mobile sidebar toggle. Desktop follows the fixed 16rem reference layout.
+    // 6. Thanh trên cùng: luôn ghim ở đầu trang, chỉ đổ bóng khi trang đã cuộn xuống.
+    const header = document.getElementById("enterpriseHeader");
+    if (header) {
+        let shadowPending = false;
+        const updateHeaderShadow = () => {
+            shadowPending = false;
+            header.classList.toggle("is-scrolled", window.scrollY > 4);
+        };
+        window.addEventListener("scroll", () => {
+            if (shadowPending) return;
+            shadowPending = true;
+            window.requestAnimationFrame(updateHeaderShadow);
+        }, { passive: true });
+        updateHeaderShadow();
+    }
+
+    // 7. Menu trên điện thoại/máy tính bảng (dưới 992px): nút menu mở ngăn kéo qua Bootstrap (data-bs-toggle).
+    // Ở đây chỉ báo trạng thái mở/đóng cho trình đọc màn hình và đóng ngăn kéo khi màn hình rộng ra cỡ máy tính
+    // (xoay máy tính bảng), để lớp phủ tối không còn che trang.
     const sidebarToggleBtn = document.getElementById("sidebarToggleBtn");
     const sidebarElement = document.getElementById("appSidebar");
     document.body.classList.remove("sidebar-collapsed");
 
     if (sidebarToggleBtn && sidebarElement) {
-        sidebarToggleBtn.addEventListener("click", () => {
-            if (window.innerWidth < 992 && window.bootstrap?.Offcanvas) {
-                const offcanvasInstance = window.bootstrap.Offcanvas.getOrCreateInstance(sidebarElement);
-                offcanvasInstance.toggle();
-            }
+        sidebarElement.addEventListener("show.bs.offcanvas", () => sidebarToggleBtn.setAttribute("aria-expanded", "true"));
+        sidebarElement.addEventListener("hidden.bs.offcanvas", () => sidebarToggleBtn.setAttribute("aria-expanded", "false"));
+        window.matchMedia("(min-width: 992px)").addEventListener("change", (event) => {
+            if (event.matches) window.bootstrap?.Offcanvas?.getInstance(sidebarElement)?.hide();
         });
     }
 
-    // 7. Future Roadmap Feature Modal Dynamic Content
+    // 8. Future Roadmap Feature Modal Dynamic Content
     const futureModal = document.getElementById("futureFeatureModal");
     if (futureModal) {
         futureModal.addEventListener("show.bs.modal", (event) => {
