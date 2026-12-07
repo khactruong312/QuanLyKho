@@ -155,6 +155,45 @@ function Write-WebSettings {
     [IO.File]::WriteAllText($Path, ($settings | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
 }
 
+function Get-SqlTarget {
+    <# Máy chủ và tên database trong chuỗi kết nối (không đọc tài khoản hay mật khẩu). #>
+    param([Parameter(Mandatory)][string]$ConnectionString)
+    $settings = New-Object System.Data.Common.DbConnectionStringBuilder
+    $settings.set_ConnectionString($ConnectionString)
+    $server = @('Server', 'Data Source', 'Address', 'Addr', 'Network Address') | Where-Object { $settings.ContainsKey($_) } | ForEach-Object { [string]$settings[$_] } | Select-Object -First 1
+    $database = @('Database', 'Initial Catalog') | Where-Object { $settings.ContainsKey($_) } | ForEach-Object { [string]$settings[$_] } | Select-Object -First 1
+    if (-not $server -or -not $database) { throw 'Chuỗi kết nối database thiếu tên máy chủ hoặc tên database.' }
+    [pscustomobject]@{ Server = $server; Database = $database }
+}
+
+function Invoke-DatabaseTool {
+    <#
+    Chạy lệnh database của bản web trong Folder (QuanLyKhoKCN.dll --pending-migrations, --update-database, --trial-data-summary,
+    --clear-trial-data ...) và trả về mã thoát. Lệnh tự đăng nhập SQL bằng tài khoản Windows đang chạy script,
+    nên chuỗi kết nối của web chỉ dùng để biết máy chủ và database.
+    #>
+    param([Parameter(Mandatory)][string]$Folder, [Parameter(Mandatory)][string]$ConnectionString, [Parameter(Mandatory)][string[]]$Arguments)
+    $saved = @{ Connection = $env:ConnectionStrings__DefaultConnection; Environment = $env:ASPNETCORE_ENVIRONMENT; Encoding = [Console]::OutputEncoding }
+    $env:ConnectionStrings__DefaultConnection = $ConnectionString
+    $env:ASPNETCORE_ENVIRONMENT = 'Production'
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    # PowerShell 5.1 coi mọi dòng stderr của chương trình ngoài là lỗi khi ErrorAction = Stop; chỉ xét mã thoát.
+    # Biến này chỉ có hiệu lực trong hàm.
+    $ErrorActionPreference = 'Continue'
+    # Chạy trong thư mục của bản web để không đọc nhầm .env hay cấu hình của nơi khác.
+    Push-Location -LiteralPath $Folder
+    try {
+        & dotnet (Join-Path $Folder 'QuanLyKhoKCN.dll') @Arguments | Out-Host
+        return $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+        $env:ConnectionStrings__DefaultConnection = $saved.Connection
+        $env:ASPNETCORE_ENVIRONMENT = $saved.Environment
+        [Console]::OutputEncoding = $saved.Encoding
+    }
+}
+
 function Stop-QuanLyKhoWeb {
     <# Dừng tác vụ, tiến trình khởi chạy và tiến trình web của bản cài trong InstallRoot. Không cần quyền quản trị. #>
     param([Parameter(Mandatory)][string]$InstallRoot, [string]$TaskName = 'QuanLyKhoKCN - Web')

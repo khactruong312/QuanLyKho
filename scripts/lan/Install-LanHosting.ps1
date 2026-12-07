@@ -44,36 +44,7 @@ function Invoke-Native([scriptblock]$Command) {
     $saved = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try { & $Command } finally { $ErrorActionPreference = $saved }
 }
-# Chạy lệnh kiểm tra/cập nhật cấu trúc database của bản web mới (QuanLyKhoKCN.dll --pending-migrations | --update-database).
-# Lệnh tự đăng nhập SQL bằng tài khoản Windows này, nên chuỗi kết nối của web chỉ dùng để biết máy chủ và database.
-function Invoke-DatabaseTool([string]$Folder, [string]$ConnectionString, [string]$Argument) {
-    $saved = @{ Connection = $env:ConnectionStrings__DefaultConnection; Environment = $env:ASPNETCORE_ENVIRONMENT; Encoding = [Console]::OutputEncoding }
-    $env:ConnectionStrings__DefaultConnection = $ConnectionString
-    $env:ASPNETCORE_ENVIRONMENT = 'Production'
-    [Console]::OutputEncoding = [Text.Encoding]::UTF8
-    # Như Invoke-Native nhưng gọi trực tiếp: biến này chỉ có hiệu lực trong hàm.
-    $ErrorActionPreference = 'Continue'
-    # Chạy trong thư mục bản mới để không đọc nhầm .env hay cấu hình của nơi khác.
-    Push-Location -LiteralPath $Folder
-    try {
-        & dotnet (Join-Path $Folder 'QuanLyKhoKCN.dll') $Argument | Out-Host
-        return $LASTEXITCODE
-    }
-    finally {
-        Pop-Location
-        $env:ConnectionStrings__DefaultConnection = $saved.Connection
-        $env:ASPNETCORE_ENVIRONMENT = $saved.Environment
-        [Console]::OutputEncoding = $saved.Encoding
-    }
-}
-function Get-SqlTarget([string]$ConnectionString) {
-    $settings = New-Object System.Data.Common.DbConnectionStringBuilder
-    $settings.set_ConnectionString($ConnectionString)
-    $server = @('Server', 'Data Source', 'Address', 'Addr', 'Network Address') | Where-Object { $settings.ContainsKey($_) } | ForEach-Object { [string]$settings[$_] } | Select-Object -First 1
-    $database = @('Database', 'Initial Catalog') | Where-Object { $settings.ContainsKey($_) } | ForEach-Object { [string]$settings[$_] } | Select-Object -First 1
-    if (-not $server -or -not $database) { throw 'Chuỗi kết nối database thiếu tên máy chủ hoặc tên database.' }
-    return [pscustomobject]@{ Server = $server; Database = $database }
-}
+# Invoke-DatabaseTool (chạy lệnh database của bản web mới) và Get-SqlTarget nằm trong LanChung.psm1, dùng chung với Clear-TrialData.ps1.
 # Nhánh, commit và số tệp chưa commit của mã nguồn. dotnet publish đóng gói tệp đang có trong thư mục, kể cả thay đổi
 # chưa commit, nên phien-ban.txt ghi rõ số tệp đó. --no-optional-locks: chỉ đọc, git status không ghi lại index của dự án.
 function Get-SourceVersion([string]$Root) {
@@ -143,7 +114,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Đóng gói web thất bại; web đang chạy không bị thay đổi.' }
 
     Write-Host '== 3. Cấu trúc database'
-    $check = Invoke-DatabaseTool -Folder $staging -ConnectionString $ConnectionString -Argument '--pending-migrations'
+    $check = Invoke-DatabaseTool -Folder $staging -ConnectionString $ConnectionString -Arguments '--pending-migrations'
     if ($check -eq 2) {
         # Cập nhật trước khi thay web: các thay đổi chỉ thêm cột/ràng buộc nên web cũ vẫn chạy được trên cấu trúc mới.
         $backupTask = Get-ScheduledTask -TaskName $BackupTaskName -ErrorAction SilentlyContinue
@@ -161,7 +132,7 @@ try {
             throw "Sao lưu thất bại (mã $LASTEXITCODE) nên chưa cập nhật cấu trúc database. Web đang chạy không bị thay đổi. Xem log trong $BackupDestination\logs."
         }
         Write-Host 'Sao lưu xong. Cập nhật cấu trúc database...'
-        $check = Invoke-DatabaseTool -Folder $staging -ConnectionString $ConnectionString -Argument '--update-database'
+        $check = Invoke-DatabaseTool -Folder $staging -ConnectionString $ConnectionString -Arguments '--update-database'
         if ($check -ne 0) {
             throw "Cập nhật cấu trúc database thất bại. Web đang chạy không bị thay đổi. Bản sao lưu vừa tạo nằm trong $BackupDestination."
         }

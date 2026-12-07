@@ -27,7 +27,10 @@ public sealed class AuditData
         ["HangSanXuat"] = "Hãng sản xuất", ["ModelNhaSanXuat"] = "Model", ["QuyCach"] = "Quy cách", ["MoTa"] = "Mô tả", ["TenTepAnh"] = "Tệp ảnh",
         ["TheoDoiLo"] = "Theo dõi lô", ["TheoDoiHanSuDung"] = "Theo dõi hạn dùng", ["TheoDoiSerial"] = "Theo dõi serial",
         ["MaNhaCungCap"] = "Mã nhà cung cấp", ["TenNhaCungCap"] = "Tên nhà cung cấp", ["DienThoai"] = "Điện thoại", ["DiaChi"] = "Địa chỉ", ["MaSoThue"] = "Mã số thuế",
-        ["TuNgay"] = "Từ ngày", ["DenNgay"] = "Đến ngày", ["NguoiThucHien"] = "Người thực hiện", ["Loai"] = "Loại", ["KetQua"] = "Thành công", ["TimKiem"] = "Tìm kiếm", ["SoDong"] = "Số dòng"
+        ["TuNgay"] = "Từ ngày", ["DenNgay"] = "Đến ngày", ["NguoiThucHien"] = "Người thực hiện", ["Loai"] = "Loại", ["KetQua"] = "Thành công", ["TimKiem"] = "Tìm kiếm", ["SoDong"] = "Số dòng",
+        ["TaiKhoanWindows"] = "Tài khoản Windows", ["May"] = "Máy",
+        ["DaXoa"] = "Số dòng đã xóa", ["TongSoDong"] = "Tổng số dòng đã xóa", ["AnhSanPham"] = "Ảnh sản phẩm xóa kèm", ["TaiKhoanGiuLai"] = "Tài khoản giữ lại",
+        ["BoGanBoPhan"] = "Tài khoản bỏ gán bộ phận", ["BanSaoLuu"] = "Bản sao lưu trước khi xóa"
     };
 
     private readonly record struct Entry(string Field, JsonNode? Before, JsonNode? After);

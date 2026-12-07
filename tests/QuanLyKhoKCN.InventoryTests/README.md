@@ -86,6 +86,14 @@ Cùng ngày bổ sung 5 nhóm cho nhật ký hoạt động, tổng cộng **60 
 - Tìm chữ có dấu, các liên kết, mốc ngày Việt Nam và phân trang.
 - Excel, ghi nhật ký mỗi lần xuất, giới hạn 10.000 dòng và không xuất nếu không ghi được nhật ký.
 
+Sau đó có thêm các nhóm cho đóng yêu cầu cấp phát, cập nhật cấu trúc database, In & Quét Barcode/QR, cảnh báo sao lưu và nhập Excel; mỗi nhóm in một dòng `PASS` khi chạy. Ngày **07/12/2026** bổ sung nhóm cuối cho lệnh [bắt đầu dùng thật](../../docs/BAT_DAU_DUNG_THAT.md), tổng cộng **76 nhóm đạt**:
+
+- Chạy sau khi các nhóm khác đã tạo đủ loại dữ liệu; thêm ảnh sản phẩm do web tạo và tệp lạ trong thư mục ảnh.
+- Xem trước (`--trial-data-summary`) không ghi gì. Lệnh xóa từ chối và không đổi dòng nào khi: thiếu hoặc sai chữ xác nhận, chưa sao lưu, sao lưu lỗi, sao lưu quá 1 giờ, sao lưu của database khác, thiếu tệp `.bak`, web còn kết nối vào database.
+- Sau khi xóa: mọi bảng nghiệp vụ còn 0 dòng, nhật ký còn đúng 1 dòng **Xóa dữ liệu thử**; tài khoản, hash, stamp và vai trò giữ nguyên; tài khoản được bỏ gán bộ phận; chỉ ảnh do web tạo bị xóa.
+- Chạy lại thì cảnh báo đã xóa một lần. Web khởi động lại, Admin và Nhân viên đăng nhập, mở được các trang chính và trang nhật ký lọc theo loại **Hệ thống**. Khi chỉ còn tài khoản, lệnh trả mã 3.
+- Nhóm cập nhật cấu trúc database kiểm tra thêm: lệnh từ chối trên database rỗng, không tồn tại, thiếu migration hoặc mới hơn bản web.
+
 Tham số decimal trong truy vấn đối chiếu SQL khai báo rõ precision 18 và scale 3/4 để phép thử phản ánh đúng kiểu cột. Không dùng tham số decimal mặc định khi so sánh biên.
 
 `finally` dừng tiến trình Kestrel do bộ thử tạo, dispose host/pool và xóa đúng database tạm đã tạo sau khi xác thực tên. Nếu dọn thất bại, trả lỗi và tên database cần kiểm tra; không chuyển sang xóa database khác. Đây là kiểm thử HTTP và nghiệp vụ, không thực thi JavaScript hoặc kiểm chứng hình ảnh/bố cục giấy in.

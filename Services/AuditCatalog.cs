@@ -15,12 +15,14 @@ public static class AuditCatalog
     public const string Import = "NhapDuLieu";
     public const string ImportExcel = "NhapExcel";
     public const string OpeningStock = "TonDauKyExcel";
+    public const string Maintenance = "HeThong";
+    public const string ClearTrialData = "XoaDuLieuThu";
 
     public static readonly string[] Types =
     [
         "PhieuNhap", "PhieuXuat", "KiemKe", "YeuCauCapPhat", "SanPham", "NhaCungCap", Account,
         nameof(CatalogKind.Categories), nameof(CatalogKind.Units), nameof(CatalogKind.Warehouses),
-        nameof(CatalogKind.Locations), nameof(CatalogKind.Departments), Import, Log
+        nameof(CatalogKind.Locations), nameof(CatalogKind.Departments), Import, Log, Maintenance
     ];
 
     private static readonly Dictionary<string, string> Actions = new()
@@ -28,7 +30,7 @@ public static class AuditCatalog
         ["ThemMoi"] = "Thêm mới", ["CapNhat"] = "Cập nhật", ["TaoTaiKhoan"] = "Tạo tài khoản", ["CapNhatTaiKhoan"] = "Cập nhật tài khoản",
         ["DatLaiMatKhau"] = "Đặt lại mật khẩu", ["DoiMatKhau"] = "Đổi mật khẩu", [Login] = "Đăng nhập", ["DangXuat"] = "Đăng xuất",
         ["KhoiTaoAdmin"] = "Khởi tạo quản trị viên", [ExportLog] = "Xuất nhật ký",
-        [ImportExcel] = "Nhập dữ liệu từ Excel", [OpeningStock] = "Tồn đầu kỳ từ Excel"
+        [ImportExcel] = "Nhập dữ liệu từ Excel", [OpeningStock] = "Tồn đầu kỳ từ Excel", [ClearTrialData] = "Xóa dữ liệu thử"
     };
 
     public static string ActionLabel(string action) => Actions.GetValueOrDefault(action, action);
@@ -48,6 +50,7 @@ public static class AuditCatalog
         Account => ("Tài khoản", "account", "manage_accounts", "secondary"),
         Log => ("Nhật ký", "log", "history", "secondary"),
         Import => ("Nhập dữ liệu Excel", "import", "upload_file", "primary"),
+        Maintenance => ("Hệ thống", "other", "settings", "secondary"),
         nameof(CatalogKind.Categories) => ("Danh mục", "catalog", "category", "info"),
         nameof(CatalogKind.Units) => ("Đơn vị tính", "catalog", "category", "info"),
         nameof(CatalogKind.Warehouses) => ("Kho", "catalog", "category", "info"),

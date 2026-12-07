@@ -1,6 +1,6 @@
 # Chạy web trên máy này cho các máy trong mạng nội bộ
 
-Ngày cập nhật: **06/12/2026** (Asia/Saigon). Các script nằm trong `scripts/lan`. Chúng chạy bằng Windows PowerShell 5.1.
+Ngày cập nhật: **07/12/2026** (Asia/Saigon). Các script nằm trong `scripts/lan`. Chúng chạy bằng Windows PowerShell 5.1.
 
 Sau khi cài, các máy tính và điện thoại **cùng Wi-Fi/mạng LAN** mở web tại `https://<IP máy này>:8443`, ví dụ `https://192.168.1.15:8443`. Web **không** mở được từ Internet.
 
@@ -112,6 +112,7 @@ Sau khi cài, mở `https://192.168.1.15:8443`. Thanh địa chỉ không còn c
   - `cai-dat-*.log`: các lần cài đặt.
 - Nếu web tắt bất thường 5 lần trong 10 phút, web không tự bật lại nữa. Khi đó hãy xem log, sửa lỗi, rồi bật lại.
 - **Lịch sao lưu:** khi cài lịch, `Install-BackupTask.ps1` tự dùng `C:\QuanLyKhoKCN\app` để sao lưu ảnh của bản đang chạy.
+- **Bắt đầu dùng thật:** khi đã thử xong, `scripts\lan\Clear-TrialData.ps1` xóa toàn bộ dữ liệu dùng thử, chỉ giữ tài khoản đăng nhập. Script tự dừng web, sao lưu trước khi xóa rồi bật lại web. Xem [hướng dẫn](BAT_DAU_DUNG_THAT.md).
 
 ## Tài khoản SQL riêng của web
 

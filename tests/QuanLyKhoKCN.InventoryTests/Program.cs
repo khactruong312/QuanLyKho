@@ -28,6 +28,7 @@ AppServer? server = null;
 var passed = 0; var failed = false;
 string actor = ""; string keeperId = "";
 var backupStatusFile = Path.Combine(Path.GetTempPath(), "qlk-backup-status-" + Guid.NewGuid().ToString("N") + ".json");
+string? trialRoot = null;
 var countKhoId = new Lazy<int>(() => { using var scope = host!.Services.CreateScope(); return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Khos.Single(row => row.MaKho == "KK").Id; });
 var kho = new Kho { MaKho = "K1", TenKho = "Kho chính" };
 var kho2 = new Kho { MaKho = "K2", TenKho = "Kho phụ" };
@@ -495,10 +496,14 @@ try
     var webStyle = legacyDatabase.ConnectionString + ";User ID=qlk_khong_ton_tai;Password=MatKhauGia_123";
     var tool = await DatabaseTool(webStyle, "--update-database");
     Assert(tool.ExitCode == 1 && tool.Output.Contains("chưa có migration nào") && !tool.Output.Contains("MatKhauGia"), "Lệnh cập nhật chạy trên database trống hoặc in mật khẩu: " + tool.Output);
+    tool = await DatabaseTool(webStyle, "--clear-trial-data", "XOA DU LIEU THU");
+    Assert(tool.ExitCode == 1 && tool.Output.Contains("chưa có migration nào") && !tool.Output.Contains("MatKhauGia"), "Lệnh xóa dữ liệu thử chạy trên database trống hoặc in mật khẩu: " + tool.Output);
     var missingName = IsolatedDatabase.Prefix + "khongco_" + Guid.NewGuid().ToString("N");
     var missing = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(legacyDatabase.ConnectionString) { InitialCatalog = missingName };
     tool = await DatabaseTool(missing.ConnectionString, "--update-database");
     Assert(tool.ExitCode == 1 && tool.Output.Contains("Không có database"), "Lệnh cập nhật không báo database không tồn tại: " + tool.Output);
+    tool = await DatabaseTool(missing.ConnectionString, "--trial-data-summary");
+    Assert(tool.ExitCode == 1 && tool.Output.Contains("Không có database"), "Lệnh xem dữ liệu thử không báo database không tồn tại: " + tool.Output);
     Assert(await Query(db => db.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM sys.databases WHERE name = {missingName}").SingleAsync()) == 0, "Lệnh cập nhật tự tạo database mới.");
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
     {
@@ -514,6 +519,8 @@ try
     }
     tool = await DatabaseTool(webStyle, "--pending-migrations");
     Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
+    tool = await DatabaseTool(webStyle, "--clear-trial-data", "XOA DU LIEU THU");
+    Assert(tool.ExitCode == 1 && tool.Output.Contains("chưa được cập nhật cấu trúc"), "Lệnh xóa dữ liệu thử chạy trên database chưa cập nhật: " + tool.Output);
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
         Assert(await legacyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.__EFMigrationsHistory").SingleAsync() == 2, "Lệnh chỉ xem lại thay đổi database.");
     tool = await DatabaseTool(webStyle, "--update-database");
@@ -543,8 +550,12 @@ try
     }
     tool = await DatabaseTool(webStyle, "--update-database");
     Assert(tool.ExitCode == 1 && tool.Output.Contains("bản web mới hơn"), "Lệnh cập nhật chạy trên database của bản web mới hơn: " + tool.Output);
+    tool = await DatabaseTool(webStyle, "--clear-trial-data", "XOA DU LIEU THU");
+    Assert(tool.ExitCode == 1 && tool.Output.Contains("bản web mới hơn"), "Lệnh xóa dữ liệu thử chạy trên database của bản web mới hơn: " + tool.Output);
+    await using (var legacyDb = new ApplicationDbContext(legacyOptions))
+        Assert(await legacyDb.YeuCauCapPhats.CountAsync() == 1 && await legacyDb.Khos.CountAsync() == 1, "Lệnh bị từ chối vẫn xóa dữ liệu.");
     await legacyDatabase.DropAsync(); legacyDatabase = null;
-    Pass("Cập nhật cấu trúc database: dùng tài khoản Windows, không tạo/sửa database lạ hoặc mới hơn, chỉ xem thì không ghi, giữ dữ liệu cũ, SQL ràng buộc trạng thái Đã đóng");
+    Pass("Cập nhật cấu trúc database và lệnh xóa dữ liệu thử: dùng tài khoản Windows, không tạo/sửa database lạ, chưa cập nhật hoặc mới hơn, chỉ xem thì không ghi, giữ dữ liệu cũ, SQL ràng buộc trạng thái Đã đóng");
 
     await Db(async db =>
     {
@@ -1537,7 +1548,110 @@ try
         Assert(!await db.TonKhos.AnyAsync(row => row.SoLuong < 0), "Có tồn âm.");
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
-    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/in tem/nhật ký/sao lưu/nhập Excel.");
+
+    // ----- Bắt đầu dùng thật: xóa dữ liệu thử, chỉ giữ tài khoản. Chạy cuối vì xóa toàn bộ dữ liệu của bộ kiểm thử. -----
+    // Thư mục tạm đóng vai thư mục app trên máy chủ: App_Data có ảnh sản phẩm và trạng thái sao lưu.
+    trialRoot = Path.Combine(Path.GetTempPath(), "qlk-xoa-du-lieu-thu-" + Guid.NewGuid().ToString("N"));
+    var trialImages = Path.Combine(trialRoot, "App_Data", "ProductImages");
+    var trialBackup = Path.Combine(trialRoot, "SaoLuu", "20261207-120000");
+    var trialStatus = Path.Combine(trialRoot, "App_Data", "backup-status.json");
+    Directory.CreateDirectory(trialImages); Directory.CreateDirectory(trialBackup);
+    string[] storedImages = [Guid.NewGuid().ToString("N") + ".jpg", Guid.NewGuid().ToString("N") + ".webp"];
+    string[] otherFiles = ["ghi-chu.txt", "khong-phai-anh.jpg"];
+    foreach (var name in storedImages.Concat(otherFiles)) File.WriteAllText(Path.Combine(trialImages, name), "x");
+    var mainName = database.Name;
+    void TrialBackup(bool ok, DateTimeOffset? success, string backedUp, bool bak = true)
+    {
+        File.WriteAllText(trialStatus, System.Text.Json.JsonSerializer.Serialize(new { ok, lastAttempt = DateTimeOffset.Now.ToString("o"), lastSuccess = success?.ToString("o"), folder = trialBackup, message = ok ? "Sao lưu và khôi phục thử thành công." : "Không thấy ổ E:", warnings = Array.Empty<string>() }));
+        File.WriteAllText(Path.Combine(trialBackup, "manifest.json"), System.Text.Json.JsonSerializer.Serialize(new { version = 1, database = backedUp }));
+        if (bak) File.WriteAllText(Path.Combine(trialBackup, mainName + ".bak"), "bak"); else File.Delete(Path.Combine(trialBackup, mainName + ".bak"));
+    }
+    async Task<Dictionary<string, long>> TableCounts() => await Query(async db =>
+    {
+        var counts = new Dictionary<string, long>();
+        foreach (var name in await db.Database.SqlQueryRaw<string>("SELECT name AS [Value] FROM sys.tables WHERE name <> N'__EFMigrationsHistory'").ToListAsync())
+        {
+            var sql = "SELECT COUNT_BIG(*) AS [Value] FROM dbo.[" + name + "]";
+            counts[name] = await db.Database.SqlQueryRaw<long>(sql).SingleAsync();
+        }
+        return counts;
+    });
+    Task<string> AccountState() => Query(async db => string.Join("|",
+        (await db.Users.AsNoTracking().OrderBy(row => row.Id).Select(row => new { row.Id, row.UserName, row.PasswordHash, row.SecurityStamp, row.DangHoatDong }).ToListAsync())
+            .Select(row => $"{row.Id};{row.UserName};{row.PasswordHash};{row.SecurityStamp};{row.DangHoatDong}")
+            .Concat(await db.UserRoles.AsNoTracking().OrderBy(row => row.UserId).ThenBy(row => row.RoleId).Select(row => row.UserId + "/" + row.RoleId).ToListAsync())));
+    // Web giữ kết nối trong pool sau khi trả trang: lệnh phải thấy web còn chạy.
+    Assert((await a.GetAsync("/")).StatusCode == HttpStatusCode.OK, "Web kiểm thử không chạy.");
+    var trialBefore = await TableCounts();
+    var trialAccounts = await AccountState();
+    var linkedAccounts = await Query(db => db.Users.CountAsync(row => row.BoPhanId != null));
+    Assert(new[] { "SanPham", "PhieuNhap", "PhieuXuat", "KiemKe", "YeuCauCapPhat", "LichSuKho", "TonKho", "NhatKyHoatDong", "BoPhan", "ViTriKho" }.All(name => trialBefore[name] > 0) && linkedAccounts > 0,
+        "Bộ kiểm thử chưa có đủ dữ liệu để thử xóa.");
+    // Chuỗi kết nối như của web (tài khoản SQL riêng): lệnh bỏ tài khoản này, dùng tài khoản Windows, không in mật khẩu.
+    var webStyleMain = database.ConnectionString + ";User ID=qlk_khong_ton_tai;Password=MatKhauGia_123";
+    var reset = await DatabaseTool(webStyleMain, "--trial-data-summary", contentRoot: trialRoot);
+    Assert(reset.ExitCode == 0 && reset.Output.Contains("Chưa xóa gì (chỉ xem).") && reset.Output.Contains("Sản phẩm") && reset.Output.Contains(admin.Login)
+        && reset.Output.Contains($"Bỏ gán bộ phận của {linkedAccounts} tài khoản") && reset.Output.Contains("2 tệp trong") && !reset.Output.Contains("MatKhauGia"), "Xem trước dữ liệu thử sai: " + reset.Output);
+    foreach (var (confirm, prepare, expected) in new (string?, Action, string)[]
+    {
+        (null, () => { }, "Phải ghi đúng chữ xác nhận"),
+        ("xoa du lieu thu", () => { }, "Phải ghi đúng chữ xác nhận"),
+        ("XOA DU LIEU THU", () => File.Delete(trialStatus), "Chưa có bản sao lưu nào"),
+        ("XOA DU LIEU THU", () => TrialBackup(false, DateTimeOffset.Now, mainName), "Lần sao lưu gần nhất bị lỗi"),
+        ("XOA DU LIEU THU", () => TrialBackup(true, DateTimeOffset.Now.AddHours(-2), mainName), "không nằm trong 1 giờ qua"),
+        ("XOA DU LIEU THU", () => TrialBackup(true, DateTimeOffset.Now, "QuanLyKhoKCN"), "không phải " + mainName),
+        ("XOA DU LIEU THU", () => TrialBackup(true, DateTimeOffset.Now, mainName, bak: false), "thiếu tệp"),
+        ("XOA DU LIEU THU", () => TrialBackup(true, DateTimeOffset.Now, mainName), "kết nối khác")
+    })
+    {
+        prepare();
+        reset = await DatabaseTool(webStyleMain, "--clear-trial-data", confirm, trialRoot);
+        Assert(reset.ExitCode == 1 && reset.Output.Contains(expected) && reset.Output.Contains("Không có thay đổi nào") && !reset.Output.Contains("MatKhauGia"), "Lệnh xóa không từ chối (" + expected + "): " + reset.Output);
+    }
+    var unchanged = await TableCounts();
+    Assert(unchanged.Count == trialBefore.Count && unchanged.All(pair => trialBefore[pair.Key] == pair.Value) && await AccountState() == trialAccounts
+        && storedImages.Concat(otherFiles).All(name => File.Exists(Path.Combine(trialImages, name))), "Lệnh bị từ chối vẫn thay đổi dữ liệu hoặc ảnh.");
+
+    // Dừng web như Clear-TrialData.ps1 rồi xóa.
+    await server.DisposeAsync(); server = null;
+    Microsoft.Data.SqlClient.SqlConnection.ClearAllPools();
+    reset = await DatabaseTool(webStyleMain, "--clear-trial-data", "XOA DU LIEU THU", trialRoot);
+    Assert(reset.ExitCode == 0 && reset.Output.Contains("ĐÃ XÓA") && !reset.Output.Contains("MatKhauGia"), "Xóa dữ liệu thử thất bại: " + reset.Output);
+    var trialAfter = await TableCounts();
+    Assert(trialAfter.All(pair => pair.Key.StartsWith("AspNet", StringComparison.Ordinal) ? pair.Value == trialBefore[pair.Key] : pair.Value == (pair.Key == "NhatKyHoatDong" ? 1 : 0)),
+        "Còn dữ liệu thử hoặc mất dữ liệu tài khoản: " + string.Join(", ", trialAfter.Where(pair => pair.Value > 0).Select(pair => pair.Key + "=" + pair.Value)));
+    Assert(await AccountState() == trialAccounts && await Query(db => db.Users.CountAsync(row => row.BoPhanId != null)) == 0, "Tài khoản, mật khẩu hoặc vai trò bị đổi; hoặc còn gắn bộ phận đã xóa.");
+    var resetLog = await Query(db => db.NhatKyHoatDongs.AsNoTracking().SingleAsync());
+    using (var resetData = System.Text.Json.JsonDocument.Parse(resetLog.DuLieuThayDoi!))
+        Assert(resetLog.LoaiThaoTac == AuditCatalog.ClearTrialData && resetLog.LoaiDoiTuong == AuditCatalog.Maintenance && resetLog.NguoiThucHienId is null && resetLog.ThanhCong
+            && resetData.RootElement.GetProperty("TongSoDong").GetInt64() == trialBefore.Where(pair => !pair.Key.StartsWith("AspNet", StringComparison.Ordinal)).Sum(pair => pair.Value)
+            && resetData.RootElement.GetProperty("BoGanBoPhan").GetInt32() == linkedAccounts && resetData.RootElement.GetProperty("AnhSanPham").GetInt32() == storedImages.Length
+            && resetData.RootElement.GetProperty("BanSaoLuu").GetString() == trialBackup, "Nhật ký lần xóa dữ liệu thử sai: " + resetLog.DuLieuThayDoi);
+    Assert(storedImages.All(name => !File.Exists(Path.Combine(trialImages, name))) && otherFiles.All(name => File.Exists(Path.Combine(trialImages, name))), "Xóa sai ảnh sản phẩm.");
+    // Chạy lại: vẫn được, cảnh báo đã xóa một lần (dữ liệu sau đó có thể là dữ liệu thật).
+    TrialBackup(true, DateTimeOffset.Now, mainName);
+    // Các truy vấn kiểm tra ở trên để lại kết nối rảnh trong pool của bộ kiểm thử; lệnh coi đó là kết nối khác.
+    Microsoft.Data.SqlClient.SqlConnection.ClearAllPools();
+    reset = await DatabaseTool(webStyleMain, "--clear-trial-data", "XOA DU LIEU THU", trialRoot);
+    Assert(reset.ExitCode == 0 && reset.Output.Contains("CẢNH BÁO: dữ liệu thử đã được xóa một lần") && await Query(db => db.NhatKyHoatDongs.CountAsync()) == 1, "Chạy lại lệnh xóa sai: " + reset.Output);
+
+    // Bật lại web: tài khoản cũ đăng nhập được, các trang chính mở được, nhật ký hiện lần xóa, tạo lại được mã cũ.
+    server = await AppServer.StartAsync(root, database.ConnectionString);
+    using var adminAfter = new HttpSession(server.Address); using var employeeAfter = new HttpSession(server.Address);
+    Assert(Redirect(await adminAfter.LoginAsync(admin.Login, admin.Password)) && Redirect(await employeeAfter.LoginAsync(employee.Login, employee.Password)), "Không đăng nhập được bằng tài khoản giữ lại.");
+    foreach (var path in new[] { "/", "/Products", "/Stocks", "/Receipts", "/Issues", "/SupplyRequests", "/Catalogs", "/DataImports", "/Users", "/Reports" })
+        Assert((await adminAfter.GetAsync(path)).StatusCode == HttpStatusCode.OK, "Trang lỗi sau khi xóa dữ liệu thử: " + path);
+    Assert((await employeeAfter.GetAsync("/SupplyRequests")).StatusCode == HttpStatusCode.OK, "Nhân viên không mở được trang yêu cầu sau khi xóa.");
+    var clearedLogPage = WebUtility.HtmlDecode((await adminAfter.PageAsync("/AuditLogs?type=" + AuditCatalog.Maintenance)).Html);
+    Assert(clearedLogPage.Contains("Xóa dữ liệu thử") && clearedLogPage.Contains("Hệ thống"), "Nhật ký không hiện lần xóa dữ liệu thử.");
+    await Db(async db => { db.Khos.Add(new Kho { MaKho = kho.MaKho, TenKho = "Kho thật" }); db.BoPhans.Add(new BoPhan { MaBoPhan = department.MaBoPhan, TenBoPhan = "Bộ phận thật" }); await db.SaveChangesAsync(); });
+    // Chỉ còn tài khoản: báo không cần xóa (mã 3), không đòi sao lưu.
+    await Db(db => db.Database.ExecuteSqlRawAsync("DELETE FROM dbo.NhatKyHoatDong; DELETE FROM dbo.Kho; DELETE FROM dbo.BoPhan;"));
+    File.Delete(trialStatus);
+    reset = await DatabaseTool(webStyleMain, "--clear-trial-data", "XOA DU LIEU THU", trialRoot);
+    Assert(reset.ExitCode == 3 && reset.Output.Contains("Không còn dữ liệu nào ngoài tài khoản đăng nhập"), "Database trống vẫn đòi xóa: " + reset.Output);
+    Pass("Bắt đầu dùng thật: xem trước không ghi; thiếu xác nhận, sao lưu lỗi/cũ/sai database/thiếu .bak hoặc web còn chạy thì từ chối; xóa hết dữ liệu và ảnh sản phẩm, giữ tài khoản, mật khẩu, vai trò; ghi nhật ký; web chạy lại bình thường");
+    Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/in tem/nhật ký/sao lưu/nhập Excel/xóa dữ liệu thử.");
 }
 catch (Exception ex)
 {
@@ -1550,6 +1664,7 @@ finally
 {
     if (server is not null) await server.DisposeAsync();
     if (host is not null) await host.DisposeAsync();
+    if (trialRoot is not null && Directory.Exists(trialRoot)) { try { Directory.Delete(trialRoot, true); } catch (IOException) { Console.Error.WriteLine("Không xóa được thư mục tạm " + trialRoot); } }
     if (legacyDatabase is not null) { try { await legacyDatabase.DropAsync(); } catch { failed = true; Console.Error.WriteLine("FAIL Dọn database: " + legacyDatabase.Name); } }
     if (database is not null) { try { await database.DropAsync(); Console.WriteLine("PASS Đã dọn đúng database tạm."); } catch { failed = true; Console.Error.WriteLine("FAIL Dọn database: " + database.Name); } }
 }
@@ -1633,17 +1748,20 @@ async Task<CatalogResult> SetProductActive(int id, bool active)
     var version = Convert.ToBase64String(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().SanPhams.Where(row => row.Id == id).Select(row => row.RowVersion).SingleAsync());
     return await scope.ServiceProvider.GetRequiredService<ProductCatalogService>().SetActiveAsync(id, active, version, default);
 }
-// Chạy lệnh --pending-migrations / --update-database của bản web đã build, như script cài đặt gọi.
-async Task<(int ExitCode, string Output)> DatabaseTool(string connection, string command)
+// Chạy lệnh database của bản web đã build (--pending-migrations, --update-database, --trial-data-summary, --clear-trial-data), như script gọi.
+// contentRoot là thư mục chạy lệnh, giống thư mục app trên máy chủ: lệnh xóa dữ liệu thử đọc trạng thái sao lưu và ảnh trong App_Data của nó.
+async Task<(int ExitCode, string Output)> DatabaseTool(string connection, string command, string? argument = null, string? contentRoot = null)
 {
     var dll = Path.Combine(root, "bin", "Release", "net10.0", "QuanLyKhoKCN.dll");
     var start = new System.Diagnostics.ProcessStartInfo("dotnet")
     {
-        WorkingDirectory = Path.GetDirectoryName(dll)!, UseShellExecute = false, CreateNoWindow = true,
+        WorkingDirectory = contentRoot ?? Path.GetDirectoryName(dll)!, UseShellExecute = false, CreateNoWindow = true,
         RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8
     };
     start.ArgumentList.Add(dll); start.ArgumentList.Add(command);
+    if (argument is not null) start.ArgumentList.Add(argument);
     start.Environment["ConnectionStrings__DefaultConnection"] = connection;
+    start.Environment.Remove("Backup__StatusFile");
     start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production"; start.Environment["DOTNET_ENVIRONMENT"] = "Production";
     using var process = System.Diagnostics.Process.Start(start) ?? throw new AuthTestFailure("Không chạy được lệnh cập nhật database.");
     var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();

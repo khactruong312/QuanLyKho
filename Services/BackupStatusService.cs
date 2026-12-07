@@ -15,9 +15,13 @@ public sealed class BackupStatusService(IWebHostEnvironment environment, IConfig
 {
     public static readonly TimeSpan MaxAge = TimeSpan.FromDays(2);
 
+    /// <summary>Đường dẫn tệp trạng thái; Backup:StatusFile chỉ dùng khi kiểm thử. Lệnh xóa dữ liệu thử cũng đọc tệp này.</summary>
+    public static string StatusFilePath(IConfiguration configuration, string contentRoot)
+        => configuration["Backup:StatusFile"] is { Length: > 0 } configured ? configured : Path.Combine(contentRoot, "App_Data", "backup-status.json");
+
     public BackupStatus Get()
     {
-        var path = configuration["Backup:StatusFile"] is { Length: > 0 } configured ? configured : Path.Combine(environment.ContentRootPath, "App_Data", "backup-status.json");
+        var path = StatusFilePath(configuration, environment.ContentRootPath);
         string json;
         try
         {

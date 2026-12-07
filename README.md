@@ -2,7 +2,7 @@
 
 Hệ thống quản lý kho vật tư – sản phẩm khu công nghiệp, phát triển trên dự án ASP.NET Core MVC hiện có.
 
-**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát** (Admin đóng được yêu cầu chưa xuất đủ), **kiểm kê** và **thẻ kho**; giai đoạn 7 đã có **báo cáo nhập–xuất–tồn**, **quét mã trong phiếu** và trang **In & Quét Barcode/QR** (tra nhanh một mã, in tem hàng loạt; cần thử với máy quét thật); giai đoạn 8 đã có **trang tra cứu nhật ký**, lần **kiểm tra, sửa lỗi bảo mật** đầu tiên và **script sao lưu tự động**; ngoài ra có [nhập sản phẩm và tồn đầu kỳ từ Excel](docs/NHAP_EXCEL.md). Xem [việc bắt buộc trước khi triển khai](docs/BAO_MAT.md). Schema gồm migration ban đầu, ProductMetadata và SupplyRequestClose (06/12/2026). Ngày 06/12/2026: tổng cộng 144 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/in tem/nhật ký/sao lưu/nhập Excel 75, danh mục 34, Identity 35).
+**Trạng thái:** đã triển khai giai đoạn 1–6, gồm **yêu cầu cấp phát** (Admin đóng được yêu cầu chưa xuất đủ), **kiểm kê** và **thẻ kho**; giai đoạn 7 đã có **báo cáo nhập–xuất–tồn**, **quét mã trong phiếu** và trang **In & Quét Barcode/QR** (tra nhanh một mã, in tem hàng loạt; cần thử với máy quét thật); giai đoạn 8 đã có **trang tra cứu nhật ký**, lần **kiểm tra, sửa lỗi bảo mật** đầu tiên và **script sao lưu tự động**; ngoài ra có [nhập sản phẩm và tồn đầu kỳ từ Excel](docs/NHAP_EXCEL.md) và [lệnh xóa dữ liệu thử để bắt đầu dùng thật](docs/BAT_DAU_DUNG_THAT.md). Xem [việc bắt buộc trước khi triển khai](docs/BAO_MAT.md). Schema gồm migration ban đầu, ProductMetadata và SupplyRequestClose (06/12/2026). Ngày 07/12/2026: tổng cộng 145 nhóm kiểm thử đạt (nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/in tem/nhật ký/sao lưu/nhập Excel/xóa dữ liệu thử 76, danh mục 34, Identity 35).
 
 ## Môi trường
 
@@ -143,6 +143,7 @@ Kết quả đã kiểm chứng ở giai đoạn 2: **20 kiểm tra đạt**, g�
 - [Hướng dẫn nhật ký hoạt động](docs/NHAT_KY_HOAT_DONG.md).
 - [Bảo mật và việc bắt buộc trước khi triển khai](docs/BAO_MAT.md).
 - [Sao lưu và khôi phục](docs/SAO_LUU_VA_KHOI_PHUC.md).
+- [Bắt đầu dùng thật: xóa dữ liệu dùng thử](docs/BAT_DAU_DUNG_THAT.md).
 - [Báo cáo, tệp thay đổi và kiểm thử giai đoạn 5](docs/BAO_CAO_GIAI_DOAN_5.md).
 
 Thiết lập công cụ và secrets dựa trên tài liệu chính thức: [EF Core CLI](https://learn.microsoft.com/en-us/ef/core/cli/dotnet), [ASP.NET Core User Secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets?view=aspnetcore-10.0&tabs=windows).
