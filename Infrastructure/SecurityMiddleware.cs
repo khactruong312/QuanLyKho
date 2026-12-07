@@ -8,10 +8,10 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvi
 {
     // Toàn bộ JavaScript nằm trong tệp .js của website, nên không cho chạy mã viết trực tiếp trong HTML.
     // style-src cần 'unsafe-inline' vì một số trang và Chart.js dùng thuộc tính style.
-    // Font chữ và biểu tượng đang tải từ Google Fonts.
+    // Font chữ và biểu tượng nằm trong wwwroot/lib/fonts: trang không tải gì từ Internet.
     private readonly string policy = string.Join("; ",
-        "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data:",
+        "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+        "font-src 'self'", "img-src 'self' data:",
         // dotnet watch tự làm mới trang qua WebSocket localhost khi phát triển.
         "connect-src 'self'" + (environment.IsDevelopment() ? " ws://localhost:* wss://localhost:*" : ""),
         "form-action 'self'", "frame-ancestors 'self'", "base-uri 'self'", "object-src 'none'");

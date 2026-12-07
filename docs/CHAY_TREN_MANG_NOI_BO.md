@@ -2,7 +2,7 @@
 
 Ngày cập nhật: **07/12/2026** (Asia/Saigon). Các script nằm trong `scripts/lan`. Chúng chạy bằng Windows PowerShell 5.1.
 
-Sau khi cài, các máy tính và điện thoại **cùng Wi-Fi/mạng LAN** mở web tại `https://<IP máy này>:8443`, ví dụ `https://192.168.1.15:8443`. Web **không** mở được từ Internet.
+Sau khi cài, các máy tính và điện thoại **cùng Wi-Fi/mạng LAN** mở web tại `https://<IP máy này>:8443`, ví dụ `https://192.168.1.15:8443`. Web **không** mở được từ Internet, và cũng **không cần Internet** để chạy: font chữ và biểu tượng nằm sẵn trong web.
 
 ## Trước khi cài
 

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -199,6 +200,52 @@ try
     AssertDenied(await employeeSession.GetAsync("/Users"));
     AssertDenied(await employeeSession.GetAsync("/Users/Create"));
     Pass("Chỉ Admin truy cập được quản lý/tạo người dùng qua URL trực tiếp");
+
+    // Web phải dùng được trong mạng nội bộ không có Internet: trang không tải gì từ nơi khác; font chữ, biểu tượng và CSS là tệp
+    // của website, khách tải được (trang đăng nhập cần chúng). CSP cũng chỉ cho phép tệp của website.
+    {
+        var sheets = new HashSet<string>();
+        var assets = new HashSet<string>();
+        foreach (var (session, path) in new[] { (anonymous, "/Account/Login"), (adminSession, "/"), (warehouseSession, "/"), (employeeSession, "/") })
+        {
+            var (page, html) = await session.PageAsync(path);
+            var policy = page.Headers.TryGetValues("Content-Security-Policy", out var values) ? string.Join(";", values) : "";
+            Assert(page.StatusCode == HttpStatusCode.OK && policy.Contains("font-src 'self'") && !policy.Contains("http", StringComparison.OrdinalIgnoreCase),
+                $"Trang {path}: HTTP {(int)page.StatusCode}, CSP còn cho tải từ nơi khác: {policy}");
+            foreach (Match reference in Regex.Matches(html, "\\b(?:href|src)\\s*=\\s*\"(?<url>[^\"]*)\"", RegexOptions.IgnoreCase))
+            {
+                var url = WebUtility.HtmlDecode(reference.Groups["url"].Value).Trim();
+                Assert(!External(url), $"Trang {path} tải hoặc dẫn ra ngoài website: {url}");
+            }
+            foreach (Match link in Regex.Matches(html, "<link\\b[^>]*>", RegexOptions.IgnoreCase))
+            {
+                if (!Regex.IsMatch(link.Value, "\\brel\\s*=\\s*\"stylesheet\"", RegexOptions.IgnoreCase)) continue;
+                var sheet = new Uri(new Uri(server.Address, path), WebUtility.HtmlDecode(Regex.Match(link.Value, "\\bhref\\s*=\\s*\"(?<url>[^\"]*)\"").Groups["url"].Value));
+                if (!sheets.Add(sheet.AbsolutePath)) continue;
+                var css = await anonymous.GetAsync(sheet.PathAndQuery);
+                Assert(css.StatusCode == HttpStatusCode.OK && css.Content.Headers.ContentType?.MediaType == "text/css",
+                    $"Khách không tải được CSS {sheet.AbsolutePath}: HTTP {(int)css.StatusCode}.");
+                foreach (Match asset in Regex.Matches(await css.Content.ReadAsStringAsync(), "(?:url\\(\\s*|@import\\s+)[\"']?(?<url>[^\"')\\s;]+)"))
+                {
+                    var url = asset.Groups["url"].Value;
+                    if (url.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) continue;
+                    Assert(!External(url), $"{sheet.AbsolutePath} tải {url} từ ngoài website.");
+                    var file = new Uri(sheet, url);
+                    if (!assets.Add(file.AbsolutePath)) continue;
+                    var download = await anonymous.GetAsync(file.PathAndQuery);
+                    var bytes = await download.Content.ReadAsByteArrayAsync();
+                    Assert(download.StatusCode == HttpStatusCode.OK, $"Khách không tải được {file.AbsolutePath} (dùng trong {sheet.AbsolutePath}): HTTP {(int)download.StatusCode}.");
+                    if (file.AbsolutePath.EndsWith(".woff2", StringComparison.Ordinal))
+                        Assert(download.Content.Headers.ContentType?.MediaType == "font/woff2" && bytes.AsSpan().StartsWith("wOF2"u8),
+                            $"Tệp font {file.AbsolutePath} sai kiểu nội dung: {download.Content.Headers.ContentType}.");
+                }
+            }
+        }
+        Assert(assets.Contains("/lib/fonts/material-symbols/material-symbols-outlined.woff2") && assets.Any(file => file.StartsWith("/lib/fonts/inter/", StringComparison.Ordinal))
+            && assets.Any(file => file.StartsWith("/lib/fonts/jetbrains-mono/", StringComparison.Ordinal)),
+            "Trang chưa dùng font chữ và biểu tượng lưu trong website: " + string.Join(", ", assets));
+    }
+    Pass("Không tải gì từ Internet: font chữ, biểu tượng và CSS là tệp của website, khách tải được; CSP chỉ cho phép website");
 
     var managedLogin = "managed_" + Guid.NewGuid().ToString("N");
     var managedPassword = RandomPassword();
@@ -607,6 +654,8 @@ return failed ? 1 : 0;
 void Assert(bool condition, string message) { if (!condition) throw new AuthTestFailure(message); }
 void Pass(string name) { passed++; Console.WriteLine("PASS " + name); }
 bool IsRedirect(HttpResponseMessage response) => response.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.SeeOther;
+// Địa chỉ ở máy khác: có giao thức kèm "//" (http://, https://...) hoặc bắt đầu bằng "//". mailto:, data: và đường dẫn trong website thì không.
+static bool External(string url) => url.StartsWith("//", StringComparison.Ordinal) || Regex.IsMatch(url, "^[a-z][a-z0-9+.-]*://", RegexOptions.IgnoreCase);
 void AssertRedirect(HttpResponseMessage response, string path, string message)
 {
     var location = response.Headers.Location;

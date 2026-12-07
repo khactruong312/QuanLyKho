@@ -1,6 +1,6 @@
 # Bảo mật: những gì đã có và việc cần làm khi triển khai
 
-Ngày cập nhật: **02/12/2026** (Asia/Saigon). Tài liệu này ghi lại các biện pháp bảo vệ trong code và những việc **bắt buộc phải làm trước khi cho máy khác truy cập**. Trang này không có thông tin bí mật.
+Ngày cập nhật: **07/12/2026** (Asia/Saigon). Tài liệu này ghi lại các biện pháp bảo vệ trong code và những việc **bắt buộc phải làm trước khi cho máy khác truy cập**. Trang này không có thông tin bí mật.
 
 ## Đăng nhập
 
@@ -22,7 +22,7 @@ Ngày cập nhật: **02/12/2026** (Asia/Saigon). Tài liệu này ghi lại cá
 - Mọi phản hồi có CSP (chỉ chạy JavaScript từ tệp của website), `X-Frame-Options`, `nosniff`, `Referrer-Policy` và `Permissions-Policy`. Máy chủ không gửi tiêu đề `Server`.
   - **Không thêm mã JavaScript viết trực tiếp trong HTML** (`<script>…</script>`, `onclick=`). CSP sẽ chặn; hãy đặt mã vào `wwwroot/js`.
   - `Permissions-Policy` đang tắt camera. Khi làm quét mã bằng camera, cần đổi thành `camera=(self)`.
-  - Font chữ tải từ Google Fonts nên CSP cho phép `fonts.googleapis.com` và `fonts.gstatic.com`.
+  - Font chữ và biểu tượng nằm trong `wwwroot/lib/fonts` (xem đầu tệp `fonts.css`), nên CSP chỉ cho phép tệp của website và web dùng được khi không có Internet. **Không thêm CSS, JS hay font tải từ CDN**: bộ kiểm thử Identity sẽ báo lỗi.
 - Lỗi 404, 405, 429 và lỗi 400 có thông báo đều hiện trang cùng giao diện. Ở chế độ Production, lỗi 500 hiện trang chung, không lộ chi tiết.
 - Khi người dùng rời trang lúc máy chủ đang tải, lỗi hủy lệnh SQL không còn bị ghi là `fail` trong log.
 - Trang kiểm tra kết nối database cần đăng nhập và có giới hạn 20 lần/phút.
@@ -40,10 +40,9 @@ Ngày cập nhật: **02/12/2026** (Asia/Saigon). Tài liệu này ghi lại cá
 ## Nên làm thêm
 
 - Bỏ dữ liệu ẩn (ví dụ vị trí GPS) trong ảnh sản phẩm khi tải lên.
-- Lưu font chữ ngay trong website thay vì tải từ Google.
 - Bật xác thực hai bước cho Admin, nhất là khi mở web qua Internet.
 - Nhờ người kiểm tra bảo mật độc lập trước khi mở web qua Internet.
 
 ## Kiểm thử
 
-`tests/QuanLyKhoKCN.AuthTests` kiểm tra chặn nhập sai mà không khóa tài khoản hay đẩy chủ tài khoản ra, bộ đếm theo IP/tài khoản và thời gian hết chặn, thời hạn 12 giờ, đăng xuất trên mọi thiết bị, giới hạn đổi mật khẩu, tiêu đề bảo vệ, trang 404/400 và trang kiểm tra database.
+`tests/QuanLyKhoKCN.AuthTests` kiểm tra chặn nhập sai mà không khóa tài khoản hay đẩy chủ tài khoản ra, bộ đếm theo IP/tài khoản và thời gian hết chặn, thời hạn 12 giờ, đăng xuất trên mọi thiết bị, giới hạn đổi mật khẩu, tiêu đề bảo vệ, trang không tải gì từ Internet, trang 404/400 và trang kiểm tra database.

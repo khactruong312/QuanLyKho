@@ -18,6 +18,8 @@ Các nhóm kiểm tra gồm khởi tạo Admin/vai trò và chạy lặp, quyề
 
 Ngày 02/12/2026 cập nhật theo [Bảo mật](../../docs/BAO_MAT.md): đăng nhập sai không còn khóa tài khoản; thêm kiểm tra bộ đếm, thời hạn 12 giờ, đăng xuất trên mọi thiết bị, giới hạn đổi mật khẩu, tiêu đề bảo vệ và trang lỗi, tổng cộng **34 nhóm đạt**.
 
+Ngày 07/12/2026 thêm nhóm **không tải gì từ Internet**: trang đăng nhập và trang tổng quan của ba vai trò không dẫn tới địa chỉ ngoài website; mọi CSS, font chữ và biểu tượng mà các trang đó dùng đều tải được khi chưa đăng nhập, tệp font đúng kiểu `font/woff2`; CSP chỉ cho phép tệp của website. Tổng cộng **36 nhóm đạt**.
+
 Kết quả đã chạy ngày 11/11/2026: **30 nhóm đạt**, build Release **0 warning/0 error**, mã thoát `0`. Có kiểm tra hai Admin đồng thời vô hiệu hóa nhau qua service: chỉ một thao tác thành công và vẫn giữ một Admin hoạt động. Các request thật cũng kiểm tra trang tổng quan được render từ database cho cả ba vai trò. Đây là kiểm thử HTTP/tầng nghiệp vụ, không thay thế kiểm tra hình ảnh trình duyệt hoặc chứng chỉ HTTPS.
 
 Khối `finally` dừng đúng tiến trình ứng dụng vừa tạo, dispose service/connection pool rồi xóa đúng database tạm đã xác thực tên. Nếu việc dọn dẹp thất bại, chương trình trả lỗi và nêu tên database tạm để người vận hành kiểm tra; không chuyển sang xóa database khác.
