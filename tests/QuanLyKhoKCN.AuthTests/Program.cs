@@ -256,6 +256,7 @@ try
             (adminSession, "/", "/"), (adminSession, "/Receipts/Create", "/Receipts"), (adminSession, "/Catalogs", "/Catalogs"),
             (adminSession, "/Users", "/Users"), (warehouseSession, "/StockCards", "/StockCards"), (employeeSession, "/SupplyRequests", "/SupplyRequests"),
             (adminSession, "/Account/ChangePassword", null), (employeeSession, "/Home/Privacy", null), (anonymous, "/Home/Privacy", null),
+            (employeeSession, "/Guide", "/Guide"), (adminSession, "/Guide?role=ThuKho", "/Guide"),
         })
         {
             var (page, html) = await session.PageAsync(path);
@@ -282,6 +283,74 @@ try
             "site.js và enterprise-theme.css phải cùng dùng lớp is-scrolled (bóng khi cuộn) và site.js phải báo aria-expanded của nút menu.");
     }
     Pass("Menu: đúng một mục sáng cho trang đang xem (cả trang con), nút menu điện thoại mở ngăn kéo và báo trạng thái, thanh trên cùng đổ bóng khi cuộn");
+
+    // Hướng dẫn sử dụng: mỗi vai trò mở bản của mình; Thủ kho và Admin chọn được bản của vai trò thấp hơn, không ai mở được bản của
+    // vai trò cao hơn. Trong mỗi bản: mục lục khớp đúng tiêu đề và neo, id không trùng, dòng "Trên menu" có chữ giống hệt mục trên menu
+    // của chính người xem, mọi liên kết trong trang mở được (HTTP 200) với người đó; nút In dùng guide.js vì CSP chặn script trong trang.
+    {
+        AssertRedirect(await anonymous.GetAsync("/Guide"), "/Account/Login", "Khách chưa đăng nhập không được xem hướng dẫn.");
+        var heading = new Dictionary<string, string> { ["NhanVien"] = "Nhân viên", ["ThuKho"] = "Thủ kho", ["Admin"] = "Quản trị viên" };
+        // Mỗi bản có một mục mà hai bản kia không có: dùng để nhận ra bản đang hiện.
+        var marker = new Dictionary<string, string> { ["NhanVien"] = "gui-yeu-cau", ["ThuKho"] = "nhap-kho", ["Admin"] = "nguoi-dung" };
+        string[] all = ["NhanVien", "ThuKho", "Admin"], lower = ["NhanVien", "ThuKho"];
+        var opened = new HashSet<(HttpSession, string)>();
+        foreach (var (session, query, audience, tabs) in new (HttpSession Session, string Query, string Audience, string[] Tabs)[]
+        {
+            (employeeSession, "", "NhanVien", []), (employeeSession, "?role=ThuKho", "NhanVien", []), (employeeSession, "?role=Admin", "NhanVien", []),
+            (warehouseSession, "", "ThuKho", lower), (warehouseSession, "?role=NhanVien", "NhanVien", lower), (warehouseSession, "?role=Admin", "ThuKho", lower),
+            (adminSession, "", "Admin", all), (adminSession, "?role=NhanVien", "NhanVien", all), (adminSession, "?role=ThuKho", "ThuKho", all),
+        })
+        {
+            var path = "/Guide" + query;
+            var (page, raw) = await session.PageAsync(path);
+            var html = WebUtility.HtmlDecode(raw);
+            Assert(page.StatusCode == HttpStatusCode.OK && html.Contains($"<h1>Hướng dẫn cho {heading[audience]}</h1>", StringComparison.Ordinal)
+                && marker.All(item => html.Contains($"id=\"{item.Value}\"", StringComparison.Ordinal) == (item.Key == audience)),
+                $"{path}: HTTP {(int)page.StatusCode}, phải mở bản {audience}.");
+            var roleLinks = Regex.Matches(html, "<a\\b[^>]*\\bhref=\"/Guide\\?role=(?<role>\\w+)\"[^>]*>").ToList();
+            Assert(roleLinks.Select(link => link.Groups["role"].Value).SequenceEqual(tabs)
+                && roleLinks.Where(link => link.Value.Contains("aria-current=\"page\"", StringComparison.Ordinal)).Select(link => link.Groups["role"].Value)
+                    .SequenceEqual(tabs.Length == 0 ? [] : [audience]),
+                $"{path}: nút chọn bản phải là [{string.Join(", ", tabs)}] và bản {audience} đang chọn.");
+
+            var headings = Regex.Matches(html, "<(?:section class=\"guide-section\"|article class=\"guide-topic\") id=\"(?<id>[^\"]+)\"[^>]*>\\s*<h[23] id=\"\\k<id>-title\">(?<title>[^<]+)</h[23]>")
+                .Select(match => (match.Groups["id"].Value, match.Groups["title"].Value)).ToList();
+            var contents = Regex.Matches(html, "<a (?:class=\"guide-toc-section\" )?href=\"#(?<id>[^\"]+)\">(?<title>[^<]+)</a>")
+                .Select(match => (match.Groups["id"].Value, match.Groups["title"].Value)).ToList();
+            Assert(headings.Count > 0 && contents.SequenceEqual(headings.Concat(headings)),
+                $"{path}: mục lục (màn hình rộng và điện thoại) phải liệt kê đủ, đúng chữ, đúng thứ tự {headings.Count} mục của trang.");
+            var duplicates = Regex.Matches(html, "(?<![\\w-])id=\"(?<id>[^\"]+)\"").GroupBy(match => match.Groups["id"].Value)
+                .Where(group => group.Count() > 1).Select(group => group.Key).ToList();
+            Assert(duplicates.Count == 0, $"{path}: id bị trùng: {string.Join(", ", duplicates)}.");
+
+            var menu = Regex.Match(html, "<aside\\b[^>]*\\bid=\"appSidebar\"[^>]*>.*?</aside>", RegexOptions.Singleline).Value;
+            var menuText = Regex.Matches(menu, "<a\\b[^>]*\\bhref=\"(?<href>[^\"]*)\"[^>]*>\\s*<span class=\"nav-item-text\">(?<text>[^<]*)</span>")
+                .ToDictionary(match => match.Groups["href"].Value, match => match.Groups["text"].Value);
+            var where = Regex.Matches(html, "<p class=\"guide-where\">Trên menu: <a href=\"(?<href>[^\"]+)\">(?<text>[^<]+)</a></p>").ToList();
+            Assert(where.Count > 0, $"{path}: không thấy dòng \"Trên menu\" nào.");
+            foreach (var item in where)
+                Assert(menuText.TryGetValue(item.Groups["href"].Value, out var label) && label == item.Groups["text"].Value,
+                    $"{path}: \"Trên menu: {item.Groups["text"].Value}\" ({item.Groups["href"].Value}) không khớp mục trên menu của người xem ({label ?? "không có mục này"}).");
+
+            var start = html.IndexOf("<div class=\"guide-page\">", StringComparison.Ordinal);
+            var end = start < 0 ? -1 : html.IndexOf("<footer", start, StringComparison.Ordinal);
+            Assert(end > start, $"{path}: không tách được phần nội dung hướng dẫn.");
+            var links = Regex.Matches(html[start..end], "href=\"(?<href>/[^\"]*)\"").Select(match => match.Groups["href"].Value).Distinct().ToList();
+            Assert(links.Count >= where.Count, $"{path}: thiếu liên kết trong nội dung.");
+            foreach (var link in links.Where(link => opened.Add((session, link))))
+            {
+                var target = await session.GetAsync(link);
+                Assert(target.StatusCode == HttpStatusCode.OK, $"{path}: liên kết {link} trả HTTP {(int)target.StatusCode} với người đang xem.");
+            }
+            Assert(html.Contains("id=\"print-guide\"", StringComparison.Ordinal) && Regex.IsMatch(html, "<script src=\"/js/guide\\.js\\?v=[^\"]+\"></script>")
+                && Regex.IsMatch(html, "<ul class=\"dropdown-menu[^\"]*\\buser-dropdown-menu\\b[^\"]*\"[^>]*>.*?href=\"/Guide\".*?</ul>", RegexOptions.Singleline),
+                $"{path}: thiếu nút In (guide.js) hoặc liên kết Hướng dẫn sử dụng trong menu tài khoản.");
+        }
+        var printScript = await (await anonymous.GetAsync("/js/guide.js")).Content.ReadAsStringAsync();
+        Assert(printScript.Contains("getElementById(\"print-guide\")", StringComparison.Ordinal) && printScript.Contains("window.print()", StringComparison.Ordinal),
+            "guide.js phải gắn nút In hướng dẫn (id print-guide) với window.print().");
+    }
+    Pass("Hướng dẫn sử dụng: mỗi vai trò mở đúng bản (không xem được bản vai trò cao hơn), mục lục khớp tiêu đề, tên mục \"Trên menu\" khớp menu thật, mọi liên kết trong trang mở được");
 
     var managedLogin = "managed_" + Guid.NewGuid().ToString("N");
     var managedPassword = RandomPassword();

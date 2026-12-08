@@ -1,0 +1,357 @@
+@model GuideTopicContent
+@using Microsoft.AspNetCore.Html
+@using System.Text.Encodings.Web
+@using QuanLyKhoKCN.Models.Entities
+@*
+    Nội dung từng mục của trang Hướng dẫn sử dụng, chọn theo Model.TopicId (mục lục ở GuideViewModels.cs).
+    Quy ước: <b> là chữ trên màn hình (nút, ô nhập, mục menu) và hiện thành khung; <strong> chỉ để nhấn mạnh.
+    Tên nút phải chép đúng từ trang thật; tên trạng thái lấy từ chính các lớp nhãn của web nên tự khớp.
+*@
+@functions {
+    private static IHtmlContent Pill(string text, string tone)
+        => new HtmlString($"<span class=\"guide-status tone-{tone}\">{HtmlEncoder.Default.Encode(text)}</span>");
+    private static IHtmlContent Request(TrangThaiYeuCau status) => Pill(SupplyLabels.Status(status), SupplyLabels.Css(status));
+    private static IHtmlContent Count(TrangThaiKiemKe status) => Pill(StockCountLabels.Status(status), StockCountLabels.Css(status));
+    private static IHtmlContent Document(TrangThaiChungTu status) => Pill(WarehouseLabels.Status(status),
+        status switch { TrangThaiChungTu.Nhap => "pending", TrangThaiChungTu.DaXacNhan => "done", _ => "cancelled" });
+}
+@{
+    var admin = Model.Audience == "Admin";
+    var employee = Model.Audience == "NhanVien";
+    // Chữ của liên kết phải giống hệt mục trên menu (kiểm thử so với _Sidebar.cshtml).
+    async Task Where(string controller, string text)
+    {
+        <p class="guide-where">Trên menu: <a asp-controller="@controller" asp-action="Index">@text</a></p>
+    }
+    void RequestFlow()
+    {
+        <ol class="guide-flow" aria-label="Các bước của một yêu cầu">
+            <li>@Request(TrangThaiYeuCau.ChoDuyet)</li><li>@Request(TrangThaiYeuCau.DaDuyet)</li>
+            <li>@Request(TrangThaiYeuCau.DangCapPhat)</li><li>@Request(TrangThaiYeuCau.HoanThanh)</li>
+        </ol>
+    }
+    void CountFlow()
+    {
+        <ol class="guide-flow" aria-label="Các bước của một phiếu kiểm kê">
+            <li>@Count(TrangThaiKiemKe.DangKiemKe)</li><li>@Count(TrangThaiKiemKe.ChoDuyet)</li><li>@Count(TrangThaiKiemKe.DaDuyet)</li>
+        </ol>
+    }
+}
+@switch (Model.TopicId)
+{
+    case "dang-nhap":
+        <ol class="guide-steps">
+            <li>Mở Chrome hoặc Edge, vào địa chỉ web của kho mà quản trị viên đưa cho bạn. Địa chỉ bắt đầu bằng <code>https://</code>; nên lưu vào dấu trang, trên điện thoại thì thêm vào màn hình chính.</li>
+            <li>Nhập <b>Tên đăng nhập hoặc email</b> và <b>Mật khẩu</b>, rồi bấm <b>Đăng nhập</b>.</li>
+            <li>Chỉ tích <b>Ghi nhớ đăng nhập trên thiết bị này</b> trên máy tính hoặc điện thoại của riêng bạn.</li>
+        </ol>
+        <p class="guide-note">Một lần đăng nhập dùng được tối đa 12 giờ. Hết giờ, web đưa bạn về trang đăng nhập; đăng nhập lại để làm tiếp.</p>
+        break;
+
+    case "doi-mat-khau":
+        <p class="guide-where">Ở đâu: bấm tên của bạn ở góc phải trên cùng, chọn <a asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a>.</p>
+        <ol class="guide-steps">
+            <li>Nhập <b>Mật khẩu hiện tại</b>.</li>
+            <li>Nhập <b>Mật khẩu mới</b>, rồi gõ lại đúng như vậy ở ô <b>Nhập lại mật khẩu mới</b>.</li>
+            <li>Bấm <b>Cập nhật mật khẩu</b>. Các máy khác đang đăng nhập tài khoản này sẽ bị thoát ra.</li>
+        </ol>
+        <p class="guide-note">Mật khẩu cần ít nhất 12 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt. Mới nhận tài khoản thì đổi ngay mật khẩu ban đầu. Không đưa mật khẩu cho ai, kể cả người cùng bộ phận.</p>
+        break;
+
+    case "menu":
+        <ul class="guide-list">
+            <li>Trên máy tính, menu nằm bên trái. Trên điện thoại, bấm nút ba gạch <span class="material-symbols-outlined guide-icon" aria-hidden="true">menu</span> ở góc trái trên cùng để mở menu, rồi chọn mục cần dùng.</li>
+            <li>Mục của trang đang xem được tô xanh đậm.</li>
+            @if (employee)
+            {
+                <li>Nhân viên thấy ba mục: <b>1. Tổng quan</b>, <b>2. Quản lý sản phẩm</b> và <b>9. Yêu cầu cấp phát</b>.</li>
+            }
+            else if (admin)
+            {
+                <li>Quản trị viên thấy mọi mục, gồm cả <b>10. Nhật ký hoạt động</b>, <b>11. Quản lý người dùng</b> và <b>Nhập dữ liệu từ Excel</b>.</li>
+            }
+            else
+            {
+                <li>Thủ kho thấy các mục từ <b>1. Tổng quan</b> đến <b>9. Yêu cầu cấp phát</b>, cùng <b>Danh mục, đơn vị &amp; kho</b>.</li>
+            }
+            <li>Ô <b>Tra cứu mã SKU / tên / barcode...</b> ở đầu trang tìm nhanh sản phẩm: gõ hoặc quét mã rồi nhấn Enter. Trên điện thoại, bấm biểu tượng kính lúp.</li>
+            @if (!employee)
+            {
+                <li>Biểu tượng chuông <span class="material-symbols-outlined guide-icon" aria-hidden="true">notifications</span> ở đầu trang mở danh sách hàng đang dưới mức tối thiểu.</li>
+            }
+            <li>Muốn đọc lại hướng dẫn này: bấm <b>Hướng dẫn sử dụng</b> ở cuối menu.</li>
+        </ul>
+        break;
+
+    case "dang-xuat":
+        <ol class="guide-steps">
+            <li>Bấm <b>12. Đăng xuất</b> ở cuối menu, hoặc bấm tên của bạn ở góc phải trên cùng rồi chọn <b>Đăng xuất</b>.</li>
+            <li>Web hỏi lại "Bạn muốn đăng xuất khỏi hệ thống?", bấm <b>OK</b>.</li>
+        </ol>
+        <p class="guide-note">Đăng xuất là thoát tài khoản trên mọi máy và điện thoại đang đăng nhập. Dùng máy chung thì luôn đăng xuất khi xong việc.</p>
+        break;
+
+    case "tra-cuu":
+        await Where("Products", "2. Quản lý sản phẩm");
+        <ol class="guide-steps">
+            <li>Gõ mã, tên, thông số hoặc barcode vào ô tìm kiếm rồi nhấn Enter.</li>
+            <li>Có máy quét: bấm <b>Quét Scanner</b> rồi quét mã trên tem. Máy quét không tự xuống dòng thì nhấn Enter sau khi quét.</li>
+            <li>Danh sách dài thì lọc thêm theo <b>Danh mục</b>, <b>Kho đang có hàng</b> hoặc <b>Trạng thái tồn</b>.</li>
+            <li>Bấm vào tên sản phẩm để xem chi tiết. Phần <b>Tồn theo vị trí</b> cho biết hàng nằm ở kho nào, vị trí nào và còn bao nhiêu.</li>
+        </ol>
+        <p class="guide-note">Tem có mã QR: quét bằng camera điện thoại để mở thẳng trang của sản phẩm. Điện thoại cần đang đăng nhập web kho.</p>
+        break;
+
+    case "gui-yeu-cau":
+        await Where("SupplyRequests", "9. Yêu cầu cấp phát");
+        <ol class="guide-steps">
+            <li>Bấm <b>Tạo yêu cầu mới</b>.</li>
+            <li>Chọn <b>Kho cấp hàng</b>. Ô <b>Bộ phận nhận</b> tự lấy theo tài khoản của bạn.</li>
+            <li>Ghi <b>Mục đích sử dụng</b>, ví dụ: "Thay bóng đèn xưởng 2".</li>
+            <li>Chọn sản phẩm, nhập <b>Số lượng đề nghị</b>. Cần thêm vật tư thì bấm <b>+ Thêm dòng</b>.</li>
+            <li>Bấm <b>Gửi yêu cầu</b>. Yêu cầu chuyển sang @Request(TrangThaiYeuCau.ChoDuyet) để quản trị viên xem.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Gõ số liền, không có dấu chấm ngăn hàng nghìn: gõ <code>1500</code>, không gõ <code>1.500</code> (web hiểu là 1,5).</li>
+            <li>Đã gửi thì không sửa được. Cần sửa: mở yêu cầu, bấm <b>Hủy yêu cầu</b> (chỉ làm được khi còn @Request(TrangThaiYeuCau.ChoDuyet)), rồi tạo yêu cầu mới.</li>
+            <li>Web báo tài khoản chưa có bộ phận: nhờ quản trị viên chọn bộ phận cho bạn.</li>
+        </ul>
+        break;
+
+    case "theo-doi-yeu-cau":
+        <p>Mở <b>9. Yêu cầu cấp phát</b>: danh sách chỉ có yêu cầu của bạn. Bấm vào một yêu cầu để xem <b>Tiến trình xử lý</b>, số được duyệt và số đã cấp. Một yêu cầu thường đi qua các bước:</p>
+        RequestFlow();
+        <dl class="guide-states">
+            <div><dt>@Request(TrangThaiYeuCau.ChoDuyet)</dt><dd>Quản trị viên chưa xử lý. Bạn còn hủy được.</dd></div>
+            <div><dt>@Request(TrangThaiYeuCau.DaDuyet)</dt><dd>Đã được duyệt, có thể ít hơn số bạn xin. Thủ kho sẽ xuất hàng.</dd></div>
+            <div><dt>@Request(TrangThaiYeuCau.DangCapPhat)</dt><dd>Bạn đã nhận một phần, phần còn lại sẽ được xuất sau.</dd></div>
+            <div><dt>@Request(TrangThaiYeuCau.HoanThanh)</dt><dd>Đã nhận đủ số được duyệt.</dd></div>
+            <div><dt>@Request(TrangThaiYeuCau.TuChoi)</dt><dd>Không được duyệt. Lý do ghi trong yêu cầu.</dd></div>
+            <div><dt>@Request(TrangThaiYeuCau.DaHuy)</dt><dd>Bạn đã hủy yêu cầu.</dd></div>
+            <div><dt>@Request(TrangThaiYeuCau.DaDong)</dt><dd>Quản trị viên dừng cấp phần còn lại, ví dụ vì hết hàng. Lý do ghi trong yêu cầu.</dd></div>
+        </dl>
+        break;
+
+    case "can-nho":
+        <ul class="guide-rules">
+            <li><strong>Phiếu nháp chưa làm thay đổi tồn kho.</strong> Tồn chỉ đổi khi bấm <b>Xác nhận nhập kho</b> hoặc <b>Xác nhận xuất kho</b>, và khi quản trị viên duyệt phiếu kiểm kê.</li>
+            <li><strong>Phiếu đã xác nhận không sửa, không hủy được.</strong> Đối chiếu với hàng thật trước khi xác nhận. Web không có chỗ sửa thẳng số tồn: số tồn sai thì sửa bằng phiếu kiểm kê.</li>
+            <li><strong>Gõ số liền, không có dấu chấm ngăn hàng nghìn.</strong> Gõ <code>1500</code> và <code>25000</code>, không gõ <code>1.500</code> hay <code>25.000</code>: web hiểu dấu chấm, dấu phẩy là phần lẻ, nên <code>1.500</code> thành 1,5. Số lẻ gõ <code>2,5</code> hoặc <code>2.5</code>.</li>
+            <li><strong>Không xóa dữ liệu.</strong> Sản phẩm, nhà cung cấp không dùng nữa thì chuyển sang ngừng sử dụng; lịch sử vẫn còn.</li>
+        </ul>
+        break;
+
+    case "nhap-kho":
+        await Where("Receipts", "3. Nhập kho");
+        <ol class="guide-steps">
+            <li>Bấm <b>+ Tạo phiếu</b>, chọn <b>Kho hàng</b> và <b>Nhà cung cấp</b>.</li>
+            <li>Thêm hàng: bấm vào ô <b>Quét barcode/QR hoặc gõ mã rồi nhấn Enter</b> và quét từng món, hoặc bấm <b>+ Thêm dòng</b> rồi chọn sản phẩm.</li>
+            <li>Ở mỗi dòng, chọn <b>Vị trí</b>, nhập <b>Số lượng</b> và <b>Đơn giá nhập (₫)</b>.</li>
+            <li>Bấm <b>Lưu phiếu nháp</b>. Phiếu ở trạng thái @Document(TrangThaiChungTu.Nhap), tồn kho chưa đổi.</li>
+            <li>Đối chiếu với hàng thật và hóa đơn, bấm <b>Xác nhận nhập kho</b> rồi <b>OK</b>. Phiếu thành @Document(TrangThaiChungTu.DaXacNhan) và tồn kho tăng ngay.</li>
+            <li>Cần bản giấy để ký: bấm <b>Bản in</b>, rồi <b>In phiếu</b>.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Phiếu nháp sửa bằng <b>Sửa phiếu nháp</b>, bỏ bằng <b>Hủy phiếu nháp</b> (phiếu thành @Document(TrangThaiChungTu.DaHuy)).</li>
+            <li>Kho của phiếu đã lưu không đổi được. Chọn nhầm kho thì hủy phiếu nháp và lập phiếu mới.</li>
+        </ul>
+        break;
+
+    case "xuat-kho":
+        await Where("Issues", "4. Xuất kho");
+        <ol class="guide-steps">
+            <li>Bấm <b>+ Tạo phiếu</b>, chọn <b>Kho hàng</b> và <b>Bộ phận</b> nhận hàng.</li>
+            <li>Thêm hàng như phiếu nhập. Ở mỗi dòng, chọn <b>Vị trí</b> lấy hàng và nhập <b>Số lượng</b>.</li>
+            <li>Bấm <b>Lưu phiếu nháp</b>, kiểm tra lại, rồi bấm <b>Xác nhận xuất kho</b>. Tồn kho giảm ngay.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Chỉ cần một dòng không đủ hàng ở vị trí đã chọn là cả phiếu không xác nhận được. Sửa số lượng hoặc chọn vị trí khác rồi xác nhận lại.</li>
+            <li>Người nhận đã gửi yêu cầu cấp phát thì làm theo mục dưới, để số đã cấp được ghi vào yêu cầu của họ.</li>
+        </ul>
+        break;
+
+    case "xuat-theo-yeu-cau":
+        await Where("SupplyRequests", "9. Yêu cầu cấp phát");
+        <p>Quản trị viên duyệt yêu cầu trước, sau đó Thủ kho xuất hàng:</p>
+        RequestFlow();
+        <ol class="guide-steps">
+            <li>Mở yêu cầu đang @Request(TrangThaiYeuCau.DaDuyet) hoặc @Request(TrangThaiYeuCau.DangCapPhat).</li>
+            <li>Bấm <b>Lập phiếu xuất kho</b>. Web điền sẵn số còn được cấp, lấy từ các vị trí đang có hàng.</li>
+            <li>Xem bảng <b>Vật tư được duyệt</b> (đã duyệt, đã cấp, còn được cấp, tồn tại kho). Sửa vị trí hoặc số lượng nếu cần.</li>
+            <li>Bấm <b>Lưu phiếu nháp</b>, rồi <b>Xác nhận xuất kho</b>.</li>
+        </ol>
+        <p class="guide-note">Kho chưa đủ hàng thì xuất phần đang có trước. Khi có hàng, lập thêm phiếu cho phần còn lại; cấp đủ thì yêu cầu tự chuyển sang @Request(TrangThaiYeuCau.HoanThanh).</p>
+        break;
+
+    case "ton-kho":
+        await Where("Stocks", "5. Tồn kho");
+        <ul class="guide-list">
+            <li>Tìm theo mã, tên, barcode, <b>Kho</b> hoặc <b>Vị trí</b>, rồi bấm <b>Tra cứu</b>.</li>
+            <li>Tích <b>Dưới mức tối thiểu</b> rồi bấm <b>Tra cứu</b> để xem hàng cần mua thêm. <b>+ Nhập bổ sung</b> mở ngay phiếu nhập mới.</li>
+            <li>Ở mỗi sản phẩm: <b>Theo vị trí</b> cho biết số lượng từng vị trí, <b>Thẻ kho</b> cho biết mọi lần nhập, xuất, kiểm kê.</li>
+        </ul>
+        await Where("StockCards", "5.2. Thẻ kho");
+        <p>Chọn <b>Sản phẩm</b>, khoảng ngày, bấm <b>Xem thẻ kho</b>. Bấm <b>Xuất Excel</b> để lưu ra tệp.</p>
+        break;
+
+    case "kiem-ke":
+        await Where("StockCounts", "5.1. Kiểm kê kho");
+        <ol class="guide-steps">
+            <li>Bấm <b>Tạo phiếu kiểm kê</b>, chọn <b>Kho kiểm kê</b>, ghi <b>Lý do kiểm kê</b>.</li>
+            <li>Bấm <b>Chốt số và bắt đầu đếm</b>. Web ghi lại số tồn lúc đó vào cột <b>Số trên web</b>.</li>
+            <li>Đếm hàng thật, nhập vào cột <b>Số đếm được</b>, bấm <b>Lưu số đếm</b>. Lưu bao nhiêu lần cũng được.</li>
+            <li>Thấy hàng không có trong phiếu: dùng phần <b>Thêm hàng tìm thấy nhưng không có trong phiếu</b>, bấm <b>Lưu và thêm dòng</b>.</li>
+            <li>Có chênh lệch thì ghi <b>Giải thích chênh lệch</b>, rồi bấm <b>Gửi duyệt</b>.</li>
+        </ol>
+        CountFlow();
+        <ul class="guide-list">
+            <li>Ô để trống là chưa đếm. Đếm mà không thấy hàng thì nhập <code>0</code>.</li>
+            <li>Dòng báo <b>Tồn đã thay đổi</b> (do có nhập, xuất trong lúc đếm): bấm <b>Chốt lại số tồn</b> rồi đếm lại các dòng đó.</li>
+            <li>Tồn kho chỉ được sửa khi quản trị viên duyệt. Phiếu bị trả lại thì về @Count(TrangThaiKiemKe.DangKiemKe): đếm lại rồi gửi duyệt lần nữa.</li>
+        </ul>
+        break;
+
+    case "quet-ma":
+        await Where("Barcodes", "8. In & Quét Barcode/QR");
+        <ul class="guide-list">
+            <li>Máy quét nên cài chế độ tự nhấn Enter sau mỗi mã. Khi quét, tắt bộ gõ tiếng Việt (Unikey, EVKey) để mã không bị đổi chữ.</li>
+            <li>Tab <b>Quét mã</b>: quét một tem để xem sản phẩm, tồn theo vị trí và các nút <b>Lập phiếu nhập</b>, <b>Xuất từ vị trí này</b>, <b>Thẻ kho</b>, <b>In tem</b>.</li>
+            <li>Tab <b>In tem hàng loạt</b>: lọc sản phẩm, chọn loại mã, khổ tem (100mm x 60mm cho kệ, thùng; 50mm x 30mm cho linh kiện) và số tem, rồi bấm <b>Mở bản in</b>.</li>
+            <li>Trong phiếu nhập, phiếu xuất: quét vào ô <b>Quét barcode/QR hoặc gõ mã rồi nhấn Enter</b> để thêm dòng.</li>
+        </ul>
+        break;
+
+    case "san-pham":
+        await Where("Products", "2. Quản lý sản phẩm");
+        <ul class="guide-list">
+            <li>Thêm: bấm <b>Thêm sản phẩm mới</b>, điền thông tin, bấm <b>Lưu sản phẩm</b>. Sửa: mở sản phẩm, bấm <b>Chỉnh sửa</b>.</li>
+            <li>Không dùng nữa: bấm <b>Ngừng sử dụng</b>. Sản phẩm không còn chọn được khi lập phiếu mới, lịch sử vẫn giữ; cần lại thì bấm <b>Dùng lại</b>.</li>
+        </ul>
+        await Where("Suppliers", "6. Nhà cung cấp");
+        <ul class="guide-list">
+            <li>Bấm <b>+ Thêm nhà cung cấp</b>, điền thông tin, bấm <b>Lưu nhà cung cấp</b>. Không giao dịch nữa thì <b>Chỉnh sửa</b> và bỏ tích <b>Đang sử dụng</b>.</li>
+            <li><b>Lịch sử</b> cho biết đã nhập những phiếu nào từ nhà cung cấp đó.</li>
+        </ul>
+        <p class="guide-note">Danh mục, đơn vị tính, kho, vị trí và bộ phận: Thủ kho xem ở <b>Danh mục, đơn vị &amp; kho</b>, chỉ quản trị viên thêm hoặc sửa.</p>
+        break;
+
+    case "bao-cao":
+        await Where("Reports", "7. Báo cáo & Thống kê");
+        <ol class="guide-steps">
+            <li>Chọn nhanh <b>Tháng này</b>, <b>Tháng trước</b>, <b>Năm nay</b>, hoặc nhập <b>Từ ngày</b> và <b>Đến ngày</b>.</li>
+            <li>Lọc <b>Kho</b>, <b>Danh mục</b>, <b>Sản phẩm</b> nếu cần, rồi bấm <b>Xem báo cáo</b>.</li>
+            <li>Bấm <b>Bản in / PDF</b> rồi <b>In hoặc lưu PDF</b>; hoặc bấm <b>Xuất Excel</b> để lưu ra tệp.</li>
+        </ol>
+        <p class="guide-note">Báo cáo chỉ tính phiếu đã xác nhận và phiếu kiểm kê đã duyệt; phiếu nháp không được tính.</p>
+        break;
+
+    case "thu-tu":
+        await Where("Catalogs", "Danh mục, đơn vị & kho");
+        <ol class="guide-steps">
+            <li>Ở tab <b>Kho hàng</b>, tạo các kho: bấm <b>+ Thêm mới</b>, điền, bấm <b>Lưu thông tin</b>.</li>
+            <li>Ở tab <b>Vị trí kho</b>, tạo vị trí (kệ, ô, khu) trong từng kho.</li>
+            <li>Ở tab <b>Bộ phận</b>, tạo các bộ phận nhận hàng.</li>
+            <li>Thêm nhà cung cấp ở <b>6. Nhà cung cấp</b>.</li>
+            <li>Đưa sản phẩm và số tồn đang có vào web bằng tệp Excel (mục dưới). Đơn vị tính và danh mục chưa có sẽ được tạo theo tệp.</li>
+            <li>Tạo tài khoản cho từng người, chọn đúng vai trò và bộ phận.</li>
+        </ol>
+        break;
+
+    case "nhap-excel":
+        await Where("DataImports", "Nhập dữ liệu từ Excel");
+        <ol class="guide-steps">
+            <li>Bấm <b>Tải tệp mẫu</b>. Điền trang <code>SanPham</code> (danh sách sản phẩm) và/hoặc <code>TonDauKy</code> (số tồn đang có). Trang <code>HuongDan</code> trong tệp giải thích từng cột.</li>
+            <li>Chọn tệp đã điền (.xlsx, tối đa 5 MB), bấm <b>Kiểm tra tệp</b>. Bước này chưa ghi gì; có lỗi thì web chỉ rõ trang, dòng, cột cần sửa.</li>
+            <li>Khi thấy <b>Tệp hợp lệ — CHƯA ghi gì vào hệ thống</b>, xem lại tóm tắt rồi bấm <b>Xác nhận nhập</b> trong vòng 30 phút.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Sản phẩm có mã đã có trong web được giữ nguyên, không bị sửa.</li>
+            <li>Tồn đầu kỳ thành phiếu nhập đã xác nhận. Nhập lại cùng tệp không làm tồn tăng gấp đôi.</li>
+        </ul>
+        break;
+
+    case "nguoi-dung":
+        await Where("Users", "11. Quản lý người dùng");
+        <ol class="guide-steps">
+            <li>Bấm <b>+ Thêm người dùng</b>.</li>
+            <li>Điền <b>Họ và tên</b>, <b>Tên đăng nhập</b>, <b>Email</b>; chọn <b>Vai trò</b> và <b>Bộ phận</b>.</li>
+            <li>Đặt <b>Mật khẩu ban đầu</b>, gõ lại ở <b>Nhập lại mật khẩu</b>, bấm <b>Tạo người dùng</b>.</li>
+            <li>Đưa mật khẩu ban đầu tận tay người dùng (không gửi qua nhóm chat) và nhắc họ đổi ngay lần đăng nhập đầu.</li>
+        </ol>
+        <dl class="guide-states">
+            <div><dt>Nhân viên</dt><dd>Tra cứu sản phẩm, gửi và theo dõi yêu cầu cấp phát của mình. Phải có bộ phận mới gửi được yêu cầu.</dd></div>
+            <div><dt>Thủ kho</dt><dd>Nhập, xuất, kiểm kê, quét mã, in tem, báo cáo; xuất hàng theo yêu cầu đã duyệt.</dd></div>
+            <div><dt>Quản trị viên</dt><dd>Duyệt yêu cầu và phiếu kiểm kê, quản lý tài khoản, danh mục, nhật ký. Nhập, xuất kho được nhưng không đếm kiểm kê và không xuất theo yêu cầu.</dd></div>
+        </dl>
+        <ul class="guide-list">
+            <li>Quên mật khẩu: bấm <b>Đặt lại mật khẩu</b> ở dòng của người đó.</li>
+            <li>Người nghỉ việc: bấm <b>Chỉnh sửa</b>, bỏ tích <b>Tài khoản đang hoạt động</b>, bấm <b>Lưu thay đổi</b>. Không xóa tài khoản để giữ lịch sử.</li>
+            <li>Nên có ít nhất hai quản trị viên, để khi một người vắng mặt hoặc quên mật khẩu vẫn có người duyệt.</li>
+        </ul>
+        break;
+
+    case "duyet-yeu-cau":
+        await Where("SupplyRequests", "9. Yêu cầu cấp phát");
+        RequestFlow();
+        <ol class="guide-steps">
+            <li>Lọc <b>Trạng thái</b> là @Request(TrangThaiYeuCau.ChoDuyet), mở yêu cầu cần xử lý.</li>
+            <li>Đồng ý: sửa <b>Số lượng duyệt</b> nếu chỉ cấp được ít hơn (ít nhất một dòng lớn hơn 0), rồi bấm <b>Duyệt yêu cầu</b>. Yêu cầu chuyển sang @Request(TrangThaiYeuCau.DaDuyet) để Thủ kho xuất hàng.</li>
+            <li>Không đồng ý: bấm <b>Từ chối…</b>, ghi lý do, bấm <b>Xác nhận từ chối</b>.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Không cấp tiếp phần còn lại (hết hàng, không còn cần): bấm <b>Đóng yêu cầu…</b>, ghi <b>Lý do đóng</b>, bấm <b>Xác nhận đóng</b>. Yêu cầu còn phiếu xuất nháp thì Thủ kho phải xác nhận hoặc hủy phiếu đó trước.</li>
+            <li>Bạn không tự duyệt được yêu cầu do chính mình tạo; cần một quản trị viên khác.</li>
+        </ul>
+        break;
+
+    case "duyet-kiem-ke":
+        await Where("StockCounts", "5.1. Kiểm kê kho");
+        <ol class="guide-steps">
+            <li>Mở phiếu đang @Count(TrangThaiKiemKe.ChoDuyet).</li>
+            <li>Xem cột <b>Chênh lệch</b> và lời <b>Giải thích chênh lệch</b> của Thủ kho.</li>
+            <li>Đúng thì bấm <b>Duyệt và điều chỉnh tồn</b>: tồn kho được sửa theo số đếm. Chưa đúng thì bấm <b>Trả lại để đếm lại…</b>, ghi <b>Lý do trả lại</b>, bấm <b>Xác nhận trả lại</b>.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Hàng đếm thừa ở vị trí chưa có giá vốn: nhập <b>Đơn giá (₫)</b> và <b>Lý do chọn giá này</b> trước khi duyệt.</li>
+            <li>Web báo tồn đã thay đổi sau khi chốt số thì chưa duyệt được: trả lại để Thủ kho chốt số và đếm lại.</li>
+        </ul>
+        break;
+
+    case "nhat-ky":
+        await Where("AuditLogs", "10. Nhật ký hoạt động");
+        <p>Ghi lại ai làm gì, lúc nào: đăng nhập, tạo, sửa, xác nhận, duyệt… Lọc theo <b>Loại</b>, <b>Kết quả</b>, <b>Người thực hiện</b>, <b>Từ ngày</b>, <b>Đến ngày</b>; bấm <b>Xuất Excel</b> để lưu ra tệp. Nhật ký chỉ để xem, không ai sửa được.</p>
+        <p class="guide-note">Thấy nhiều lần đăng nhập <b>Thất bại</b> vào cùng một tài khoản: có thể có người đoán mật khẩu. Đổi mật khẩu tài khoản đó.</p>
+        break;
+
+    case "sao-luu":
+        <p>Web tự sao lưu dữ liệu mỗi ngày. Trang <a asp-controller="Home" asp-action="Index">1. Tổng quan</a> của quản trị viên báo tình trạng sao lưu:</p>
+        <dl class="guide-states">
+            <div><dt><b>Sao lưu tự động đang hoạt động</b></dt><dd>Bình thường.</dd></div>
+            <div><dt><b>Lần sao lưu gần nhất bị lỗi</b></dt><dd>Báo ngay người cài đặt máy chủ.</dd></div>
+            <div><dt><b>Đã quá 2 ngày chưa sao lưu được</b></dt><dd>Kiểm tra ổ chứa bản sao lưu còn cắm và còn chỗ, rồi báo người cài đặt máy chủ.</dd></div>
+            <div><dt><b>Chưa có bản sao lưu tự động nào</b></dt><dd>Lịch sao lưu chưa được cài. Báo người cài đặt máy chủ.</dd></div>
+        </dl>
+        break;
+
+    case "khong-dang-nhap":
+        <dl class="guide-states">
+            <div><dt>Quên mật khẩu</dt><dd>@(admin ? "Nhờ một quản trị viên khác đặt lại. Không còn ai thì nhờ người cài đặt máy chủ đặt lại ngay trên máy chủ." : "Nhờ quản trị viên đặt lại mật khẩu, rồi đổi ngay sau khi vào được.")</dd></div>
+            <div><dt>Web báo sai tên đăng nhập hoặc mật khẩu</dt><dd>Kiểm tra phím Caps Lock và tắt bộ gõ tiếng Việt khi gõ mật khẩu. Sai 5 lần liên tiếp, tài khoản bị tạm chặn đăng nhập từ máy đó trong 15 phút.</dd></div>
+            <div><dt>Trình duyệt báo "Kết nối không riêng tư"</dt><dd>Máy chưa cài chứng chỉ của web kho. Đừng bấm tiếp tục; nhờ quản trị viên cài chứng chỉ cho máy.</dd></div>
+            <div><dt>Không mở được trang</dt><dd>Máy phải nối cùng mạng Wi-Fi hoặc mạng dây của công ty, địa chỉ phải đủ <code>https://</code>. Vẫn không được thì báo quản trị viên.</dd></div>
+        </dl>
+        break;
+
+    case "thong-bao":
+        <dl class="guide-states">
+            <div><dt><b>Bạn chưa có quyền sử dụng chức năng này</b></dt><dd>Chức năng thuộc vai trò khác. Cần dùng thì nhờ quản trị viên.</dd></div>
+            <div><dt><b>Dữ liệu đã được cập nhật. Hãy tải lại trang trước khi lưu.</b></dt><dd>Có người vừa sửa cùng dữ liệu. Tải lại trang (phím F5), xem lại rồi làm tiếp.</dd></div>
+            <div><dt><b>Vui lòng nhập số hợp lệ…</b></dt><dd>Ô số có chữ hoặc có nhiều dấu chấm. Gõ số liền như <code>1500</code>; số lẻ gõ <code>2,5</code>.</dd></div>
+            <div><dt><b>SQL Server: Mất kết nối</b> ở đầu trang</dt><dd>Web không đọc được dữ liệu. Ngừng nhập liệu và báo quản trị viên.</dd></div>
+            <div><dt>Đang làm thì bị về trang đăng nhập</dt><dd>Phiên đăng nhập đã hết giờ, hoặc tài khoản vừa đăng xuất, đổi mật khẩu ở máy khác. Đăng nhập lại; phần chưa bấm lưu phải nhập lại.</dd></div>
+        </dl>
+        break;
+
+    default:
+        throw new InvalidOperationException($"Chưa có nội dung cho mục hướng dẫn '{Model.TopicId}'.");
+}

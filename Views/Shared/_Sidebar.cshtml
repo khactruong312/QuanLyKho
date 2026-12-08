@@ -49,7 +49,12 @@
         }
     </nav></div>
     <div class="sidebar-bottom-footer">
-        @if (signedIn) { <form asp-controller="Account" asp-action="Logout" method="post" class="sidebar-logout-form" data-confirm="Bạn muốn đăng xuất khỏi hệ thống?"><button type="submit" class="nav-item-link nav-item-logout"><span class="nav-item-text">12. Đăng xuất</span></button></form> }
+        @if (signedIn)
+        {
+            var guideCurrent = IsCurrent("Guide");
+            <a class="nav-item-link@(guideCurrent ? " active" : null)" asp-controller="Guide" asp-action="Index" aria-current="@(guideCurrent ? "page" : null)"><span class="nav-item-text">Hướng dẫn sử dụng</span></a>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="sidebar-logout-form" data-confirm="Bạn muốn đăng xuất khỏi hệ thống?"><button type="submit" class="nav-item-link nav-item-logout"><span class="nav-item-text">12. Đăng xuất</span></button></form>
+        }
         else { <a class="nav-item-link" asp-controller="Account" asp-action="Login"><span class="nav-item-text">Đăng nhập</span></a> }
     </div>
 </aside>
