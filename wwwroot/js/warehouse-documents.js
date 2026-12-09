@@ -17,7 +17,9 @@
     };
     const money = (units) => {
         const value = units.toString().padStart(5, "0");
-        return value.slice(0, -4).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + value.slice(-4);
+        // Bỏ số 0 thừa sau dấu phẩy: 288.832.500 thay vì 288.832.500,0000.
+        const fraction = value.slice(-4).replace(/0+$/, "");
+        return value.slice(0, -4).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (fraction ? "," + fraction : "");
     };
     const update = () => {
         let total = 0n, complete = true;

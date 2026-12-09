@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -204,11 +205,17 @@ try
     var noteDraft = Draft(products[7].Id, 1, 1); noteDraft.Notes = "<script>alert('x')</script>";
     var noteId = await Save(Kind.Receipt, noteDraft);
     foreach (var path in new[] { "/", $"/Receipts/Details/{receiptId}", $"/Receipts/Print/{receiptId}", $"/Issues/Details/{issueId}", $"/Issues/Print/{issueId}", $"/Stocks/Details/{products[0].Id}", "/Stocks?lowOnly=true", $"/Stocks?warehouseId={kho.Id}&locationId={location2.Id}", "/Receipts?status=1", "/Issues?search=PX" })
-    { var page = await a.PageAsync(path); Assert(page.Response.StatusCode == HttpStatusCode.OK, "Không render được " + path); }
+    {
+        var page = await a.PageAsync(path); Assert(page.Response.StatusCode == HttpStatusCode.OK, "Không render được " + path);
+        // Số hiện gọn như 1.500 hay 288.832.500, không kèm ",000"/",0000" dễ đọc nhầm.
+        var shown = Regex.Replace(Regex.Replace(page.Html, @"<(script|style)[\s\S]*?</\1>", " "), "<[^>]+>", " ");
+        var padded = Regex.Match(WebUtility.HtmlDecode(shown), @"\d,0{3,4}(?!\d)");
+        Assert(!padded.Success, $"{path} còn hiện số có số 0 thừa: {padded.Value}");
+    }
     var notePage = await a.PageAsync($"/Receipts/Details/{noteId}"); Assert(!notePage.Html.Contains("<script>alert") && notePage.Html.Contains("&lt;script&gt;"), "Ghi chú không HTML encode.");
     Assert((await a.GetAsync("/Receipts?from=2026-11-12&to=2026-11-11")).StatusCode == HttpStatusCode.BadRequest, "Bộ lọc ngày đảo vẫn hợp lệ.");
     Denied(await e.GetAsync($"/Receipts/Print/{receiptId}"));
-    Pass("Trang chi tiết/bản in/tồn/bộ lọc render đúng, ngày hợp lệ và HTML encoding");
+    Pass("Trang chi tiết/bản in/tồn/bộ lọc render đúng, số hiện gọn (không ,000), ngày hợp lệ và HTML encoding");
 
     await using (var scope = host.Services.CreateAsyncScope())
     {

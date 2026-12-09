@@ -229,7 +229,7 @@ try
         await db.SaveChangesAsync();
     });
     var details = await e.PageAsync("/Products/Details/" + product.Id);
-    Assert(details.Response.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(details.Html).Contains("10,000") && details.Html.Contains("A-01"), "Chi tiết không lấy tổng tồn/vị trí từ SQL.");
+    Assert(details.Response.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(details.Html).Contains(">10<") && !WebUtility.HtmlDecode(details.Html).Contains("10,000") && details.Html.Contains("A-01"), "Chi tiết không lấy tổng tồn/vị trí từ SQL.");
     var employeeList = await e.PageAsync("/Products");
     Assert(!employeeList.Html.Contains("href=\"/Products/Create", StringComparison.OrdinalIgnoreCase), "Nhân viên vẫn có link tạo sản phẩm.");
     Pass("Nhân viên xem được tổng tồn thực và hai vị trí; không có điều khiển quản trị");

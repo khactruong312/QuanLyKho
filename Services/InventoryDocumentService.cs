@@ -228,7 +228,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
                 }
                 else
                 {
-                    if (stock.SoLuong < line.Quantity) throw new CatalogInputException($"Không đủ tồn cho sản phẩm #{line.ProductId} tại vị trí #{line.LocationId}. Tồn hiện tại: {stock.SoLuong:N3}.");
+                    if (stock.SoLuong < line.Quantity) throw new CatalogInputException($"Không đủ tồn cho sản phẩm #{line.ProductId} tại vị trí #{line.LocationId}. Tồn hiện tại: {stock.SoLuong:#,##0.###}.");
                     ((ChiTietPhieuXuat)line.Entity).DonGia = stock.DonGiaBinhQuan;
                     stock.SoLuong -= line.Quantity;
                 }
