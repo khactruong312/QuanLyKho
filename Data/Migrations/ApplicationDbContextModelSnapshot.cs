@@ -223,6 +223,10 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTimeOffset?>("ThongBaoDaXemLuc")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("bit");
 

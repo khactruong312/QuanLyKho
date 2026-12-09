@@ -26,7 +26,7 @@ public sealed record GuidePage(string Audience, IReadOnlyList<string> Audiences)
     private static readonly GuideSection Start = new("bat-dau", "Bắt đầu",
         "Đăng nhập, tìm chức năng và giữ an toàn cho tài khoản.",
         [new("dang-nhap", "Đăng nhập"), new("doi-mat-khau", "Đổi mật khẩu"),
-         new("menu", "Tìm chức năng trên menu"), new("dang-xuat", "Đăng xuất")]);
+         new("menu", "Tìm chức năng trên menu"), new("chuong-thong-bao", "Xem thông báo"), new("dang-xuat", "Đăng xuất")]);
 
     private static readonly GuideSection EmployeeSupplies = new("vat-tu", "Tra cứu và xin cấp vật tư",
         "Xem kho còn hàng gì, gửi yêu cầu khi cần dùng và theo dõi đến lúc nhận hàng.",
@@ -44,7 +44,7 @@ public sealed record GuidePage(string Audience, IReadOnlyList<string> Audiences)
         "Đếm lại hàng thật, dùng máy quét, in tem và lấy số liệu cuối kỳ.",
         [new("kiem-ke", "Kiểm kê kho"), new("quet-ma", "Quét mã và in tem"),
          new("san-pham", "Sản phẩm và nhà cung cấp"), new("bao-cao", "Báo cáo nhập – xuất – tồn"),
-         new("xuat-excel", "Lấy danh sách ra Excel")]);
+         new("tieu-hao", "Báo cáo tiêu hao theo bộ phận"), new("xuat-excel", "Lấy danh sách ra Excel")]);
 
     private static readonly GuideSection AdminSetup = new("chuan-bi", "Chuẩn bị trước khi dùng",
         "Làm một lần khi bắt đầu, sau đó chỉ cập nhật khi có thay đổi.",
@@ -54,7 +54,7 @@ public sealed record GuidePage(string Audience, IReadOnlyList<string> Audiences)
     private static readonly GuideSection AdminDaily = new("duyet", "Duyệt và giám sát",
         "Những việc chỉ quản trị viên làm được.",
         [new("duyet-yeu-cau", "Duyệt yêu cầu cấp phát"), new("duyet-kiem-ke", "Duyệt phiếu kiểm kê"),
-         new("huy-phieu", "Hủy phiếu nhập, xuất đã xác nhận"), new("nhat-ky", "Nhật ký hoạt động"), new("sao-luu", "Theo dõi sao lưu")]);
+         new("huy-phieu", "Hủy phiếu nhập, xuất đã xác nhận"), new("tieu-hao", "Báo cáo tiêu hao theo bộ phận"), new("nhat-ky", "Nhật ký hoạt động"), new("sao-luu", "Theo dõi sao lưu")]);
 
     private static readonly GuideSection Trouble = new("su-co", "Khi gặp sự cố",
         "Cách xử lý các tình huống hay gặp. Không tự xử lý được thì báo quản trị viên.",

@@ -75,12 +75,27 @@
                 <li>Thủ kho thấy các mục từ <b>1. Tổng quan</b> đến <b>9. Yêu cầu cấp phát</b>, cùng <b>Danh mục, đơn vị &amp; kho</b>.</li>
             }
             <li>Ô <b>Tra cứu mã SKU / tên / barcode...</b> ở đầu trang tìm nhanh sản phẩm: gõ hoặc quét mã rồi nhấn Enter. Trên điện thoại, bấm biểu tượng kính lúp.</li>
-            @if (!employee)
-            {
-                <li>Biểu tượng chuông <span class="material-symbols-outlined guide-icon" aria-hidden="true">notifications</span> ở đầu trang mở danh sách hàng đang dưới mức tối thiểu.</li>
-            }
+            <li>Biểu tượng chuông <span class="material-symbols-outlined guide-icon" aria-hidden="true">notifications</span> ở đầu trang mở trang <b>Thông báo</b>. Con số đỏ trên chuông là số việc và tin mới đang chờ bạn.</li>
             <li>Muốn đọc lại hướng dẫn này: bấm <b>Hướng dẫn sử dụng</b> ở cuối menu.</li>
         </ul>
+        break;
+
+    case "chuong-thong-bao":
+        <p>Bấm chuông <span class="material-symbols-outlined guide-icon" aria-hidden="true">notifications</span> ở đầu trang. Con số đỏ trên chuông cho biết có bao nhiêu việc hoặc tin mới; không có số là không có gì mới.</p>
+        <ul class="guide-list">
+            @if (admin)
+            {
+                <li><b>Việc đang chờ</b>: số yêu cầu cấp phát và phiếu kiểm kê đang chờ bạn duyệt. Bấm vào một dòng để mở đúng danh sách. Duyệt xong thì dòng đó tự mất.</li>
+            }
+            else if (!employee)
+            {
+                <li><b>Việc đang chờ</b>: số yêu cầu đã duyệt đang chờ xuất hàng và số yêu cầu mới xuất một phần. Bấm vào một dòng để mở đúng danh sách. Xuất xong thì dòng đó tự mất.</li>
+                <li>Dòng hàng cần đặt có nhãn <b>Để biết</b>: không tính vào số trên chuông, còn hiện cho đến khi hàng về.</li>
+            }
+            <li><b>Yêu cầu của bạn</b>: yêu cầu cấp phát của bạn được duyệt, bị từ chối, được xuất hàng, bị đóng hoặc có phiếu xuất bị hủy, trong 30 ngày gần nhất. Tin chưa xem có nhãn <b>Mới</b>.</li>
+            <li>Mở trang Thông báo là đã xem: lần sau chỉ tin xảy ra sau lúc đó mới có nhãn <b>Mới</b>.</li>
+        </ul>
+        <p class="guide-note">Thông báo chỉ hiện trong web, không gửi email hay tin nhắn. Hãy mở web để xem.</p>
         break;
 
     case "dang-xuat":
@@ -286,6 +301,17 @@
             <li>Bấm <b>Bản in / PDF</b> rồi <b>In hoặc lưu PDF</b>; hoặc bấm <b>Xuất Excel</b> để lưu ra tệp.</li>
         </ol>
         <p class="guide-note">Báo cáo chỉ tính phiếu đã xác nhận và phiếu kiểm kê đã duyệt; phiếu nháp không được tính. Phiếu bị hủy sau xác nhận được trừ lại ở cột nhập hoặc xuất. Cột <b>Chuyển kho</b> là hàng đến trừ hàng đi; xem toàn công ty thì cột này thường bằng 0.</p>
+        break;
+
+    case "tieu-hao":
+        await Where("Consumption", "7.1. Tiêu hao theo bộ phận");
+        <p>Cho biết mỗi bộ phận đã nhận bao nhiêu vật tư, trị giá bao nhiêu trong một tháng, so với tháng trước. Dùng khi cần phân bổ chi phí cho từng bộ phận.</p>
+        <ol class="guide-steps">
+            <li>Chọn <b>Tháng</b> (hoặc bấm <b>Tháng này</b>, <b>Tháng trước</b>), lọc <b>Kho</b>, <b>Bộ phận</b>, <b>Danh mục</b> nếu cần, rồi bấm <b>Xem báo cáo</b>.</li>
+            <li>Bảng <b>Theo bộ phận</b> có giá trị tháng, tháng trước, chênh lệch và tỷ lệ. Bấm tên bộ phận để xem riêng bộ phận đó.</li>
+            <li>Bấm <b>Xuất Excel</b> để lưu chi tiết từng vật tư, tổng theo bộ phận và 6 tháng gần nhất.</li>
+        </ol>
+        <p class="guide-note">Chỉ tính phiếu xuất đã xác nhận, theo giá vốn lúc xuất. Phiếu xuất bị hủy sau khi xác nhận được trừ lại ở tháng hủy, nên số của tháng đã qua không đổi. Chuyển kho và kiểm kê không tính là tiêu hao.</p>
         break;
 
     case "xuat-excel":

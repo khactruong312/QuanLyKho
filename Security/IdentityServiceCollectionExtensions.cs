@@ -128,6 +128,8 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<InventoryDocumentService>();
         services.AddScoped<TransferService>();
         services.AddScoped<ReorderService>();
+        services.AddScoped<NotificationService>();
+        services.AddScoped<ConsumptionService>();
         services.AddScoped<SupplyRequestService>();
         services.AddScoped<StockCountService>();
         services.AddScoped<StockCardService>();

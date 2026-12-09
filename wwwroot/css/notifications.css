@@ -1,0 +1,28 @@
+/* Trang Thông báo: danh sách việc đang chờ và thay đổi trên yêu cầu của mình. */
+.notice-section { padding: 20px 24px; }
+.notice-section h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+.notice-empty { margin: 0; color: var(--on-surface-variant); }
+.notice-list { margin: 0; padding: 0; list-style: none; }
+.notice-list li + li { border-top: 1px solid var(--surface-container-high); }
+
+.notice-item { --tone: #003ea8; --tone-bg: #dbe1ff; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 8px; color: var(--on-surface); text-decoration: none; border-radius: 8px; }
+.notice-item:hover { background: var(--surface-container-low); color: var(--on-surface); }
+.notice-item:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.notice-done { --tone: #166534; --tone-bg: #dcfce7; }
+.notice-issuing { --tone: #00236f; --tone-bg: #d5e3fc; }
+.notice-rejected { --tone: #93000a; --tone-bg: #ffdad6; }
+.notice-cancelled { --tone: #334155; --tone-bg: #e2e8f0; }
+.notice-task { --tone: #6e3900; --tone-bg: #ffdcc3; }
+
+.notice-icon { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--tone); background: var(--tone-bg); font-size: 20px; }
+.notice-text { flex: 1 1 auto; min-width: 0; line-height: 1.4; }
+.notice-text time { display: block; margin-top: 2px; color: var(--on-surface-variant); font: 400 12px/16px var(--font-mono); }
+.notice-item.is-new .notice-text { font-weight: 600; }
+.notice-go { flex: 0 0 auto; color: var(--on-surface-variant); }
+.notice-tag { flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--surface-container-high); color: var(--on-surface-variant); font-size: 12px; font-weight: 500; }
+.notice-new { background: var(--error); color: #fff; }
+.notice-count { padding: 2px 8px; border-radius: 999px; background: var(--error); color: #fff; font-size: 12px; font-weight: 600; }
+
+@media (max-width: 575.98px) {
+    .notice-section { padding: 16px; }
+}

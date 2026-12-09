@@ -105,6 +105,11 @@ Cùng ngày thêm 2 nhóm cho [Cần đặt hàng và xuất Excel](../../docs/C
 - Cần đặt hàng: chỉ Admin/Thủ kho (URL và service); dự kiến còn = tồn − số đã duyệt chưa xuất + phiếu nhập nháp, không tính yêu cầu chờ duyệt; bỏ sản phẩm còn trên mức, không đặt mức hoặc ngừng sử dụng; gợi ý lên tồn tối đa hoặc mức đặt hàng; nhà cung cấp ưu tiên trước, rồi lần nhập gần nhất; giá lần nhập gần nhất trước, rồi giá tham khảo; lọc, thứ tự, thẻ tổng, menu; Excel 17 cột có dòng tổng.
 - Xuất Excel tồn kho, phiếu nhập, phiếu xuất, chuyển kho, yêu cầu cấp phát: đúng bộ lọc và quyền, ô số là số, không có công thức; phiếu xuất nháp để trống giá; Nhân viên chỉ xuất yêu cầu của mình; nút giữ bộ lọc.
 
+Cùng ngày thêm 4 nhóm cho [thông báo và tiêu hao theo bộ phận](../../docs/THONG_BAO_VA_TIEU_HAO.md), tổng cộng **91 nhóm đạt**; nhóm cập nhật cấu trúc database nay áp dụng 3 migration (thêm `NotificationSeen`):
+
+- Thông báo: tin duyệt (ghi rõ duyệt ít hơn), từ chối, xuất hàng, hủy phiếu xuất, đóng yêu cầu; không có tin do chính mình làm hoặc quá 30 ngày; số trên chuông; mở trang thì hết Mới; việc đang chờ của Quản trị viên và Thủ kho khớp số liệu; hàng cần đặt không tính vào chuông.
+- Tiêu hao theo bộ phận: quyền; giá trị theo tháng xác nhận, phiếu hủy trừ ở tháng hủy; so với tháng trước; 6 tháng; khớp cột Xuất của báo cáo nhập–xuất–tồn; lọc; từ chối tháng sai; Excel. Lịch sử của vài phiếu được dời sang tháng trước bằng câu lệnh UPDATE trong database tạm để có số liệu nhiều tháng.
+
 Tham số decimal trong truy vấn đối chiếu SQL khai báo rõ precision 18 và scale 3/4 để phép thử phản ánh đúng kiểu cột. Không dùng tham số decimal mặc định khi so sánh biên.
 
 `finally` dừng tiến trình Kestrel do bộ thử tạo, dispose host/pool và xóa đúng database tạm đã tạo sau khi xác thực tên. Nếu dọn thất bại, trả lỗi và tên database cần kiểm tra; không chuyển sang xóa database khác. Đây là kiểm thử HTTP và nghiệp vụ, không thực thi JavaScript hoặc kiểm chứng hình ảnh/bố cục giấy in.

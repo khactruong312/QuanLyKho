@@ -1,0 +1,62 @@
+@model NotificationPage
+@using QuanLyKhoKCN.Models.Entities
+@{
+    ViewData["Title"] = "Thông báo";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string When(DateTimeOffset at) => at.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", vi);
+    (string Icon, string Text, string Controller, int? Status) TaskView(NotificationTask task) => task.Kind switch
+    {
+        NotificationTaskKind.ApproveRequests => ("pending_actions", $"{task.Count} yêu cầu cấp phát chờ bạn duyệt", "SupplyRequests", (int)TrangThaiYeuCau.ChoDuyet),
+        NotificationTaskKind.ApproveCounts => ("fact_check", $"{task.Count} phiếu kiểm kê chờ bạn duyệt", "StockCounts", (int)TrangThaiKiemKe.ChoDuyet),
+        NotificationTaskKind.IssueRequests => ("assignment_turned_in", $"{task.Count} yêu cầu đã duyệt, chờ xuất hàng", "SupplyRequests", (int)TrangThaiYeuCau.DaDuyet),
+        NotificationTaskKind.FinishRequests => ("forklift", $"{task.Count} yêu cầu mới xuất một phần, còn phải cấp tiếp", "SupplyRequests", (int)TrangThaiYeuCau.DangCapPhat),
+        _ => ("shopping_cart", $"{task.Count} sản phẩm sắp hết, cần đặt hàng", "Reorders", null)
+    };
+    (string Icon, string Tone, string Text) EventView(NotificationEvent item) => item.Kind switch
+    {
+        NotificationEventKind.Approved => ("check_circle", "done", item.Partial ? $"Yêu cầu {item.RequestCode} đã được duyệt, nhưng ít hơn số bạn đề nghị." : $"Yêu cầu {item.RequestCode} đã được duyệt. Thủ kho sẽ xuất hàng."),
+        NotificationEventKind.Rejected => ("cancel", "rejected", $"Yêu cầu {item.RequestCode} bị từ chối." + (item.Reason is { } reason ? " Lý do: " + reason : "")),
+        NotificationEventKind.Issued => ("local_shipping", "issuing", $"Kho đã xuất hàng cho yêu cầu {item.RequestCode} (phiếu {item.IssueCode})."),
+        NotificationEventKind.IssueCancelled => ("undo", "rejected", $"Phiếu xuất {item.IssueCode} của yêu cầu {item.RequestCode} đã bị hủy; số đã cấp được trả lại cho yêu cầu." + (item.Reason is { } why ? " Lý do: " + why : "")),
+        _ => ("block", "cancelled", $"Yêu cầu {item.RequestCode} đã đóng, phần chưa cấp sẽ không được xuất." + (item.Reason is { } note ? " Lý do: " + note : ""))
+    };
+    var fresh = Model.Events.Count(item => item.IsNew);
+}
+@section Styles { <link rel="stylesheet" href="~/css/notifications.css" asp-append-version="true" /> }
+<div class="page-heading"><div><h1>Thông báo</h1><p>Việc đang chờ bạn và các thay đổi trên yêu cầu cấp phát của bạn trong @Model.Days ngày gần nhất.</p></div></div>
+
+<section class="surface-card notice-section" aria-labelledby="notice-tasks-title">
+    <h2 id="notice-tasks-title">Việc đang chờ</h2>
+    @if (Model.Tasks.Count == 0)
+    {
+        <p class="notice-empty">Không có việc nào đang chờ bạn.</p>
+    }
+    else
+    {
+        <ul class="notice-list">
+        @foreach (var task in Model.Tasks)
+        {
+            var view = TaskView(task);
+            <li><a class="notice-item notice-task" asp-controller="@view.Controller" asp-action="Index" asp-route-status="@view.Status"><span class="material-symbols-outlined notice-icon" aria-hidden="true">@view.Icon</span><span class="notice-text">@view.Text</span>@if (!task.Counted) {<span class="notice-tag">Để biết</span>}<span class="material-symbols-outlined notice-go" aria-hidden="true">chevron_right</span></a></li>
+        }
+        </ul>
+    }
+</section>
+
+<section class="surface-card notice-section" aria-labelledby="notice-events-title">
+    <h2 id="notice-events-title">Yêu cầu của bạn @if (fresh > 0) {<span class="notice-count">@fresh mới</span>}</h2>
+    @if (Model.Events.Count == 0)
+    {
+        <p class="notice-empty">Chưa có thay đổi nào trong @Model.Days ngày gần nhất. Khi yêu cầu của bạn được duyệt, bị từ chối hoặc được xuất hàng, thông báo sẽ hiện ở đây.</p>
+    }
+    else
+    {
+        <ul class="notice-list">
+        @foreach (var item in Model.Events)
+        {
+            var view = EventView(item);
+            <li><a class="notice-item notice-@view.Tone @(item.IsNew ? "is-new" : null)" asp-controller="SupplyRequests" asp-action="Details" asp-route-id="@item.RequestId"><span class="material-symbols-outlined notice-icon" aria-hidden="true">@view.Icon</span><span class="notice-text">@view.Text<time datetime="@item.At.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture)">@When(item.At)</time></span>@if (item.IsNew) {<span class="notice-tag notice-new">Mới</span>}<span class="material-symbols-outlined notice-go" aria-hidden="true">chevron_right</span></a></li>
+        }
+        </ul>
+    }
+</section>

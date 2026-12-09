@@ -525,13 +525,13 @@ try
             """);
     }
     tool = await DatabaseTool(webStyle, "--pending-migrations");
-    Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && tool.Output.Contains("20261209083204_DocumentCancelAndTransfer") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
+    Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && tool.Output.Contains("20261209083204_DocumentCancelAndTransfer") && tool.Output.Contains("20261209112502_NotificationSeen") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
     tool = await DatabaseTool(webStyle, "--clear-trial-data", "XOA DU LIEU THU");
     Assert(tool.ExitCode == 1 && tool.Output.Contains("chưa được cập nhật cấu trúc"), "Lệnh xóa dữ liệu thử chạy trên database chưa cập nhật: " + tool.Output);
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
         Assert(await legacyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.__EFMigrationsHistory").SingleAsync() == 2, "Lệnh chỉ xem lại thay đổi database.");
     tool = await DatabaseTool(webStyle, "--update-database");
-    Assert(tool.ExitCode == 0 && tool.Output.Contains("Đã cập nhật cấu trúc database (2 migration)"), "Cập nhật cấu trúc thất bại: " + tool.Output);
+    Assert(tool.ExitCode == 0 && tool.Output.Contains("Đã cập nhật cấu trúc database (3 migration)"), "Cập nhật cấu trúc thất bại: " + tool.Output);
     tool = await DatabaseTool(webStyle, "--pending-migrations");
     Assert(tool.ExitCode == 0 && tool.Output.Contains("đã đúng với bản web này"), "Sau khi cập nhật vẫn còn migration: " + tool.Output);
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
@@ -1855,6 +1855,147 @@ try
     Assert(receiptList.Contains($"/Receipts/Export?warehouseId={dhKho.Id}") && WebUtility.HtmlDecode((await e.PageAsync("/SupplyRequests")).Html).Contains("/SupplyRequests/Export"), "Thiếu nút Xuất Excel hoặc nút không giữ bộ lọc.");
     foreach (var path in new[] { "/Stocks", "/Issues", "/Transfers" }) Assert(WebUtility.HtmlDecode((await w.PageAsync(path)).Html).Contains(path + "/Export"), "Thiếu nút Xuất Excel ở " + path);
     Pass("Xuất Excel: tồn kho, phiếu nhập, phiếu xuất, chuyển kho, yêu cầu cấp phát theo đúng bộ lọc và quyền; số là ô số; phiếu xuất nháp để trống giá; nhân viên chỉ xuất yêu cầu của mình");
+
+    // ----- Thông báo trong web. Người yêu cầu riêng để số tin không phụ thuộc các phần trên. -----
+    async Task<T> Notify<T>(Func<NotificationService, Task<T>> action, string userId, string role)
+    {
+        await using var scope = host!.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId, role);
+        return await action(scope.ServiceProvider.GetRequiredService<NotificationService>());
+    }
+    var asker = await Identity(AppRoles.NhanVien);
+    await Db(db => db.Users.Where(row => row.Id == asker.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.BoPhanId, department.Id)));
+    var tbItem = new SanPham { MaSanPham = "TB-1", TenSanPham = "Vật tư thông báo", DanhMucId = category.Id, DonViTinhId = unit.Id };
+    await Db(async db => { db.Add(tbItem); await db.SaveChangesAsync(); });
+    await Receive(tbItem.Id, 10);
+    using var askerSession = new HttpSession(server.Address);
+    Assert(Redirect(await askerSession.LoginAsync(asker.Login, asker.Password)), "Người yêu cầu không đăng nhập được.");
+    Assert(Redirect(await anonymous.GetAsync("/Notifications")), "Khách mở được trang Thông báo.");
+    var askerHome = (await askerSession.PageAsync("/")).Html;
+    Assert(askerHome.Contains("href=\"/Notifications\"") && !askerHome.Contains("notification-badge") && await Notify(s => s.BadgeAsync(default), asker.Id, AppRoles.NhanVien) == 0, "Chuông của người mới có số hoặc không có liên kết.");
+
+    var tbApproved = await CreateRequest(asker.Id, AppRoles.NhanVien, (tbItem.Id, 4));
+    var tbRejected = await CreateRequest(asker.Id, AppRoles.NhanVien, (tbItem.Id, 1));
+    Assert(await Notify(s => s.BadgeAsync(default), asker.Id, AppRoles.NhanVien) == 0, "Tự gửi yêu cầu cũng thành thông báo.");
+    var tbLine = await Query(db => db.ChiTietYeuCaus.Where(row => row.YeuCauCapPhatId == tbApproved).Select(row => row.Id).SingleAsync());
+    Assert((await Supply(async s => await s.ApproveAsync(tbApproved, Approval(await RequestVersion(tbApproved), (tbLine, 3)), default), admin.Id, AppRoles.Admin)).Succeeded, "Không duyệt được.");
+    Assert((await Supply(async s => await s.RejectAsync(tbRejected, await RequestVersion(tbRejected), "Hết ngân sách quý", default), admin.Id, AppRoles.Admin)).Succeeded, "Không từ chối được.");
+    var tbIssue = await SaveLinked(tbApproved, tbItem.Id, 2);
+    Assert(tbIssue.Succeeded && (await ConfirmLinked(tbIssue.Id)).Succeeded, "Không xuất được theo yêu cầu.");
+    var tbIssueCode = await Query(db => db.PhieuXuats.Where(row => row.Id == tbIssue.Id).Select(row => row.MaPhieuXuat).SingleAsync());
+    var tbCodes = await Query(db => db.YeuCauCapPhats.Where(row => row.Id == tbApproved || row.Id == tbRejected).ToDictionaryAsync(row => row.Id, row => row.MaYeuCau));
+    Assert(await Notify(s => s.BadgeAsync(default), asker.Id, AppRoles.NhanVien) == 3, "Chuông không đếm đủ: duyệt, từ chối, xuất hàng.");
+    var askerBell = (await askerSession.PageAsync("/Products")).Html;
+    Assert(Regex.IsMatch(askerBell, "<span class=\"notification-badge\"[^>]*>3</span>"), "Chuông trên trang không hiện số 3.");
+    var noticePage = await askerSession.PageAsync("/Notifications");
+    var noticeHtml = WebUtility.HtmlDecode(noticePage.Html);
+    Assert(noticePage.Response.Headers.CacheControl?.NoStore == true && Regex.Matches(noticeHtml, ">Mới</span>").Count == 3
+        && noticeHtml.Contains($"Yêu cầu {tbCodes[tbApproved]} đã được duyệt, nhưng ít hơn số bạn đề nghị.") && noticeHtml.Contains($"Yêu cầu {tbCodes[tbRejected]} bị từ chối. Lý do: Hết ngân sách quý")
+        && noticeHtml.Contains($"(phiếu {tbIssueCode})") && noticeHtml.Contains($"/SupplyRequests/Details/{tbApproved}") && noticeHtml.Contains("Không có việc nào đang chờ bạn."), "Trang Thông báo của nhân viên sai.");
+    Assert(await Query(db => db.Users.Where(row => row.Id == asker.Id).Select(row => row.ThongBaoDaXemLuc).SingleAsync()) != null
+        && await Notify(s => s.BadgeAsync(default), asker.Id, AppRoles.NhanVien) == 0 && !(await askerSession.PageAsync("/")).Html.Contains("notification-badge")
+        && !WebUtility.HtmlDecode((await askerSession.PageAsync("/Notifications")).Html).Contains(">Mới</span>"), "Mở trang Thông báo rồi mà tin vẫn là Mới.");
+    Pass("Thông báo: nhân viên nhận tin duyệt (ghi rõ duyệt ít hơn), từ chối (kèm lý do), xuất hàng; tự gửi không thành tin; mở trang là đã xem");
+
+    var tbIssueVersion = await Version(Kind.Issue, tbIssue.Id);
+    Assert((await Run(s => s.CancelConfirmedAsync(Kind.Issue, tbIssue.Id, tbIssueVersion, "Xuất nhầm", default))).Succeeded, "Không hủy được phiếu xuất.");
+    Assert((await Supply(async s => await s.CloseAsync(tbApproved, await RequestVersion(tbApproved), "Ngừng cấp vật tư này", default), admin.Id, AppRoles.Admin)).Succeeded, "Không đóng được yêu cầu.");
+    var laterEvents = (await Notify(s => s.PageAsync(default), asker.Id, AppRoles.NhanVien)).Events;
+    Assert(laterEvents.Count(item => item.IsNew) == 2 && laterEvents.Any(item => item is { Kind: NotificationEventKind.IssueCancelled, IsNew: true, Reason: "Xuất nhầm" } && item.IssueCode == tbIssueCode)
+        && laterEvents.Any(item => item is { Kind: NotificationEventKind.Closed, IsNew: true, Reason: "Ngừng cấp vật tư này" }) && laterEvents.Count == 5, "Thiếu tin hủy phiếu xuất/đóng yêu cầu hoặc đánh dấu Mới sai.");
+    await Db(db => db.YeuCauCapPhats.Where(row => row.Id == tbRejected).ExecuteUpdateAsync(set => set.SetProperty(row => row.NgayTao, DateTimeOffset.UtcNow.AddDays(-NotificationService.Days - 2)).SetProperty(row => row.NgayDuyet, DateTimeOffset.UtcNow.AddDays(-NotificationService.Days - 1))));
+    Assert((await Notify(s => s.PageAsync(default), asker.Id, AppRoles.NhanVien)).Events.All(item => item.RequestId != tbRejected), "Tin quá 30 ngày vẫn hiện.");
+    // Thủ kho tự xin vật tư rồi tự xuất: có tin được duyệt, không có tin xuất hàng do chính mình làm.
+    var ownRequest = await CreateRequest(keeperId, AppRoles.ThuKho, (tbItem.Id, 1));
+    Assert((await ApproveAll(ownRequest, admin.Id)).Succeeded, "Không duyệt được yêu cầu của Thủ kho.");
+    var ownIssue = await SaveLinked(ownRequest, tbItem.Id, 1);
+    Assert(ownIssue.Succeeded && (await ConfirmLinked(ownIssue.Id)).Succeeded, "Thủ kho không tự xuất được.");
+    var ownEvents = (await Notify(s => s.PageAsync(default), keeperId, AppRoles.ThuKho)).Events.Where(item => item.RequestId == ownRequest).ToList();
+    Assert(ownEvents.Count == 1 && ownEvents[0].Kind == NotificationEventKind.Approved, "Tự xuất hàng cho yêu cầu của mình cũng thành tin.");
+    Assert((await ApproveAll(await CreateRequest(asker.Id, AppRoles.NhanVien, (tbItem.Id, 1)), admin.Id)).Succeeded, "Không duyệt được yêu cầu chờ xuất.");
+
+    await CreateRequest(asker.Id, AppRoles.NhanVien, (tbItem.Id, 1));
+    var adminTasks = (await Notify(s => s.PageAsync(default), admin.Id, AppRoles.Admin)).Tasks;
+    var (waiting, countsWaiting) = (await Query(db => db.YeuCauCapPhats.CountAsync(row => row.TrangThai == TrangThaiYeuCau.ChoDuyet)), await Query(db => db.KiemKes.CountAsync(row => row.TrangThai == TrangThaiKiemKe.ChoDuyet)));
+    Assert(waiting > 0 && adminTasks.SingleOrDefault(task => task.Kind == NotificationTaskKind.ApproveRequests)?.Count == waiting
+        && (adminTasks.SingleOrDefault(task => task.Kind == NotificationTaskKind.ApproveCounts)?.Count ?? 0) == countsWaiting
+        && adminTasks.Any(task => task is { Kind: NotificationTaskKind.Reorder, Counted: false }) && adminTasks.All(task => task.Kind is not (NotificationTaskKind.IssueRequests or NotificationTaskKind.FinishRequests))
+        && await Notify(s => s.BadgeAsync(default), admin.Id, AppRoles.Admin) == waiting + countsWaiting, "Việc chờ của Quản trị viên sai hoặc tính cả hàng cần đặt vào chuông.");
+    var keeperTasks = (await Notify(s => s.PageAsync(default), keeperId, AppRoles.ThuKho)).Tasks;
+    var (toIssue, issuing) = (await Query(db => db.YeuCauCapPhats.CountAsync(row => row.TrangThai == TrangThaiYeuCau.DaDuyet)), await Query(db => db.YeuCauCapPhats.CountAsync(row => row.TrangThai == TrangThaiYeuCau.DangCapPhat)));
+    Assert(toIssue > 0 && keeperTasks.SingleOrDefault(task => task.Kind == NotificationTaskKind.IssueRequests)?.Count == toIssue
+        && (keeperTasks.SingleOrDefault(task => task.Kind == NotificationTaskKind.FinishRequests)?.Count ?? 0) == issuing
+        && keeperTasks.All(task => task.Kind is not (NotificationTaskKind.ApproveRequests or NotificationTaskKind.ApproveCounts)), "Việc chờ của Thủ kho sai.");
+    var keeperNotice = WebUtility.HtmlDecode((await w.PageAsync("/Notifications")).Html);
+    Assert(keeperNotice.Contains($"{toIssue} yêu cầu đã duyệt, chờ xuất hàng") && keeperNotice.Contains($"/SupplyRequests?status={(int)TrangThaiYeuCau.DaDuyet}") && keeperNotice.Contains("/Reorders") && keeperNotice.Contains("Để biết")
+        && WebUtility.HtmlDecode((await a.PageAsync("/Notifications")).Html).Contains($"{waiting} yêu cầu cấp phát chờ bạn duyệt")
+        && Regex.IsMatch((await w.PageAsync("/Stocks")).Html, "<span class=\"notification-badge\"[^>]*>\\d+</span>"), "Trang Thông báo/chuông của Thủ kho hoặc Quản trị viên sai.");
+    Pass("Thông báo: tin hủy phiếu xuất và đóng yêu cầu; bỏ tin quá 30 ngày và tin do chính mình làm; việc chờ đúng vai trò, tự khớp số liệu; hàng cần đặt chỉ để biết");
+
+    // ----- Tiêu hao theo bộ phận. Danh mục, bộ phận, sản phẩm riêng; dời ngày lịch sử để có tháng trước. -----
+    async Task<T> Consume<T>(Func<ConsumptionService, Task<T>> action, string? userId = null, string role = AppRoles.ThuKho)
+    {
+        await using var scope = host!.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? keeperId, role);
+        return await action(scope.ServiceProvider.GetRequiredService<ConsumptionService>());
+    }
+    var thCategory = new DanhMuc { MaDanhMuc = "TH", TenDanhMuc = "Tiêu hao thử" };
+    var thA = new BoPhan { MaBoPhan = "TH-A", TenBoPhan = "Phân xưởng A" }; var thB = new BoPhan { MaBoPhan = "TH-B", TenBoPhan = "Phân xưởng B" };
+    var th1 = new SanPham { MaSanPham = "TH-1", TenSanPham = "Găng tay", DanhMuc = thCategory, DonViTinhId = unit.Id };
+    var th2 = new SanPham { MaSanPham = "TH-2", TenSanPham = "Khẩu trang", DanhMuc = thCategory, DonViTinhId = unit.Id };
+    await Db(async db => { db.AddRange(thCategory, thA, thB, th1, th2); await db.SaveChangesAsync(); });
+    await Confirm(Kind.Receipt, await Save(Kind.Receipt, Draft(th1.Id, 100, 10)));
+    await Confirm(Kind.Receipt, await Save(Kind.Receipt, Draft(th2.Id, 50, 20)));
+    async Task<int> Consumed(BoPhan to, SanPham item, decimal quantity)
+    {
+        var id = await Save(Kind.Issue, new WarehouseDocumentEdit { WarehouseId = kho.Id, PartnerId = to.Id, Lines = [new() { ProductId = item.Id, LocationId = location.Id, Quantity = quantity }] });
+        await Confirm(Kind.Issue, id); return id;
+    }
+    async Task CancelIssue(int id) { var version = await Version(Kind.Issue, id); Assert((await Run(s => s.CancelConfirmedAsync(Kind.Issue, id, version, "Xuất nhầm", default))).Succeeded, "Không hủy được phiếu xuất."); }
+    var vnNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7));
+    var thisMonth = new DateOnly(vnNow.Year, vnNow.Month, 1);
+    // Ngày 2 lúc 12:00 giờ Việt Nam của tháng cách đây <paramref name="back"/> tháng.
+    DateTimeOffset MonthDay(int back) => new(thisMonth.AddMonths(-back).AddDays(1).ToDateTime(new TimeOnly(12, 0)), TimeSpan.FromHours(7));
+    Task MoveIssue(int id, int back) => Db(db => db.LichSuKhos.Where(row => row.ChiTietPhieuXuat!.PhieuXuatId == id).ExecuteUpdateAsync(set => set.SetProperty(row => row.NgayTao, MonthDay(back))));
+    await Consumed(thA, th1, 5);
+    await Consumed(thA, th2, 2);
+    await Consumed(thB, th1, 3);
+    await MoveIssue(await Consumed(thA, th1, 4), 1);
+    await CancelIssue(await Consumed(thB, th2, 1));
+    await MoveIssue(await Consumed(thB, th1, 2), 2);
+    var crossing = await Consumed(thA, th2, 1); await MoveIssue(crossing, 1); await CancelIssue(crossing);
+
+    Assert(Redirect(await anonymous.GetAsync("/Consumption")), "Khách mở được báo cáo tiêu hao.");
+    Denied(await e.GetAsync("/Consumption")); Denied(await e.GetAsync("/Consumption/Export"));
+    await Forbidden(() => Consume(s => s.GetAsync(new(), default), employee.Id, AppRoles.Admin));
+    var usage = await Consume(s => s.GetAsync(new() { CategoryId = thCategory.Id }, default));
+    var (usageA, usageB) = (usage.Departments[0], usage.Departments[1]);
+    Assert(usage.Month == thisMonth && usage.Departments.Count == 2 && usageA.Id == thA.Id && usageB.Id == thB.Id
+        && usageA is { Value: 70, Previous: 60, Documents: 2 } && usageA.Trend.SequenceEqual([0m, 0m, 0m, 0m, 60m, 70m])
+        && usageB is { Value: 30, Previous: 0, Documents: 1 } && usageB.Trend.SequenceEqual([0m, 0m, 0m, 20m, 0m, 30m]) && usage.Total == 100 && usage.PreviousTotal == 60,
+        "Tiêu hao theo bộ phận sai: " + string.Join("; ", usage.Departments.Select(row => $"{row.Code} {row.Value}/{row.Previous}/{row.Documents} [{string.Join(",", row.Trend)}]")));
+    Assert(usage.Lines.Select(line => (line.DepartmentId, line.Code, line.Quantity, line.Value, line.PreviousQuantity, line.PreviousValue))
+        .SequenceEqual([(thA.Id, "TH-1", 5m, 50m, 4m, 40m), (thA.Id, "TH-2", 1m, 20m, 1m, 20m), (thB.Id, "TH-1", 3m, 30m, 0m, 0m)]), "Chi tiết vật tư theo bộ phận sai (phiếu hủy phải trừ ở tháng hủy).");
+    var stockIssued = (await Report(new() { From = thisMonth, To = DateOnly.FromDateTime(vnNow.DateTime), CategoryId = thCategory.Id })).Totals.Issued;
+    Assert(stockIssued == usage.Total, $"Tiêu hao ({usage.Total}) khác cột Xuất của báo cáo nhập–xuất–tồn ({stockIssued}).");
+    var previousUsage = await Consume(s => s.GetAsync(new() { CategoryId = thCategory.Id, Month = thisMonth.AddMonths(-1).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture) }, default));
+    var onlyB = await Consume(s => s.GetAsync(new() { CategoryId = thCategory.Id, DepartmentId = thB.Id }, default));
+    Assert(previousUsage.Total == 60 && previousUsage.PreviousTotal == 20 && onlyB.Departments.Single().Id == thB.Id && onlyB.Lines.All(line => line.DepartmentId == thB.Id) && onlyB.Total == 30,
+        "Chọn tháng trước hoặc lọc bộ phận sai.");
+    Pass("Tiêu hao theo bộ phận: chỉ Admin/Thủ kho; giá trị theo tháng xác nhận, phiếu hủy trừ ở tháng hủy; so với tháng trước; 6 tháng; khớp cột Xuất của báo cáo nhập–xuất–tồn; lọc tháng/bộ phận");
+
+    var usageQuery = $"categoryId={thCategory.Id}";
+    var usageHtml = WebUtility.HtmlDecode((await w.PageAsync("/Consumption?" + usageQuery)).Html);
+    Assert(usageHtml.Contains("Phân xưởng A") && usageHtml.Contains("Găng tay") && usageHtml.Contains("+10 (+16,7%)") && usageHtml.Contains($"/Consumption/Export?month={thisMonth:yyyy-MM}&categoryId={thCategory.Id}") && WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains("7.1. Tiêu hao theo bộ phận")
+        && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains("7.1. Tiêu hao theo bộ phận"), "Trang/menu tiêu hao sai.");
+    foreach (var bad in new[] { "month=2026-13", "month=1999-01", "month=abc" }) Assert((await w.GetAsync("/Consumption?" + bad)).StatusCode == HttpStatusCode.BadRequest, "Nhận tháng không hợp lệ: " + bad);
+    var usageSheet = await Xlsx(await w.GetAsync($"/Consumption/Export?{usageQuery}&month={thisMonth:yyyy-MM}"), $"tieu-hao-bo-phan-{thisMonth:yyyyMM}");
+    var sumRows = usageSheet.SkipWhile(row => row[0].Text != "TỔNG THEO BỘ PHẬN").ToList();
+    Assert(usageSheet.All(row => row.Count == 10) && usageSheet[1][0].Text == "Phân xưởng A" && usageSheet[1][1].Text == "TH-1" && Num(usageSheet[1][5], 5) && Num(usageSheet[1][6], 50) && Num(usageSheet[1][8], 40) && Num(usageSheet[1][9], 10)
+        && sumRows[1][0].Text == "Phân xưởng A" && Num(sumRows[1][2], 2) && Num(sumRows[1][6], 70) && Num(sumRows[1][8], 60) && Num(sumRows[1][9], 10)
+        && sumRows[3][0].Text == "Tổng cộng" && Num(sumRows[3][6], 100) && usageSheet.Any(row => row[0].Text == "6 THÁNG GẦN NHẤT (đ)" && row[6].Text == thisMonth.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture))
+        && usageSheet.Any(row => row[0].Text == "Phân xưởng B" && Num(row[4], 20) && Num(row[6], 30)), "Excel tiêu hao sai cột, số hoặc dòng tổng.");
+    Pass("Tiêu hao theo bộ phận: trang, menu đúng vai trò, từ chối tháng không hợp lệ; Excel có chi tiết, tổng theo bộ phận và 6 tháng (ô số)");
 
     await Db(async db =>
     {

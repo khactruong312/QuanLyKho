@@ -1,7 +1,6 @@
 @using System.Security.Claims
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
-    var manager = User.IsInRole("Admin") || User.IsInRole("ThuKho");
     var fullName = User.FindFirstValue("full_name") ?? User.Identity?.Name ?? "Người dùng";
     var roleLabel = User.IsInRole("Admin") ? "Quản trị viên" : User.IsInRole("ThuKho") ? "Thủ kho" : "Nhân viên";
     var initials = StringInfo.GetNextTextElement(string.IsNullOrWhiteSpace(fullName) ? "U" : fullName.Trim()).ToUpperInvariant();
@@ -20,7 +19,7 @@
     <div class="header-right-group">
         @if (signedIn)
         {
-            @if (manager) { <a asp-controller="Stocks" asp-action="Index" asp-route-lowOnly="true" class="btn-header-icon" title="Tra cứu vật tư dưới mức tối thiểu" aria-label="Tra cứu vật tư dưới mức tối thiểu"><span class="material-symbols-outlined" aria-hidden="true">notifications</span></a> }
+            @await Component.InvokeAsync("NotificationBell")
             <span class="header-divider" aria-hidden="true"></span>
             <div class="dropdown"><button type="button" class="btn-user-profile" id="userMenuBtn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mở menu tài khoản của @fullName"><span class="user-meta-info"><strong class="user-display-name">@fullName</strong><span class="user-role-badge">@roleLabel</span></span><span class="user-avatar-circle" aria-hidden="true"><span class="material-symbols-outlined">person</span></span></button>
                 <ul class="dropdown-menu dropdown-menu-end user-dropdown-menu" aria-labelledby="userMenuBtn"><li class="dropdown-header user-dropdown-identity"><span class="user-dropdown-name">@fullName</span><span class="user-role-badge">@roleLabel</span></li><li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><span class="material-symbols-outlined" aria-hidden="true">lock_reset</span> Đổi mật khẩu</a></li><li><a class="dropdown-item" asp-controller="Guide" asp-action="Index"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span> Hướng dẫn sử dụng</a></li><li><a class="dropdown-item" asp-controller="Home" asp-action="Privacy"><span class="material-symbols-outlined" aria-hidden="true">shield</span> Bảo mật thông tin</a></li><li><hr class="dropdown-divider" /></li><li><form asp-controller="Account" asp-action="Logout" method="post" data-confirm="Bạn muốn đăng xuất khỏi hệ thống?"><button type="submit" class="dropdown-item text-danger"><span class="material-symbols-outlined" aria-hidden="true">logout</span> Đăng xuất</button></form></li></ul>

@@ -75,6 +75,7 @@ internal static class MasterDataConfiguration
         user.Property(e => e.Id).HasMaxLength(128);
         user.Property(e => e.HoTen).HasMaxLength(200).IsRequired();
         user.Property(e => e.NgayTao).HasPrecision(3).HasDefaultValueSql("SYSUTCDATETIME()");
+        user.Property(e => e.ThongBaoDaXemLuc).HasPrecision(3);
         user.HasOne(e => e.BoPhan).WithMany().HasForeignKey(e => e.BoPhanId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<IdentityRole>().Property(e => e.Id).HasMaxLength(128);
         model.Entity<IdentityUserLogin<string>>().Property(e => e.LoginProvider).HasMaxLength(128);
