@@ -1,7 +1,7 @@
 @model TransferList
 @using QuanLyKhoKCN.Models.Entities
 @{ ViewData["Title"] = "Chuyển kho"; }
-<div class="page-heading"><div><span class="eyebrow">CHỨNG TỪ KHO</span><h1>@ViewData["Title"]</h1><p>Chuyển hàng giữa hai kho hoặc giữa hai vị trí trong cùng một kho. Tồn kho chỉ thay đổi khi xác nhận phiếu.</p></div><a asp-action="Create" class="btn btn-primary">+ Tạo phiếu chuyển</a></div>
+<div class="page-heading"><div><span class="eyebrow">CHỨNG TỪ KHO</span><h1>@ViewData["Title"]</h1><p>Chuyển hàng giữa hai kho hoặc giữa hai vị trí trong cùng một kho. Tồn kho chỉ thay đổi khi xác nhận phiếu.</p></div><div class="d-flex gap-2 flex-wrap"><a href="@(Url.Action("Export") + Context.Request.QueryString)" class="btn btn-outline-primary"><span class="material-symbols-outlined" aria-hidden="true">download</span> Xuất Excel</a><a asp-action="Create" class="btn btn-primary">+ Tạo phiếu chuyển</a></div></div>
 <section class="surface-card"><div class="table-toolbar"><form method="get" asp-action="Index" class="filter-form" role="search">
 <div class="filter-search"><label for="search" class="form-label">Mã phiếu</label><input id="search" name="search" value="@Model.Search" class="form-control" type="search" maxlength="200" /></div>
 <div class="filter-select"><label for="warehouseId" class="form-label">Kho đi hoặc kho đến</label><select id="warehouseId" name="warehouseId" class="form-select" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name", Model.WarehouseId))"><option value="">Tất cả kho</option></select></div>

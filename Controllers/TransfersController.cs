@@ -19,6 +19,25 @@ public sealed class TransfersController(TransferService service) : CatalogContro
         return View(await service.ListAsync(search, warehouseId, status, from, to, page, ct));
     }
 
+    /// <summary>Mọi dòng hàng của các phiếu chuyển khớp bộ lọc đang xem.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Export(string? search, int? warehouseId, TrangThaiChungTu? status, DateOnly? from, DateOnly? to, CancellationToken ct = default)
+    {
+        if (!ModelState.IsValid || (status.HasValue && !TransferDetails.Statuses.Contains(status.Value)) || (from.HasValue && to.HasValue && from > to))
+            return BadRequest("Bộ lọc/ngày không hợp lệ.");
+        var lines = await service.ExportAsync(search, warehouseId, status, from, to, ct);
+        if (lines is null) return TooManyRows();
+        string[] headers = ["Mã phiếu", "Ngày tạo", "Ngày xác nhận", "Trạng thái", "Kho đi", "Kho đến", "Mã sản phẩm", "Tên sản phẩm", "Đơn vị tính",
+            "Vị trí đi", "Vị trí đến", "Số lượng", "Giá vốn (đ)", "Giá trị (đ)"];
+        var rows = lines.Select(line =>
+        {
+            var priced = line.Status == TrangThaiChungTu.DaXacNhan;
+            return (IReadOnlyList<object?>)[line.Code, Time(line.CreatedAt), Time(line.ConfirmedAt), WarehouseLabels.Status(line.Status), line.FromWarehouse, line.ToWarehouse,
+                line.ProductCode, line.ProductName, line.Unit, line.FromLocation, line.ToLocation, line.Quantity, priced ? line.Price : null, priced ? line.Total : null];
+        });
+        return Excel("Chuyen kho", "chuyen-kho", headers, rows);
+    }
+
     [HttpGet]
     public async Task<IActionResult> Create(CancellationToken ct) => View("Edit", await service.EditorAsync(0, ct));
 

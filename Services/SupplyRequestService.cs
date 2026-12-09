@@ -21,14 +21,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
         var counts = await visible.GroupBy(row => row.Status).Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(row => row.Key, row => row.Count, ct);
 
-        var rows = visible;
-        var search = filter.Search = CatalogOperations.Clean(filter.Search);
-        if (search is not null) rows = rows.Where(row => row.Code.Contains(search) || row.Reason.Contains(search) || row.Requester.Contains(search));
-        if (!showAll) filter.DepartmentId = null;
-        if (filter.DepartmentId is { } department) rows = rows.Where(row => row.DepartmentId == department);
-        if (filter.Status is { } status) rows = rows.Where(row => row.Status == status);
-        if (filter.From is { } from) { var start = CatalogOperations.VietnamStart(from); rows = rows.Where(row => row.CreatedAt >= start); }
-        if (filter.To is { } to && to != DateOnly.MaxValue) { var end = CatalogOperations.VietnamStart(to.AddDays(1)); rows = rows.Where(row => row.CreatedAt < end); }
+        var rows = Filter(visible, filter, showAll);
         var results = await CatalogOperations.PageAsync(rows.OrderByDescending(row => row.Id), filter.Page, ct, 10);
         // Chỉ mở yêu cầu đang có trong trang kết quả, tránh khung chi tiết lệch với danh sách.
         var selected = results.Items.FirstOrDefault(row => row.Id == filter.Selected) ?? results.Items.FirstOrDefault();
@@ -38,6 +31,32 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
             Departments = showAll ? await DepartmentChoicesAsync(false, ct) : [],
             Selected = selected is null ? null : await DetailsAsync(selected.Id, ct)
         };
+    }
+
+    /// <summary>Mọi dòng vật tư của các yêu cầu khớp bộ lọc và người dùng được xem (yêu cầu mới nhất trước); null nếu quá nhiều dòng.</summary>
+    public async Task<IReadOnlyList<SupplyExportLine>?> ExportAsync(SupplyRequestFilter filter, CancellationToken ct)
+    {
+        var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+        var requests = Filter(Visible(actor), filter, SeesAll(actor));
+        var lines = from line in db.ChiTietYeuCaus.AsNoTracking()
+            join request in requests on line.YeuCauCapPhatId equals request.Id
+            orderby request.Id descending, line.Id
+            select new SupplyExportLine(request.Code, request.CreatedAt, request.Department, request.Requester, request.Warehouse, request.Reason, request.Status,
+                line.SanPham.MaSanPham, line.SanPham.TenSanPham, line.SanPham.DonViTinh.TenDonViTinh, line.SoLuongDeNghi, line.SoLuongDuyet, line.SoLuongDaCap);
+        return await CatalogOperations.ExportRowsAsync(lines, ct);
+    }
+
+    /// <summary>Bộ lọc chung của danh sách và tệp Excel. Người chỉ xem yêu cầu của mình thì không lọc theo bộ phận.</summary>
+    private static IQueryable<SupplyRequestRow> Filter(IQueryable<SupplyRequestRow> rows, SupplyRequestFilter filter, bool showAll)
+    {
+        var search = filter.Search = CatalogOperations.Clean(filter.Search);
+        if (search is not null) rows = rows.Where(row => row.Code.Contains(search) || row.Reason.Contains(search) || row.Requester.Contains(search));
+        if (!showAll) filter.DepartmentId = null;
+        if (filter.DepartmentId is { } department) rows = rows.Where(row => row.DepartmentId == department);
+        if (filter.Status is { } status) rows = rows.Where(row => row.Status == status);
+        if (filter.From is { } from) { var start = CatalogOperations.VietnamStart(from); rows = rows.Where(row => row.CreatedAt >= start); }
+        if (filter.To is { } to && to != DateOnly.MaxValue) { var end = CatalogOperations.VietnamStart(to.AddDays(1)); rows = rows.Where(row => row.CreatedAt < end); }
+        return rows;
     }
 
     public async Task PopulateAsync(SupplyRequestCreate model, CancellationToken ct)

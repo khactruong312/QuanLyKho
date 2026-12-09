@@ -130,3 +130,8 @@ public sealed class StockDetails
     public StockRow Product { get; init; } = new();
     public IReadOnlyList<StockPositionRow> Positions { get; init; } = [];
 }
+/// <summary>Một dòng hàng khi xuất Excel danh sách phiếu nhập/xuất (mỗi dòng hàng một dòng Excel).</summary>
+public sealed record WarehouseExportLine(string Code, DateTimeOffset CreatedAt, DateTimeOffset? ConfirmedAt, string Warehouse, string Partner, string? Request,
+    TrangThaiChungTu Status, string ProductCode, string ProductName, string Unit, string Location, decimal Quantity, decimal Price, decimal Total);
+/// <summary>Tồn kho để xuất Excel; Rows null khi vượt giới hạn số dòng.</summary>
+public sealed record StockExport(IReadOnlyList<StockRow>? Rows, string? Warehouse, string? Location);

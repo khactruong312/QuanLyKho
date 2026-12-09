@@ -73,3 +73,6 @@ public sealed class TransferDetails
     /// <summary>Phiếu chuyển chỉ có nháp, đã xác nhận và đã hủy (nháp).</summary>
     public static readonly TrangThaiChungTu[] Statuses = [TrangThaiChungTu.Nhap, TrangThaiChungTu.DaXacNhan, TrangThaiChungTu.DaHuy];
 }
+/// <summary>Một dòng hàng khi xuất Excel danh sách phiếu chuyển kho.</summary>
+public sealed record TransferExportLine(string Code, DateTimeOffset CreatedAt, DateTimeOffset? ConfirmedAt, string FromWarehouse, string ToWarehouse,
+    TrangThaiChungTu Status, string ProductCode, string ProductName, string Unit, string FromLocation, string ToLocation, decimal Quantity, decimal Price, decimal Total);

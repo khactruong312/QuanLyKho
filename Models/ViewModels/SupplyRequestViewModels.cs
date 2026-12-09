@@ -134,3 +134,6 @@ public sealed class SupplyRequestDetails
     /// <summary>Admin đang xem yêu cầu do chính mình tạo nên không được tự duyệt.</summary>
     public bool OwnPendingForAdmin { get; init; }
 }
+/// <summary>Một dòng vật tư khi xuất Excel danh sách yêu cầu cấp phát.</summary>
+public sealed record SupplyExportLine(string Code, DateTimeOffset CreatedAt, string Department, string Requester, string Warehouse, string Reason,
+    TrangThaiYeuCau Status, string ProductCode, string ProductName, string Unit, decimal Requested, decimal Approved, decimal Issued);

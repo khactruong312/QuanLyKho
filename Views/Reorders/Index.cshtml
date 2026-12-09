@@ -1,0 +1,51 @@
+@model ReorderList
+@{
+    ViewData["Title"] = "Cần đặt hàng";
+    var filter = Model.Filter;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Number(decimal value) => value.ToString("#,##0.###", vi);
+    string Money(decimal value) => value.ToString("#,##0.####", vi);
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><span class="eyebrow">SỐ LIỆU HIỆN TẠI</span><h1>Cần đặt hàng</h1><p>Hàng sắp hết so với mức đặt hàng của từng sản phẩm, kèm số gợi ý mua thêm và nhà cung cấp.</p></div>
+<a href="@(Url.Action("Export") + Context.Request.QueryString)" class="btn btn-outline-primary"><span class="material-symbols-outlined" aria-hidden="true">download</span> Xuất Excel</a></div>
+
+<section class="supply-cards" aria-label="Tổng hợp">
+    <div class="supply-card supply-pending"><span class="supply-card-label">Mặt hàng cần đặt</span><span class="supply-card-value">@Model.Results.TotalCount <small>mặt hàng</small></span></div>
+    <div class="supply-card supply-approved"><span class="supply-card-label">Tiền ước tính</span><span class="supply-card-value">@Money(Model.EstimatedTotal) <small>₫</small></span></div>
+    <div class="supply-card supply-cancelled"><span class="supply-card-label">Chưa có giá</span><span class="supply-card-value">@Model.MissingPrice <small>mặt hàng</small></span><span class="supply-card-note">Không tính vào tiền ước tính</span></div>
+    <div class="supply-card supply-issuing"><span class="supply-card-label">Chưa có nhà cung cấp</span><span class="supply-card-value">@Model.MissingSupplier <small>mặt hàng</small></span></div>
+</section>
+
+<section class="surface-card"><div class="table-toolbar"><form method="get" asp-action="Index" class="filter-form" role="search">
+<div class="filter-search"><label for="search" class="form-label">Mã / Tên / Barcode</label><input id="search" name="search" value="@filter.Search" type="search" maxlength="200" class="form-control" /></div>
+<div class="filter-select"><label for="categoryId" class="form-label">Danh mục</label><select id="categoryId" name="categoryId" asp-items="@(new SelectList(Model.Categories, "Id", "Name", filter.CategoryId))" class="form-select"><option value="">Tất cả danh mục</option></select></div>
+<div class="filter-select"><label for="supplierId" class="form-label">Nhà cung cấp</label><select id="supplierId" name="supplierId" asp-items="@(new SelectList(Model.Suppliers, "Id", "Name", filter.SupplierId))" class="form-select"><option value="">Tất cả nhà cung cấp</option></select></div>
+<button class="btn btn-primary" type="submit">Lọc</button><a asp-action="Index" class="btn btn-light">Đặt lại</a></form>
+<p class="small text-muted mt-3 mb-0"><strong>Dự kiến còn</strong> = Tồn hiện tại − Số đã duyệt cấp nhưng chưa xuất + Số trên phiếu nhập nháp. Hàng hiện ở đây khi Dự kiến còn ≤ Điểm đặt hàng lại, hoặc thấp hơn Tồn kho tối thiểu. <strong>Gợi ý đặt thêm</strong> đưa Dự kiến còn lên Tồn kho tối đa; sản phẩm chưa có Tồn kho tối đa thì chỉ lên mức đặt hàng. Các mức này sửa ở trang sản phẩm.</p></div>
+@if (Model.Results.Items.Count == 0)
+{
+    <div class="empty-state"><h2>Không có hàng cần đặt</h2><p>Mọi sản phẩm còn trên mức đặt hàng. Sản phẩm chưa đặt Tồn kho tối thiểu hoặc Điểm đặt hàng lại sẽ không được kiểm tra.</p></div>
+}
+else
+{
+    <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Sản phẩm</th><th class="text-end">Tồn hiện tại</th><th class="text-end">Chờ xuất / Đang nhập</th><th class="text-end">Dự kiến còn</th><th class="text-end">Mức đặt hàng</th><th class="text-end">Gợi ý đặt thêm</th><th>Nhà cung cấp</th><th class="text-end">Ước tính (₫)</th><th></th></tr></thead><tbody>
+    @foreach (var row in Model.Results.Items)
+    {
+        <tr>
+            <td><a asp-controller="Products" asp-action="Details" asp-route-id="@row.ProductId"><strong>@row.Name</strong></a><small class="table-subtext">@row.Code · @row.Category</small></td>
+            <td class="text-end">@Number(row.Stock) <small>@row.Unit</small></td>
+            <td class="text-end">−@Number(row.Reserved) / +@Number(row.Incoming)</td>
+            <td class="text-end quantity-warning"><strong>@Number(row.Projected)</strong></td>
+            <td class="text-end">@Number(row.Threshold)<small class="table-subtext">@(row.NoMaximum ? "Chưa có tồn kho tối đa" : "Tối đa " + Number(row.Maximum!.Value))</small></td>
+            <td class="text-end"><strong>@(row.Suggested > 0 ? Number(row.Suggested) : "—")</strong> <small>@row.Unit</small></td>
+            <td>@(row.Supplier ?? "Chưa có")<small class="table-subtext">@row.SupplierSource</small></td>
+            <td class="text-end">@(row.EstimatedCost is { } cost ? Money(cost) : "Chưa có giá")<small class="table-subtext">@(row.Price is { } price ? Money(price) + " / " + row.Unit : null)</small></td>
+            <td><a asp-controller="Receipts" asp-action="Create" asp-route-productId="@row.ProductId" class="btn btn-light btn-sm">Lập phiếu nhập</a></td>
+        </tr>
+    }
+    </tbody></table></div>
+}
+<partial name="_CatalogPagination" model="new PaginationViewModel(Model.Results.Page, Model.Results.TotalPages, Model.Results.TotalCount)" /></section>
+</div>

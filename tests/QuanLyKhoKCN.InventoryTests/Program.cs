@@ -1750,6 +1750,112 @@ try
     Assert(sidebar.Contains("4.1. Chuyển kho") && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains("4.1. Chuyển kho"), "Menu chuyển kho hiện sai vai trò.");
     Pass("Chuyển kho: danh sách lọc theo kho/trạng thái, bản in, nhật ký có liên kết; menu chỉ cho Admin/Thủ kho; phiếu nháp chặn ngừng sử dụng sản phẩm");
 
+    // ----- Xuất Excel các danh sách và trang Cần đặt hàng. Dùng kho/sản phẩm riêng (mã DHX-) để không phụ thuộc các phần trên. -----
+    var dhCategory = new DanhMuc { MaDanhMuc = "DHX1", TenDanhMuc = "Đặt hàng thử" }; var dhCategory2 = new DanhMuc { MaDanhMuc = "DHX2", TenDanhMuc = "Đặt hàng thử 2" };
+    var dhUnit = new DonViTinh { MaDonViTinh = "DHXDV", TenDonViTinh = "Thùng" };
+    var dhKho = new Kho { MaKho = "DHX", TenKho = "Kho đặt hàng thử" }; var dhShelf = new ViTriKho { MaViTri = "DX1", TenViTri = "Kệ DX1", Kho = dhKho };
+    var dhSupplier = new NhaCungCap { MaNhaCungCap = "NCC-DHX1", TenNhaCungCap = "Nhà cung cấp ưu tiên thử" }; var dhSupplier2 = new NhaCungCap { MaNhaCungCap = "NCC-DHX2", TenNhaCungCap = "Nhà cung cấp lần trước thử" };
+    SanPham DhProduct(string code, decimal minimum, decimal? point = null, decimal? maximum = null, NhaCungCap? preferred = null, decimal price = 0, DanhMuc? group = null, bool active = true)
+        => new() { MaSanPham = code, TenSanPham = "Vật tư " + code, DanhMuc = group ?? dhCategory, DonViTinh = dhUnit, TonKhoToiThieu = minimum, DiemDatHangLai = point, TonKhoToiDa = maximum, NhaCungCap = preferred, GiaNhap = price, DangHoatDong = active };
+    // A: đủ dữ liệu, gợi ý lên tồn tối đa. B: chưa nhập lần nào, dùng giá tham khảo. C: còn trên mức đặt hàng. D: không đặt mức nào. E: ngừng sử dụng.
+    // F: lấy nhà cung cấp/giá của lần nhập gần nhất. G: chỉ để thử xuất kho. H: chưa có giá, chưa có nhà cung cấp.
+    var dhA = DhProduct("DHX-A", 10, 20, 50, dhSupplier); var dhB = DhProduct("DHX-B", 5, price: 120, group: dhCategory2); var dhC = DhProduct("DHX-C", 5, 8, 30);
+    var dhD = DhProduct("DHX-D", 0); var dhE = DhProduct("DHX-E", 10, active: false); var dhF = DhProduct("DHX-F", 4); var dhG = DhProduct("DHX-G", 0); var dhH = DhProduct("DHX-H", 3);
+    await Db(async db => { db.AddRange(dhCategory, dhCategory2, dhUnit, dhKho, dhShelf, dhSupplier, dhSupplier2, dhA, dhB, dhC, dhD, dhE, dhF, dhG, dhH); await db.SaveChangesAsync(); });
+    async Task<int> DhDocument(Kind kind, SanPham product, decimal quantity, decimal price = 0, NhaCungCap? partner = null, bool confirm = true)
+    {
+        var id = await Save(kind, new WarehouseDocumentEdit { WarehouseId = dhKho.Id, PartnerId = kind == Kind.Receipt ? (partner ?? dhSupplier2).Id : department.Id,
+            Lines = [new() { ProductId = product.Id, LocationId = dhShelf.Id, Quantity = quantity, Price = price }] });
+        if (confirm) await Confirm(kind, id);
+        return id;
+    }
+    async Task<T> Reorder<T>(Func<ReorderService, Task<T>> action, string? userId = null, string role = AppRoles.ThuKho)
+    {
+        await using var scope = host!.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? keeperId, role);
+        return await action(scope.ServiceProvider.GetRequiredService<ReorderService>());
+    }
+    async Task<List<List<(string? Text, bool Number)>>> Xlsx(HttpResponseMessage response, string file)
+    {
+        Assert(response.StatusCode == HttpStatusCode.OK && response.Content.Headers.ContentType?.MediaType == SimpleXlsx.ContentType
+            && response.Content.Headers.ContentDisposition?.FileName?.Contains(file) == true, "Không tải được Excel " + file + ": " + (int)response.StatusCode);
+        using var zip = new System.IO.Compression.ZipArchive(await response.Content.ReadAsStreamAsync());
+        using var reader = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+        var sheet = System.Xml.Linq.XDocument.Parse(await reader.ReadToEndAsync());
+        Assert(!sheet.Descendants().Any(node => node.Name.LocalName == "f"), "Excel " + file + " có công thức.");
+        return sheet.Descendants().Where(node => node.Name.LocalName == "row")
+            .Select(row => row.Elements().Select(cell => cell.Attribute("t") is null ? (cell.Elements().FirstOrDefault()?.Value, cell.HasElements) : ((string?)cell.Value, false)).ToList()).ToList();
+    }
+    static bool Num((string? Text, bool Number) cell, decimal value) => cell.Number && decimal.Parse(cell.Text!, System.Globalization.CultureInfo.InvariantCulture) == value;
+
+    await DhDocument(Kind.Receipt, dhA, 15, 300);
+    var dhIncoming = await DhDocument(Kind.Receipt, dhA, 4, 999, dhSupplier, confirm: false);
+    await DhDocument(Kind.Receipt, dhC, 9, 100);
+    await DhDocument(Kind.Receipt, dhF, 1, 50, dhSupplier);
+    await DhDocument(Kind.Receipt, dhF, 1, 70, dhSupplier2);
+    await DhDocument(Kind.Receipt, dhG, 5, 40);
+    var dhIssue = await DhDocument(Kind.Issue, dhG, 2);
+    var dhIssueDraft = await DhDocument(Kind.Issue, dhC, 1, confirm: false);
+    var dhApproved = await ApprovedRequest(dhA.Id, 3);
+    var dhPending = await CreateRequest(employee.Id, AppRoles.NhanVien, (dhA.Id, 100));
+
+    Assert(Redirect(await anonymous.GetAsync("/Reorders")), "Khách vào được trang Cần đặt hàng.");
+    foreach (var path in new[] { "/Reorders", "/Reorders/Export", "/Stocks/Export", "/Receipts/Export", "/Issues/Export", "/Transfers/Export" }) Denied(await e.GetAsync(path));
+    await Forbidden(() => Reorder(s => s.ListAsync(new(), default), employee.Id, AppRoles.Admin));
+    var dhList = await Reorder(s => s.ListAsync(new() { Search = "DHX-" }, default));
+    var dhRows = dhList.Results.Items;
+    Assert(dhRows.Select(row => row.Code).SequenceEqual(["DHX-B", "DHX-H", "DHX-F", "DHX-A"]) && dhList.Results.TotalCount == 4, "Chọn sai hàng cần đặt hoặc sai thứ tự: " + string.Join(", ", dhRows.Select(row => row.Code)));
+    var rowA = dhRows.Single(row => row.Code == "DHX-A"); var rowB = dhRows.Single(row => row.Code == "DHX-B"); var rowF = dhRows.Single(row => row.Code == "DHX-F"); var rowH = dhRows.Single(row => row.Code == "DHX-H");
+    Assert(rowA is { Stock: 15, Reserved: 3, Incoming: 4, Projected: 16, Threshold: 20, Suggested: 34, NoMaximum: false, Price: 300, EstimatedCost: 10200, Supplier: "Nhà cung cấp ưu tiên thử", SupplierSource: "Nhà cung cấp ưu tiên", PriceSource: "Giá lần nhập gần nhất" }
+        && rowA.SupplierId == dhSupplier.Id, "Tính sai dòng có tồn, chờ xuất, đang nhập và tồn tối đa.");
+    Assert(rowB is { Stock: 0, Projected: 0, Threshold: 5, Suggested: 5, NoMaximum: true, Price: 120, EstimatedCost: 600, Supplier: null, PriceSource: "Giá tham khảo của sản phẩm" }
+        && rowF is { Projected: 2, Suggested: 2, Price: 70, EstimatedCost: 140, Supplier: "Nhà cung cấp lần trước thử", SupplierSource: "Lần nhập gần nhất" } && rowF.LastReceiptAt != null
+        && rowH is { Suggested: 3, Price: null, EstimatedCost: null, Supplier: null }, "Sai gợi ý khi chưa có tồn tối đa, sai nguồn giá/nhà cung cấp.");
+    Assert(dhList.EstimatedTotal == 10940 && dhList.MissingPrice == 1 && dhList.MissingSupplier == 2, "Tổng tiền ước tính hoặc số mặt hàng thiếu giá/nhà cung cấp sai.");
+    Assert((await Reorder(s => s.ListAsync(new() { Search = "DHX-", CategoryId = dhCategory2.Id }, default))).Results.Items.Select(row => row.Code).SequenceEqual(["DHX-B"])
+        && (await Reorder(s => s.ListAsync(new() { Search = "DHX-", SupplierId = dhSupplier.Id }, default))).Results.Items.Select(row => row.Code).SequenceEqual(["DHX-A"])
+        && (await Reorder(s => s.ListAsync(new() { Search = "DHX-", SupplierId = dhSupplier2.Id }, default))).Results.Items.Select(row => row.Code).SequenceEqual(["DHX-F"]), "Lọc theo danh mục/nhà cung cấp sai.");
+    var dhPage = WebUtility.HtmlDecode((await w.PageAsync("/Reorders?search=DHX-")).Html);
+    Assert(new[] { "DHX-A", "DHX-B", "DHX-F", "DHX-H", "Chưa có giá", "Lập phiếu nhập", $"/Receipts/Create?productId={dhA.Id}", "/Reorders/Export?search=DHX-" }.All(dhPage.Contains)
+        && !dhPage.Contains("DHX-C") && !dhPage.Contains("DHX-E") && (await a.GetAsync("/Reorders")).StatusCode == HttpStatusCode.OK
+        && (await w.GetAsync($"/Receipts/Create?productId={dhA.Id}")).StatusCode == HttpStatusCode.OK, "Trang Cần đặt hàng sai hoặc thiếu nút.");
+    Assert(WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains("5.3. Cần đặt hàng") && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains("5.3. Cần đặt hàng"), "Menu Cần đặt hàng hiện sai vai trò.");
+    var dhSheet = await Xlsx(await w.GetAsync("/Reorders/Export?search=DHX-"), "can-dat-hang");
+    var sheetA = dhSheet.Single(row => row[0].Text == "DHX-A");
+    Assert(dhSheet.Count == 8 && dhSheet.All(row => row.Count == 17) && dhSheet[1][0].Text == "DHX-B" && dhSheet[2][14].Text is null && dhSheet[2][16].Text is null
+        && Num(sheetA[4], 15) && Num(sheetA[5], 3) && Num(sheetA[6], 4) && Num(sheetA[7], 16) && Num(sheetA[11], 34) && sheetA[12].Text == "Nhà cung cấp ưu tiên thử" && Num(sheetA[14], 300) && Num(sheetA[16], 10200)
+        && dhSheet[6][0].Text == "Tổng tiền ước tính (đ)" && Num(dhSheet[6][16], 10940) && dhSheet[7][0].Text == "Cách tính", "Excel Cần đặt hàng sai cột, số hoặc dòng tổng.");
+    Pass("Cần đặt hàng: chỉ Admin/Thủ kho; tính dự kiến còn (trừ chờ xuất, cộng phiếu nhập nháp); gợi ý lên tồn tối đa; nguồn giá/nhà cung cấp; lọc; menu; Excel có dòng tổng");
+
+    var stockSheet = await Xlsx(await w.GetAsync($"/Stocks/Export?search=DHX-&warehouseId={dhKho.Id}"), "ton-kho");
+    var stockA = stockSheet.Single(row => row[0].Text == "DHX-A");
+    Assert(stockSheet.All(row => row.Count == 9) && stockSheet[0][5].Text == "Tồn thực" && Num(stockA[5], 15) && Num(stockA[7], 4500)
+        && stockSheet.Any(row => row[0].Text == "Phạm vi tồn" && row[1].Text?.Contains("Kho đặt hàng thử") == true) && stockSheet[^1][0].Text == "Tổng giá trị tồn (đ)" && stockSheet[^1][7].Number, "Excel tồn kho sai.");
+    var receiptSheet = await Xlsx(await w.GetAsync($"/Receipts/Export?warehouseId={dhKho.Id}"), "phieu-nhap");
+    var incomingCode = await Query(db => db.PhieuNhaps.Where(row => row.Id == dhIncoming).Select(row => row.MaPhieuNhap).SingleAsync());
+    var incomingRow = receiptSheet.Single(row => row[0].Text == incomingCode);
+    Assert(receiptSheet.Count == 7 && receiptSheet.All(row => row.Count == 13) && incomingRow[2].Text is null && Num(incomingRow[10], 4) && Num(incomingRow[11], 999)
+        && (await Xlsx(await w.GetAsync($"/Receipts/Export?warehouseId={dhKho.Id}&status=1"), "phieu-nhap")).Count == 6, "Excel phiếu nhập sai bộ lọc hoặc cột.");
+    var issueSheet = await Xlsx(await w.GetAsync($"/Issues/Export?warehouseId={dhKho.Id}"), "phieu-xuat");
+    var issueCodes = await Query(db => db.PhieuXuats.Where(row => row.Id == dhIssue || row.Id == dhIssueDraft).ToDictionaryAsync(row => row.Id, row => row.MaPhieuXuat));
+    var postedIssue = issueSheet.Single(row => row[0].Text == issueCodes[dhIssue]); var draftIssue = issueSheet.Single(row => row[0].Text == issueCodes[dhIssueDraft]);
+    Assert(issueSheet.Count == 3 && issueSheet.All(row => row.Count == 14) && issueSheet[0][6].Text == "Yêu cầu cấp phát" && Num(postedIssue[11], 2) && Num(postedIssue[12], 40) && Num(postedIssue[13], 80)
+        && Num(draftIssue[11], 1) && draftIssue[12].Text is null && draftIssue[13].Text is null, "Excel phiếu xuất sai giá (phiếu nháp phải để trống) hoặc sai cột.");
+    var transferSheet = await Xlsx(await w.GetAsync($"/Transfers/Export?warehouseId={ckTo.Id}&status=1"), "chuyen-kho");
+    Assert(transferSheet.Count == 3 && transferSheet.All(row => row.Count == 14) && transferSheet.Skip(1).All(row => row[0].Text == moveDoc.MaPhieuChuyen && Num(row[12], 120))
+        && transferSheet.Skip(1).Select(row => decimal.Parse(row[11].Text!, System.Globalization.CultureInfo.InvariantCulture)).Order().SequenceEqual([1.5m, 4m]), "Excel chuyển kho sai.");
+    var ownCodes = await Query(db => db.YeuCauCapPhats.Where(row => row.NguoiYeuCauId == employee.Id).Select(row => row.MaYeuCau).ToListAsync());
+    var employeeSheet = await Xlsx(await e.GetAsync("/SupplyRequests/Export"), "yeu-cau-cap-phat");
+    Assert(employeeSheet.Count > 1 && employeeSheet.All(row => row.Count == 14) && employeeSheet.Skip(1).Select(row => row[0].Text!).ToHashSet().SetEquals(ownCodes), "Nhân viên xuất được yêu cầu của người khác hoặc thiếu yêu cầu của mình.");
+    var requestCodes = await Query(db => db.YeuCauCapPhats.Where(row => row.Id == dhApproved || row.Id == dhPending).ToDictionaryAsync(row => row.Id, row => row.MaYeuCau));
+    var approvedSheet = await Xlsx(await a.GetAsync("/SupplyRequests/Export?search=" + requestCodes[dhApproved]), "yeu-cau-cap-phat");
+    var pendingSheet = await Xlsx(await a.GetAsync("/SupplyRequests/Export?search=" + requestCodes[dhPending]), "yeu-cau-cap-phat");
+    Assert(approvedSheet.Count == 2 && Num(approvedSheet[1][11], 3) && Num(approvedSheet[1][12], 0) && Num(approvedSheet[1][13], 3) && pendingSheet.Count == 2 && pendingSheet[1][13].Text is null, "Excel yêu cầu cấp phát sai số còn phải cấp.");
+    var receiptList = WebUtility.HtmlDecode((await w.PageAsync($"/Receipts?warehouseId={dhKho.Id}")).Html);
+    Assert(receiptList.Contains($"/Receipts/Export?warehouseId={dhKho.Id}") && WebUtility.HtmlDecode((await e.PageAsync("/SupplyRequests")).Html).Contains("/SupplyRequests/Export"), "Thiếu nút Xuất Excel hoặc nút không giữ bộ lọc.");
+    foreach (var path in new[] { "/Stocks", "/Issues", "/Transfers" }) Assert(WebUtility.HtmlDecode((await w.PageAsync(path)).Html).Contains(path + "/Export"), "Thiếu nút Xuất Excel ở " + path);
+    Pass("Xuất Excel: tồn kho, phiếu nhập, phiếu xuất, chuyển kho, yêu cầu cấp phát theo đúng bộ lọc và quyền; số là ô số; phiếu xuất nháp để trống giá; nhân viên chỉ xuất yêu cầu của mình");
+
     await Db(async db =>
     {
         foreach (var stock in await db.TonKhos.AsNoTracking().ToListAsync())

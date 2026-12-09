@@ -22,15 +22,32 @@ public sealed class TransferService(ApplicationDbContext db, CatalogOperations o
     public async Task<TransferList> ListAsync(string? search, int? warehouseId, TrangThaiChungTu? status, DateOnly? from, DateOnly? to, int page, CancellationToken ct)
     {
         await operations.DemandAsync(Policy, ct);
-        var rows = Rows();
         search = CatalogOperations.Clean(search);
+        var rows = Filter(Rows(), search, warehouseId, status, from, to);
+        return new() { Search = search, WarehouseId = warehouseId, Status = status, From = from, To = to,
+            Warehouses = await WarehouseChoicesAsync(ct), Results = await CatalogOperations.PageAsync(rows.OrderByDescending(row => row.Id), page, ct) };
+    }
+
+    /// <summary>Mọi dòng hàng của các phiếu chuyển khớp bộ lọc danh sách (phiếu mới nhất trước); null nếu quá nhiều dòng.</summary>
+    public async Task<IReadOnlyList<TransferExportLine>?> ExportAsync(string? search, int? warehouseId, TrangThaiChungTu? status, DateOnly? from, DateOnly? to, CancellationToken ct)
+    {
+        await operations.DemandAsync(Policy, ct);
+        var ids = Filter(Rows(), CatalogOperations.Clean(search), warehouseId, status, from, to).Select(row => row.Id);
+        return await CatalogOperations.ExportRowsAsync(db.ChiTietPhieuChuyens.AsNoTracking().Where(line => ids.Contains(line.PhieuChuyenKhoId))
+            .OrderByDescending(line => line.PhieuChuyenKhoId).ThenBy(line => line.Id)
+            .Select(line => new TransferExportLine(line.PhieuChuyenKho.MaPhieuChuyen, line.PhieuChuyenKho.NgayTao, line.PhieuChuyenKho.NgayXacNhan,
+                line.PhieuChuyenKho.KhoDi.TenKho, line.PhieuChuyenKho.KhoDen.TenKho, line.PhieuChuyenKho.TrangThai, line.SanPham.MaSanPham, line.SanPham.TenSanPham,
+                line.SanPham.DonViTinh.TenDonViTinh, line.ViTriDi.TenViTri, line.ViTriDen.TenViTri, line.SoLuong, line.DonGia, line.ThanhTien)), ct);
+    }
+
+    private static IQueryable<TransferRow> Filter(IQueryable<TransferRow> rows, string? search, int? warehouseId, TrangThaiChungTu? status, DateOnly? from, DateOnly? to)
+    {
         if (search is not null) rows = rows.Where(row => row.Code.Contains(search));
         if (warehouseId.HasValue) rows = rows.Where(row => row.FromWarehouseId == warehouseId || row.ToWarehouseId == warehouseId);
         if (status.HasValue) rows = rows.Where(row => row.Status == status);
         if (from.HasValue) { var start = CatalogOperations.VietnamStart(from.Value); rows = rows.Where(row => row.CreatedAt >= start); }
         if (to.HasValue && to != DateOnly.MaxValue) { var end = CatalogOperations.VietnamStart(to.Value.AddDays(1)); rows = rows.Where(row => row.CreatedAt < end); }
-        return new() { Search = search, WarehouseId = warehouseId, Status = status, From = from, To = to,
-            Warehouses = await WarehouseChoicesAsync(ct), Results = await CatalogOperations.PageAsync(rows.OrderByDescending(row => row.Id), page, ct) };
+        return rows;
     }
 
     /// <summary>Form phiếu mới (id = 0) hoặc phiếu nháp cần sửa; null nếu không có hoặc không còn là nháp.</summary>

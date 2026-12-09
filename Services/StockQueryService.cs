@@ -11,15 +11,28 @@ public sealed class StockQueryService(ApplicationDbContext db, CatalogOperations
     {
         await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
         search = CatalogOperations.Clean(search);
-        var rows = Rows(warehouseId, locationId);
-        if (search is not null) rows = rows.Where(row => row.Code.Contains(search) || row.Name.Contains(search)
-            || (row.Barcode != null && row.Barcode.Contains(search)));
-        if (lowOnly) rows = rows.Where(row => row.Active && row.Quantity < row.Minimum);
+        var rows = Filter(Rows(warehouseId, locationId), search, lowOnly);
         return new() { Search = search, WarehouseId = warehouseId, LocationId = locationId, LowOnly = lowOnly,
             Warehouses = await db.Khos.AsNoTracking().OrderBy(row => row.MaKho).Select(row => new ChoiceItem(row.Id, row.TenKho)).ToListAsync(ct),
             Locations = await db.ViTriKhos.AsNoTracking().OrderBy(row => row.KhoId).ThenBy(row => row.MaViTri)
                 .Select(row => new WarehouseLocationChoice(row.Id, row.KhoId, row.Kho.MaKho + " / " + row.MaViTri)).ToListAsync(ct),
             Results = await CatalogOperations.PageAsync(rows.OrderByDescending(row => row.Barcode != null && row.Barcode == search).ThenBy(row => row.Code), page, ct) };
+    }
+    /// <summary>Mọi sản phẩm theo đúng bộ lọc của trang Tồn kho (không phân trang), để xuất Excel.</summary>
+    public async Task<StockExport> ExportAsync(string? search, int? warehouseId, int? locationId, bool lowOnly, CancellationToken ct)
+    {
+        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        search = CatalogOperations.Clean(search);
+        var rows = await CatalogOperations.ExportRowsAsync(Filter(Rows(warehouseId, locationId), search, lowOnly).OrderBy(row => row.Code), ct);
+        var warehouse = warehouseId is { } kho ? await db.Khos.AsNoTracking().Where(row => row.Id == kho).Select(row => row.TenKho).SingleOrDefaultAsync(ct) : null;
+        var location = locationId is { } shelf ? await db.ViTriKhos.AsNoTracking().Where(row => row.Id == shelf).Select(row => row.Kho.MaKho + " / " + row.MaViTri).SingleOrDefaultAsync(ct) : null;
+        return new(rows, warehouse, location);
+    }
+    private static IQueryable<StockRow> Filter(IQueryable<StockRow> rows, string? search, bool lowOnly)
+    {
+        if (search is not null) rows = rows.Where(row => row.Code.Contains(search) || row.Name.Contains(search)
+            || (row.Barcode != null && row.Barcode.Contains(search)));
+        return lowOnly ? rows.Where(row => row.Active && row.Quantity < row.Minimum) : rows;
     }
     public async Task<StockDetails?> DetailsAsync(int productId, CancellationToken ct)
     {

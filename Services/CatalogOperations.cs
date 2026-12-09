@@ -202,6 +202,16 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
     }
 
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    /// <summary>Số dòng tối đa của một tệp Excel xuất từ danh sách; nhiều hơn thì người dùng phải lọc bớt.</summary>
+    public const int MaxExportRows = 20_000;
+
+    /// <summary>Đọc tối đa <see cref="MaxExportRows"/> dòng; null nếu kết quả nhiều hơn.</summary>
+    public static async Task<IReadOnlyList<T>?> ExportRowsAsync<T>(IQueryable<T> query, CancellationToken cancellationToken)
+    {
+        var rows = await query.Take(MaxExportRows + 1).ToListAsync(cancellationToken);
+        return rows.Count > MaxExportRows ? null : rows;
+    }
+
     public static async Task<PageResult<T>> PageAsync<T>(IQueryable<T> query, int page, CancellationToken cancellationToken, int pageSize = 20)
     {
         var count = await query.CountAsync(cancellationToken);

@@ -119,7 +119,7 @@
         break;
 
     case "theo-doi-yeu-cau":
-        <p>Mở <b>9. Yêu cầu cấp phát</b>: danh sách chỉ có yêu cầu của bạn. Bấm vào một yêu cầu để xem <b>Tiến trình xử lý</b>, số được duyệt và số đã cấp. Một yêu cầu thường đi qua các bước:</p>
+        <p>Mở <b>9. Yêu cầu cấp phát</b>: danh sách chỉ có yêu cầu của bạn. Bấm vào một yêu cầu để xem <b>Tiến trình xử lý</b>, số được duyệt và số đã cấp. Bấm <b>Xuất Excel</b> để lưu danh sách đang lọc ra tệp. Một yêu cầu thường đi qua các bước:</p>
         RequestFlow();
         <dl class="guide-states">
             <div><dt>@Request(TrangThaiYeuCau.ChoDuyet)</dt><dd>Quản trị viên chưa xử lý. Bạn còn hủy được.</dd></div>
@@ -211,6 +211,22 @@
         <p>Chọn <b>Sản phẩm</b>, khoảng ngày, bấm <b>Xem thẻ kho</b>. Bấm <b>Xuất Excel</b> để lưu ra tệp.</p>
         break;
 
+    case "dat-hang":
+        await Where("Reorders", "5.3. Cần đặt hàng");
+        <p>Trang này liệt kê sản phẩm sắp hết, gợi ý số cần mua thêm và nhà cung cấp. Chỉ sản phẩm có <b>Tồn kho tối thiểu</b> hoặc <b>Điểm đặt hàng lại</b> mới được kiểm tra.</p>
+        <ul class="guide-list">
+            <li><b>Dự kiến còn</b> = tồn hiện tại, trừ số đã duyệt cấp phát mà chưa xuất, cộng số đang nằm trên phiếu nhập nháp.</li>
+            <li>Sản phẩm hiện ra khi <b>Dự kiến còn</b> bằng hoặc dưới <b>Điểm đặt hàng lại</b>, hoặc thấp hơn <b>Tồn kho tối thiểu</b>.</li>
+            <li><b>Gợi ý đặt thêm</b> đưa số dự kiến lên <b>Tồn kho tối đa</b>. Sản phẩm chưa có tồn tối đa thì chỉ gợi ý lên mức đặt hàng.</li>
+            <li>Nhà cung cấp lấy theo <b>Nhà cung cấp ưu tiên</b> của sản phẩm; chưa có thì lấy nhà cung cấp của lần nhập gần nhất. Giá lấy theo lần nhập gần nhất; chưa nhập lần nào thì lấy <b>Giá nhập tham khảo</b>.</li>
+        </ul>
+        <ol class="guide-steps">
+            <li>Lọc theo <b>Nhà cung cấp</b> để có danh sách gửi cho từng nơi, rồi bấm <b>Xuất Excel</b>.</li>
+            <li>Hàng về thì bấm <b>Lập phiếu nhập</b> ở dòng đó: phiếu nhập mới mở sẵn sản phẩm.</li>
+        </ol>
+        <p class="guide-note">Muốn đổi mức đặt hàng: mở sản phẩm, bấm <b>Chỉnh sửa</b>, sửa <b>Tồn kho tối thiểu</b>, <b>Điểm đặt hàng lại</b> hoặc <b>Tồn kho tối đa</b>. Sản phẩm ngừng sử dụng không hiện ở đây.</p>
+        break;
+
     case "phieu-sai":
         <p>Phiếu nhập hoặc phiếu xuất đã xác nhận mà nhập sai (sai số lượng, sai giá, sai vị trí, sai kho):</p>
         <ol class="guide-steps">
@@ -270,6 +286,15 @@
             <li>Bấm <b>Bản in / PDF</b> rồi <b>In hoặc lưu PDF</b>; hoặc bấm <b>Xuất Excel</b> để lưu ra tệp.</li>
         </ol>
         <p class="guide-note">Báo cáo chỉ tính phiếu đã xác nhận và phiếu kiểm kê đã duyệt; phiếu nháp không được tính. Phiếu bị hủy sau xác nhận được trừ lại ở cột nhập hoặc xuất. Cột <b>Chuyển kho</b> là hàng đến trừ hàng đi; xem toàn công ty thì cột này thường bằng 0.</p>
+        break;
+
+    case "xuat-excel":
+        <p>Các trang <b>3. Nhập kho</b>, <b>4. Xuất kho</b>, <b>4.1. Chuyển kho</b>, <b>5. Tồn kho</b>, <b>5.3. Cần đặt hàng</b> và <b>9. Yêu cầu cấp phát</b> đều có nút <b>Xuất Excel</b>.</p>
+        <ol class="guide-steps">
+            <li>Lọc danh sách như khi xem (kho, trạng thái, ngày, từ khóa...).</li>
+            <li>Bấm <b>Xuất Excel</b>. Tệp có đúng các dòng khớp bộ lọc, gồm cả các trang sau; phiếu được tách mỗi dòng hàng một dòng.</li>
+        </ol>
+        <p class="guide-note">Một lần xuất được tối đa 20.000 dòng. Nhiều hơn thì web báo lại: hãy lọc theo kho hoặc khoảng ngày ngắn hơn rồi xuất từng phần. Giá xuất của phiếu xuất nháp để trống vì chỉ chốt khi xác nhận.</p>
         break;
 
     case "thu-tu":

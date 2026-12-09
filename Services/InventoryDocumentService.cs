@@ -15,15 +15,39 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         TrangThaiChungTu? status, DateOnly? from, DateOnly? to, int page, CancellationToken ct)
     {
         await operations.DemandAsync(Policy, ct);
-        var rows = Rows(kind);
         search = CatalogOperations.Clean(search);
+        var rows = Filter(Rows(kind), search, warehouseId, status, from, to);
+        return new() { Kind = kind, Search = search, WarehouseId = warehouseId, Status = status, From = from, To = to,
+            Warehouses = await WarehouseChoicesAsync(ct), Results = await CatalogOperations.PageAsync(rows.OrderByDescending(row => row.Id), page, ct) };
+    }
+
+    /// <summary>Mọi dòng hàng của các phiếu khớp bộ lọc danh sách (phiếu mới nhất trước); null nếu quá nhiều dòng.</summary>
+    public async Task<IReadOnlyList<WarehouseExportLine>?> ExportAsync(WarehouseDocumentKind kind, string? search, int? warehouseId,
+        TrangThaiChungTu? status, DateOnly? from, DateOnly? to, CancellationToken ct)
+    {
+        await operations.DemandAsync(Policy, ct);
+        var ids = Filter(Rows(kind), CatalogOperations.Clean(search), warehouseId, status, from, to).Select(row => row.Id);
+        var lines = kind == WarehouseDocumentKind.Receipt
+            ? db.ChiTietPhieuNhaps.AsNoTracking().Where(line => ids.Contains(line.PhieuNhapId)).OrderByDescending(line => line.PhieuNhapId).ThenBy(line => line.Id)
+                .Select(line => new WarehouseExportLine(line.PhieuNhap.MaPhieuNhap, line.PhieuNhap.NgayTao, line.PhieuNhap.NgayXacNhan, line.PhieuNhap.Kho.TenKho,
+                    line.PhieuNhap.NhaCungCap.TenNhaCungCap, null, line.PhieuNhap.TrangThai, line.SanPham.MaSanPham, line.SanPham.TenSanPham,
+                    line.SanPham.DonViTinh.TenDonViTinh, line.ViTriKho.TenViTri, line.SoLuong, line.DonGia, line.ThanhTien))
+            : db.ChiTietPhieuXuats.AsNoTracking().Where(line => ids.Contains(line.PhieuXuatId)).OrderByDescending(line => line.PhieuXuatId).ThenBy(line => line.Id)
+                .Select(line => new WarehouseExportLine(line.PhieuXuat.MaPhieuXuat, line.PhieuXuat.NgayTao, line.PhieuXuat.NgayXacNhan, line.PhieuXuat.Kho.TenKho,
+                    line.PhieuXuat.BoPhan.TenBoPhan, line.PhieuXuat.YeuCauCapPhat!.MaYeuCau, line.PhieuXuat.TrangThai, line.SanPham.MaSanPham, line.SanPham.TenSanPham,
+                    line.SanPham.DonViTinh.TenDonViTinh, line.ViTriKho.TenViTri, line.SoLuong, line.DonGia, line.ThanhTien));
+        return await CatalogOperations.ExportRowsAsync(lines, ct);
+    }
+
+    private static IQueryable<WarehouseDocumentRow> Filter(IQueryable<WarehouseDocumentRow> rows, string? search, int? warehouseId,
+        TrangThaiChungTu? status, DateOnly? from, DateOnly? to)
+    {
         if (search is not null) rows = rows.Where(row => row.Code.Contains(search) || row.Partner.Contains(search));
         if (warehouseId.HasValue) rows = rows.Where(row => row.WarehouseId == warehouseId);
         if (status.HasValue) rows = rows.Where(row => row.Status == status);
         if (from.HasValue) { var start = CatalogOperations.VietnamStart(from.Value); rows = rows.Where(row => row.CreatedAt >= start); }
         if (to.HasValue && to != DateOnly.MaxValue) { var end = CatalogOperations.VietnamStart(to.Value.AddDays(1)); rows = rows.Where(row => row.CreatedAt < end); }
-        return new() { Kind = kind, Search = search, WarehouseId = warehouseId, Status = status, From = from, To = to,
-            Warehouses = await WarehouseChoicesAsync(ct), Results = await CatalogOperations.PageAsync(rows.OrderByDescending(row => row.Id), page, ct) };
+        return rows;
     }
 
     public async Task<WarehouseDocumentEdit?> EditorAsync(WarehouseDocumentKind kind, int id, CancellationToken ct)

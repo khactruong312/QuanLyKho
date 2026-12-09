@@ -19,6 +19,28 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
         if (!ModelState.IsValid || (status.HasValue && !Enum.IsDefined(status.Value)) || (from.HasValue && to.HasValue && from > to)) return BadRequest("Bộ lọc/ngày không hợp lệ.");
         return View(Folder + "Index.cshtml", await Service.ListAsync(Kind, search, warehouseId, status, from, to, page, ct));
     }
+    /// <summary>Mọi dòng hàng của các phiếu khớp bộ lọc đang xem, mỗi dòng hàng một dòng Excel.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Export(string? search, int? warehouseId, TrangThaiChungTu? status, DateOnly? from, DateOnly? to, CancellationToken ct = default)
+    {
+        if (!ModelState.IsValid || (status.HasValue && !Enum.IsDefined(status.Value)) || (from.HasValue && to.HasValue && from > to)) return BadRequest("Bộ lọc/ngày không hợp lệ.");
+        var lines = await Service.ExportAsync(Kind, search, warehouseId, status, from, to, ct);
+        if (lines is null) return TooManyRows();
+        var receipt = Kind == WarehouseDocumentKind.Receipt;
+        List<string> headers = ["Mã phiếu", "Ngày tạo", "Ngày xác nhận", "Trạng thái", "Kho", receipt ? "Nhà cung cấp" : "Bộ phận nhận"];
+        if (!receipt) headers.Add("Yêu cầu cấp phát");
+        headers.AddRange(["Mã sản phẩm", "Tên sản phẩm", "Đơn vị tính", "Vị trí", "Số lượng", receipt ? "Đơn giá (đ)" : "Giá xuất (đ)", "Thành tiền (đ)"]);
+        var rows = lines.Select(line =>
+        {
+            // Giá xuất chỉ được chốt khi xác nhận; phiếu nháp/đã hủy nháp để trống thay vì ghi 0.
+            var priced = receipt || WarehouseLabels.Posted(line.Status);
+            List<object?> cells = [line.Code, Time(line.CreatedAt), Time(line.ConfirmedAt), WarehouseLabels.Status(line.Status), line.Warehouse, line.Partner];
+            if (!receipt) cells.Add(line.Request);
+            cells.AddRange([line.ProductCode, line.ProductName, line.Unit, line.Location, line.Quantity, priced ? line.Price : null, priced ? line.Total : null]);
+            return (IReadOnlyList<object?>)cells;
+        });
+        return Excel(receipt ? "Phieu nhap" : "Phieu xuat", receipt ? "phieu-nhap" : "phieu-xuat", headers, rows);
+    }
     [HttpGet]
     public async Task<IActionResult> Scan(string? code, CancellationToken ct) => Json(await Service.ScanAsync(code, ct));
     /// <param name="productId">Sản phẩm điền sẵn vào dòng đầu (từ trang In &amp; Quét). Không dùng được thì bỏ qua.</param>

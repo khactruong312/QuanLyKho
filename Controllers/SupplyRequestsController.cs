@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QuanLyKhoKCN.Models.Entities;
 using QuanLyKhoKCN.Models.ViewModels;
 using QuanLyKhoKCN.Security;
 using QuanLyKhoKCN.Services;
@@ -15,6 +16,22 @@ public sealed class SupplyRequestsController(SupplyRequestService service) : Cat
         if (!ModelState.IsValid || (filter.Status.HasValue && !Enum.IsDefined(filter.Status.Value)) || filter.From > filter.To)
             return BadRequest("Bộ lọc/ngày không hợp lệ.");
         return View(await service.ListAsync(filter, ct));
+    }
+
+    /// <summary>Mọi dòng vật tư của các yêu cầu khớp bộ lọc. Nhân viên chỉ nhận được yêu cầu của mình; không có giá.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Export(SupplyRequestFilter filter, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || (filter.Status.HasValue && !Enum.IsDefined(filter.Status.Value)) || filter.From > filter.To)
+            return BadRequest("Bộ lọc/ngày không hợp lệ.");
+        var lines = await service.ExportAsync(filter, ct);
+        if (lines is null) return TooManyRows();
+        string[] headers = ["Mã yêu cầu", "Ngày tạo", "Trạng thái", "Bộ phận", "Người yêu cầu", "Kho cấp hàng", "Mục đích sử dụng",
+            "Mã sản phẩm", "Tên sản phẩm", "Đơn vị tính", "Số đề nghị", "Số được duyệt", "Số đã cấp", "Còn phải cấp"];
+        var rows = lines.Select(line => (IReadOnlyList<object?>)[line.Code, Time(line.CreatedAt), SupplyLabels.Status(line.Status), line.Department, line.Requester,
+            line.Warehouse, line.Reason, line.ProductCode, line.ProductName, line.Unit, line.Requested, line.Approved, line.Issued,
+            line.Status is TrangThaiYeuCau.DaDuyet or TrangThaiYeuCau.DangCapPhat ? Math.Max(0, line.Approved - line.Issued) : null]);
+        return Excel("Yeu cau cap phat", "yeu-cau-cap-phat", headers, rows);
     }
 
     [HttpGet]

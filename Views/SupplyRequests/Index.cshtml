@@ -21,7 +21,7 @@
 }
 @section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /> }
 <div class="supply-page">
-<div class="page-heading"><div><h1>Danh sách yêu cầu cấp phát vật tư</h1><p>@(Model.ShowAll ? "Nhân viên gửi yêu cầu → Quản trị viên duyệt → Thủ kho xuất hàng." : "Các yêu cầu do bạn tạo.")</p></div><a asp-action="Create" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">add_circle</span> Tạo yêu cầu mới</a></div>
+<div class="page-heading"><div><h1>Danh sách yêu cầu cấp phát vật tư</h1><p>@(Model.ShowAll ? "Nhân viên gửi yêu cầu → Quản trị viên duyệt → Thủ kho xuất hàng." : "Các yêu cầu do bạn tạo.")</p></div><div class="d-flex gap-2 flex-wrap"><a href="@(Url.Action("Export") + Context.Request.QueryString)" class="btn btn-outline-primary"><span class="material-symbols-outlined" aria-hidden="true">download</span> Xuất Excel</a><a asp-action="Create" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">add_circle</span> Tạo yêu cầu mới</a></div></div>
 
 <section class="supply-cards" aria-label="Số yêu cầu theo trạng thái">
 @foreach (var card in cards)

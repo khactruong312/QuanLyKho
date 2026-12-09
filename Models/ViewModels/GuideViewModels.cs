@@ -37,12 +37,14 @@ public sealed record GuidePage(string Audience, IReadOnlyList<string> Audiences)
         "Việc hằng ngày của Thủ kho. Đọc kỹ mục đầu tiên trước khi lập phiếu.",
         [new("can-nho", "Cần nhớ trước khi lập phiếu"), new("nhap-kho", "Nhập kho"), new("xuat-kho", "Xuất kho cho bộ phận"),
          new("xuat-theo-yeu-cau", "Xuất kho theo yêu cầu cấp phát"), new("chuyen-kho", "Chuyển kho"),
-         new("ton-kho", "Xem tồn kho và thẻ kho"), new("phieu-sai", "Phiếu đã xác nhận bị sai")]);
+         new("ton-kho", "Xem tồn kho và thẻ kho"), new("dat-hang", "Hàng cần đặt mua"),
+         new("phieu-sai", "Phiếu đã xác nhận bị sai")]);
 
     private static readonly GuideSection WarehouseTools = new("kiem-ke-va-ma", "Kiểm kê, quét mã và báo cáo",
         "Đếm lại hàng thật, dùng máy quét, in tem và lấy số liệu cuối kỳ.",
         [new("kiem-ke", "Kiểm kê kho"), new("quet-ma", "Quét mã và in tem"),
-         new("san-pham", "Sản phẩm và nhà cung cấp"), new("bao-cao", "Báo cáo nhập – xuất – tồn")]);
+         new("san-pham", "Sản phẩm và nhà cung cấp"), new("bao-cao", "Báo cáo nhập – xuất – tồn"),
+         new("xuat-excel", "Lấy danh sách ra Excel")]);
 
     private static readonly GuideSection AdminSetup = new("chuan-bi", "Chuẩn bị trước khi dùng",
         "Làm một lần khi bắt đầu, sau đó chỉ cập nhật khi có thay đổi.",
