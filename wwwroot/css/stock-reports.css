@@ -1,5 +1,6 @@
 /* Báo cáo dùng chung thẻ, bộ lọc và bảng với trang cấp phát và thẻ kho. */
 .report-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (min-width: 1280px) { .report-cards.report-cards-transfer { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .report-cards .supply-card { gap: 4px; }
 .report-cards .supply-card-value { font-size: 22px; line-height: 30px; }
 .report-check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; cursor: pointer; }

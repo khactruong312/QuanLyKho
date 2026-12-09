@@ -1,6 +1,6 @@
 @model WarehouseDocumentDetails
 @using QuanLyKhoKCN.Models.Entities
-@{ var priced = Model.Kind == WarehouseDocumentKind.Receipt || Model.Header.Status == TrangThaiChungTu.DaXacNhan; }
+@{ var priced = Model.Kind == WarehouseDocumentKind.Receipt || WarehouseLabels.Posted(Model.Header.Status); }
 <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Sản phẩm</th><th>Đơn vị</th><th>Vị trí</th><th class="text-end">Số lượng</th><th class="text-end">Đơn giá (₫)</th><th class="text-end">Thành tiền (₫)</th></tr></thead><tbody>
 @foreach (var row in Model.Lines) { <tr><td>@row.Name<small class="table-subtext">@row.Code</small></td><td>@row.Unit</td><td>@row.Location</td><td class="text-end">@row.Quantity.ToString("#,##0.###")</td><td class="text-end">@(priced ? row.Price.ToString("#,##0.####") : "Chưa chốt")</td><td class="text-end">@(priced ? row.Total.ToString("#,##0.####") : "—")</td></tr> }
 </tbody><tfoot><tr><td colspan="5"><strong>Tổng tiền</strong></td><td class="text-end"><strong>@(priced ? Model.Header.Total.ToString("#,##0.####") : "Chốt khi xác nhận")</strong></td></tr></tfoot></table></div>

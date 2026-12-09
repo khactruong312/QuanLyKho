@@ -66,6 +66,25 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         return model;
     }
 
+    /// <summary>
+    /// Phiếu nháp mới chép kho, nhà cung cấp/bộ phận, ghi chú và dòng hàng của một phiếu cũ, thường là phiếu vừa hủy vì nhập sai.
+    /// Phiếu xuất theo yêu cầu không chép được: Thủ kho xuất lại từ trang yêu cầu. Chỉ điền form, không ghi dữ liệu.
+    /// </summary>
+    public async Task<WarehouseDocumentEdit?> CopyAsync(WarehouseDocumentKind kind, int sourceId, CancellationToken ct)
+    {
+        await operations.DemandAsync(Policy, ct);
+        var source = sourceId > 0 ? await LoadAsync(kind, sourceId, ct) : null;
+        if (source is null || source.RequestId is not null) return null;
+        var model = new WarehouseDocumentEdit
+        {
+            Kind = kind, WarehouseId = source.WarehouseId, PartnerId = source.PartnerId, Notes = source.Notes, CopiedFrom = source.Code,
+            Lines = source.Lines.OrderBy(line => line.Entity.Id)
+                .Select(line => new WarehouseLineInput { ProductId = line.ProductId, LocationId = line.LocationId, Quantity = line.Quantity, Price = kind == WarehouseDocumentKind.Receipt ? line.Price : 0 }).ToList()
+        };
+        await PopulateAsync(kind, model, ct);
+        return model;
+    }
+
     /// <summary>Mở phiếu xuất mới cho yêu cầu đã duyệt, gợi ý vị trí theo số tồn hiện có.</summary>
     public async Task<WarehouseDocumentEdit?> RequestEditorAsync(int requestId, CancellationToken ct)
     {
@@ -270,6 +289,87 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
             return id;
         }, ct);
 
+    /// <summary>
+    /// Quản trị viên hủy phiếu nhập/xuất đã xác nhận vì lập sai. Tồn từng dòng trở về như khi chưa xác nhận phiếu, ghi bằng dòng lịch sử
+    /// HuyNhapKho/HuyXuatKho gắn với dòng phiếu cũ; phiếu cũ giữ nguyên nội dung, chuyển sang "Đã hủy sau xác nhận" kèm lý do.
+    /// Hủy phiếu nhập cần vị trí còn đủ số đã nhập (hàng đã xuất thì hủy phiếu xuất đó trước). Giá trị bớt đi đúng thành tiền của dòng;
+    /// nếu giá vốn đã đổi vì các phiếu sau mà phần còn lại âm thì giá trị còn lại tính là 0.
+    /// Phiếu xuất theo yêu cầu cấp phát thì số đã cấp của yêu cầu giảm tương ứng để Thủ kho xuất lại.
+    /// </summary>
+    public async Task<CatalogResult> CancelConfirmedAsync(WarehouseDocumentKind kind, int id, string? version, string? reason, CancellationToken ct)
+    {
+        try
+        {
+            return await operations.WriteAsync(AppPolicies.CancelConfirmedDocuments, async actor =>
+            {
+                if (!Enum.IsDefined(kind) || id <= 0) throw new CatalogInputException("Phiếu không hợp lệ.");
+                reason = CatalogOperations.Clean(reason);
+                if (reason is null) throw new CatalogInputException("Vui lòng ghi lý do hủy phiếu.");
+                if (reason.Length > CancelReasonLength) throw new CatalogInputException($"Lý do hủy tối đa {CancelReasonLength} ký tự.");
+                var (doc, request) = await LockDocumentAsync(kind, id, ct, issuer: false);
+                if (doc.Status == TrangThaiChungTu.DaHuySauXacNhan) return id; // Bấm lặp không trả tồn lần nữa.
+                if (doc.Status != TrangThaiChungTu.DaXacNhan) throw new CatalogInputException("Chỉ hủy theo cách này với phiếu đã xác nhận. Phiếu nháp dùng nút “Hủy phiếu nháp”.");
+                if (!doc.RequestLinkValid) throw new CatalogInputException("Liên kết giữa phiếu và yêu cầu cấp phát không hợp lệ. Hãy liên hệ quản trị viên.");
+                CatalogOperations.Version(doc.Entity, version);
+                var lines = doc.Lines.OrderBy(line => line.ProductId).ThenBy(line => line.LocationId).ToList();
+                foreach (var line in lines) await operations.LockAsync($"Stock:{line.ProductId}:{line.LocationId}", ct);
+                var now = clock.GetUtcNow();
+                var receipt = kind == WarehouseDocumentKind.Receipt;
+                foreach (var line in lines)
+                {
+                    var stock = await db.TonKhos.FromSqlInterpolated($"SELECT * FROM dbo.TonKho WITH (UPDLOCK, HOLDLOCK) WHERE SanPhamId = {line.ProductId} AND ViTriKhoId = {line.LocationId}").SingleOrDefaultAsync(ct)
+                        ?? throw new CatalogInputException("Không tìm thấy dòng tồn của phiếu. Hãy tải lại trang.");
+                    var beforeQuantity = stock.SoLuong; var beforeValue = stock.GiaTriTon;
+                    if (receipt)
+                    {
+                        if (stock.SoLuong < line.Quantity)
+                            throw new CatalogInputException($"Không hủy được: {await PlaceAsync(line, ct)} chỉ còn {stock.SoLuong:#,##0.###}, ít hơn {line.Quantity:#,##0.###} đã nhập bằng phiếu này. "
+                                + "Phần đã xuất đi thì hủy phiếu xuất đó trước, hoặc kiểm kê để điều chỉnh.");
+                        stock.SoLuong -= line.Quantity;
+                        if (stock.SoLuong > 0) stock.DonGiaBinhQuan = InventoryValuation.Average(Math.Max(0m, beforeValue - line.Total), 0m, stock.SoLuong);
+                    }
+                    else
+                    {
+                        var after = stock.SoLuong + line.Quantity;
+                        if (after >= InventoryValuation.QuantityLimit) throw new CatalogInputException("Tổng số lượng tồn vượt giới hạn lưu trữ.");
+                        stock.DonGiaBinhQuan = InventoryValuation.Average(beforeValue, line.Total, after);
+                        stock.SoLuong = after;
+                    }
+                    db.LichSuKhos.Add(new() { SanPhamId = line.ProductId, ViTriKhoId = line.LocationId,
+                        LoaiBienDong = receipt ? LoaiBienDongKho.HuyNhapKho : LoaiBienDongKho.HuyXuatKho,
+                        ChiTietPhieuNhapId = receipt ? line.Entity.Id : null, ChiTietPhieuXuatId = receipt ? null : line.Entity.Id,
+                        SoLuongTruoc = beforeQuantity, SoLuongBienDong = receipt ? -line.Quantity : line.Quantity, SoLuongSau = stock.SoLuong,
+                        GiaTriTonTruoc = beforeValue, GiaTriTonSau = InventoryValuation.Money(stock.SoLuong, stock.DonGiaBinhQuan),
+                        NguoiThucHienId = actor, NgayTao = now, LyDo = $"Hủy {doc.Code}: {reason}" });
+                }
+                if (doc.Entity is PhieuNhap receiptEntity) (receiptEntity.TrangThai, receiptEntity.NguoiHuyId, receiptEntity.NgayHuy, receiptEntity.LyDoHuy) = (TrangThaiChungTu.DaHuySauXacNhan, actor, now, reason);
+                else if (doc.Entity is PhieuXuat issueEntity) (issueEntity.TrangThai, issueEntity.NguoiHuyId, issueEntity.NgayHuy, issueEntity.LyDoHuy) = (TrangThaiChungTu.DaHuySauXacNhan, actor, now, reason);
+                if (request is not null)
+                {
+                    foreach (var line in lines) request.ChiTiets.Single(row => row.SanPhamId == line.ProductId).SoLuongDaCap -= line.Quantity;
+                    // Yêu cầu đã đóng vẫn đóng; còn lại thì mở lại để Thủ kho xuất bù.
+                    if (request.TrangThai != TrangThaiYeuCau.DaDong)
+                        request.TrangThai = request.ChiTiets.All(row => row.SoLuongDaCap == 0) ? TrangThaiYeuCau.DaDuyet : TrangThaiYeuCau.DangCapPhat;
+                    db.NhatKyHoatDongs.Add(new() { NguoiThucHienId = actor, ThoiGian = now, DiaChiIp = operations.ClientIp, LoaiThaoTac = "Hủy phiếu xuất, trả lại số đã cấp",
+                        LoaiDoiTuong = "YeuCauCapPhat", KhoaDoiTuong = request.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ThanhCong = true,
+                        DuLieuThayDoi = JsonSerializer.Serialize(new { request.MaYeuCau, request.TrangThai, PhieuXuat = doc.Code }) });
+                }
+                await db.SaveChangesAsync(ct);
+                Audit(actor, kind, doc, "Hủy phiếu đã xác nhận", reason);
+                return id;
+            }, ct);
+        }
+        catch (OverflowException) { db.ChangeTracker.Clear(); return new(false, 0, ["Số lượng hoặc giá trị tính toán vượt giới hạn. Vui lòng kiểm tra lại phiếu."]); }
+    }
+    public const int CancelReasonLength = 500;
+
+    private async Task<string> PlaceAsync(Line line, CancellationToken ct)
+    {
+        var product = await db.SanPhams.Where(row => row.Id == line.ProductId).Select(row => row.MaSanPham).SingleAsync(ct);
+        var location = await db.ViTriKhos.Where(row => row.Id == line.LocationId).Select(row => row.MaViTri).SingleAsync(ct);
+        return $"sản phẩm {product} tại vị trí {location}";
+    }
+
     public async Task<WarehouseDocumentDetails?> DetailsAsync(WarehouseDocumentKind kind, int id, CancellationToken ct)
     {
         var actor = await operations.DemandActorAsync(Policy, ct);
@@ -290,7 +390,11 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         var details = new WarehouseDocumentDetails { Kind = kind, Header = header, RowVersion = Convert.ToBase64String(doc.Entity.RowVersion), Notes = doc.Notes, Lines = lines, Events = events,
             Creator = await db.Users.Where(row => row.Id == doc.Creator).Select(row => row.HoTen).SingleAsync(ct),
             Confirmer = await db.Users.Where(row => row.Id == doc.Confirmer).Select(row => row.HoTen).SingleOrDefaultAsync(ct), RequestId = doc.RequestId, RequestCode = await db.YeuCauCapPhats.Where(row => row.Id == doc.RequestId).Select(row => row.MaYeuCau).SingleOrDefaultAsync(ct),
-            CanEdit = doc.Status == TrangThaiChungTu.Nhap && (doc.RequestId is null || actor.Role == AppRoles.ThuKho) };
+            CanEdit = doc.Status == TrangThaiChungTu.Nhap && (doc.RequestId is null || actor.Role == AppRoles.ThuKho),
+            CanCancelConfirmed = doc.Status == TrangThaiChungTu.DaXacNhan && actor.Role == AppRoles.Admin,
+            CanCopy = doc.Status is TrangThaiChungTu.DaHuySauXacNhan or TrangThaiChungTu.DaXacNhan && doc.RequestId is null,
+            CancelledBy = await db.Users.Where(row => row.Id == doc.CancelledBy).Select(row => row.HoTen).SingleOrDefaultAsync(ct),
+            CancelledAt = doc.CancelledAt, CancelReason = doc.CancelReason };
         await readTransaction.CommitAsync(ct);
         return details;
     }
@@ -323,7 +427,8 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         try { return await operations.WriteAsync(Policy, mutation, ct); }
         catch (OverflowException) { db.ChangeTracker.Clear(); return new(false, 0, ["Số lượng hoặc giá trị tính toán vượt giới hạn. Vui lòng kiểm tra lại phiếu."]); }
     }
-    private async Task<(Document Doc, YeuCauCapPhat? Request)> LockDocumentAsync(WarehouseDocumentKind kind, int id, CancellationToken ct)
+    /// <param name="issuer">false khi Quản trị viên hủy phiếu đã xác nhận: không đòi quyền xuất kho theo yêu cầu.</param>
+    private async Task<(Document Doc, YeuCauCapPhat? Request)> LockDocumentAsync(WarehouseDocumentKind kind, int id, CancellationToken ct, bool issuer = true)
     {
         await operations.LockAsync($"Document:{kind}:{id}", ct);
         YeuCauCapPhat? request = null;
@@ -332,16 +437,16 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
             // Liên kết không đổi sau khi tạo. READCOMMITTED không giữ khóa dòng trong lúc chờ khóa yêu cầu,
             // nhờ đó không gây deadlock với phiếu khác của cùng yêu cầu.
             var requestId = (await db.Database.SqlQuery<int?>($"SELECT YeuCauCapPhatId AS [Value] FROM dbo.PhieuXuat WITH (READCOMMITTED) WHERE Id = {id}").ToListAsync(ct)).SingleOrDefault();
-            if (requestId.HasValue) request = await LockRequestAsync(requestId.Value, ct);
+            if (requestId.HasValue) request = await LockRequestAsync(requestId.Value, ct, issuer);
         }
         var doc = await LoadAsync(kind, id, ct) ?? throw new CatalogInputException("Không tìm thấy phiếu.", notFound: true);
         return (doc, request);
     }
 
-    private async Task<YeuCauCapPhat> LockRequestAsync(int requestId, CancellationToken ct)
+    private async Task<YeuCauCapPhat> LockRequestAsync(int requestId, CancellationToken ct, bool issuer = true)
     {
         // Admin đã duyệt thì không xuất: chỉ Thủ kho được xử lý phiếu gắn với yêu cầu.
-        await operations.DemandAsync(AppPolicies.IssueSupplies, ct);
+        if (issuer) await operations.DemandAsync(AppPolicies.IssueSupplies, ct);
         await operations.LockAsync(CatalogOperations.RequestLock(requestId), ct);
         return await db.YeuCauCapPhats.Include(row => row.ChiTiets).SingleOrDefaultAsync(row => row.Id == requestId, ct)
             ?? throw new CatalogInputException("Không tìm thấy yêu cầu cấp phát.", notFound: true);
@@ -397,10 +502,10 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
             LoaiThaoTac = request.TrangThai == TrangThaiYeuCau.HoanThanh ? "Xuất đủ, hoàn thành yêu cầu" : "Xuất kho một phần",
             LoaiDoiTuong = "YeuCauCapPhat", KhoaDoiTuong = request.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ThanhCong = true,
             DuLieuThayDoi = JsonSerializer.Serialize(new { request.MaYeuCau, request.TrangThai, PhieuXuat = issueCode }) });
-    private void Audit(string actor, WarehouseDocumentKind kind, Document doc, string action)
+    private void Audit(string actor, WarehouseDocumentKind kind, Document doc, string action, string? reason = null)
         => db.NhatKyHoatDongs.Add(new() { NguoiThucHienId = actor, ThoiGian = clock.GetUtcNow(), DiaChiIp = operations.ClientIp, LoaiThaoTac = action,
             LoaiDoiTuong = Type(kind), KhoaDoiTuong = doc.Entity.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ThanhCong = true,
-            DuLieuThayDoi = JsonSerializer.Serialize(new { doc.Code, doc.WarehouseId, doc.PartnerId, doc.Status, Lines = doc.Lines.Count, Total = doc.Lines.Sum(line => line.Total) }) });
+            DuLieuThayDoi = JsonSerializer.Serialize(new { doc.Code, doc.WarehouseId, doc.PartnerId, doc.Status, Lines = doc.Lines.Count, Total = doc.Lines.Sum(line => line.Total), LyDoHuy = reason }) });
     private static string Type(WarehouseDocumentKind kind) => kind == WarehouseDocumentKind.Receipt ? "PhieuNhap" : "PhieuXuat";
     private static void Editable(Document doc)
     {
@@ -434,6 +539,9 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         public string Creator => Receipt?.NguoiTaoId ?? Issue!.NguoiTaoId;
         public string? Confirmer => Receipt?.NguoiXacNhanId ?? Issue?.NguoiXacNhanId;
         public TrangThaiChungTu Status => Receipt?.TrangThai ?? Issue!.TrangThai;
+        public string? CancelledBy => Receipt is not null ? Receipt.NguoiHuyId : Issue!.NguoiHuyId;
+        public DateTimeOffset? CancelledAt => Receipt is not null ? Receipt.NgayHuy : Issue!.NgayHuy;
+        public string? CancelReason => Receipt is not null ? Receipt.LyDoHuy : Issue!.LyDoHuy;
         public int? RequestId => Issue?.YeuCauCapPhatId;
         // Phiếu và mọi dòng hàng phải cùng có hoặc cùng không có yêu cầu nguồn.
         public bool RequestLinkValid => Issue is null || Issue.ChiTiets.All(line => line.ChiTietYeuCauId.HasValue == Issue.YeuCauCapPhatId.HasValue);

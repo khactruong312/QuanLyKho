@@ -22,16 +22,19 @@ public sealed class StockReportRow
     public string Category { get; init; } = "";
     public string Unit { get; init; } = "";
     public StockCardAmount Opening { get; init; } = StockCardAmount.Zero;
+    /// <summary>Nhập kho trừ phần của các phiếu nhập bị hủy sau xác nhận trong kỳ; có thể âm.</summary>
     public StockCardAmount Received { get; init; } = StockCardAmount.Zero;
-    /// <summary>Số dương: lượng và giá trị đã xuất.</summary>
+    /// <summary>Số dương: lượng và giá trị đã xuất, trừ phần của các phiếu xuất bị hủy sau xác nhận trong kỳ.</summary>
     public StockCardAmount Issued { get; init; } = StockCardAmount.Zero;
     /// <summary>Kiểm kê thừa trừ kiểm kê thiếu; có thể âm.</summary>
     public StockCardAmount Adjusted { get; init; } = StockCardAmount.Zero;
-    public StockCardAmount Closing => new(Opening.Quantity + Received.Quantity - Issued.Quantity + Adjusted.Quantity,
-        Opening.Value + Received.Value - Issued.Value + Adjusted.Value);
+    /// <summary>Chuyển đến trừ chuyển đi (trong phạm vi kho đang xem); xem mọi kho thì thường bằng 0.</summary>
+    public StockCardAmount Transferred { get; init; } = StockCardAmount.Zero;
+    public StockCardAmount Closing => new(Opening.Quantity + Received.Quantity - Issued.Quantity + Adjusted.Quantity + Transferred.Quantity,
+        Opening.Value + Received.Value - Issued.Value + Adjusted.Value + Transferred.Value);
 }
 /// <summary>Chỉ cộng giá trị; không cộng số lượng của các đơn vị tính khác nhau.</summary>
-public sealed record StockReportTotals(decimal Opening, decimal Received, decimal Issued, decimal Adjusted, decimal Closing);
+public sealed record StockReportTotals(decimal Opening, decimal Received, decimal Issued, decimal Adjusted, decimal Transferred, decimal Closing);
 public sealed class StockReport
 {
     public StockReportFilter Filter { get; init; } = new();
@@ -42,7 +45,7 @@ public sealed class StockReport
     public string? Category { get; init; }
     /// <summary>Mọi dòng của báo cáo, dùng cho bản in và Excel.</summary>
     public IReadOnlyList<StockReportRow> Rows { get; init; } = [];
-    public StockReportTotals Totals { get; init; } = new(0, 0, 0, 0, 0);
+    public StockReportTotals Totals { get; init; } = new(0, 0, 0, 0, 0, 0);
     /// <summary>Sản phẩm (theo bộ lọc) có tổng lịch sử khác tồn hiện tại, không phụ thuộc kỳ báo cáo.</summary>
     public IReadOnlyList<ChoiceItem> Mismatches { get; init; } = [];
     public IReadOnlyList<ChoiceItem> Warehouses { get; init; } = [];

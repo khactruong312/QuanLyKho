@@ -47,11 +47,13 @@
     </nav>
 </form>
 
-<section class="supply-cards report-cards" aria-label="Tổng giá trị">
+@{ var transferCard = Model.Filter.WarehouseId.HasValue || totals.Transferred != 0; }
+<section class="supply-cards report-cards@(transferCard ? " report-cards-transfer" : null)" aria-label="Tổng giá trị">
     <div class="supply-card supply-issuing"><span class="supply-card-label">Giá trị đầu kỳ</span><span class="supply-card-value">@Money(totals.Opening) <small>₫</small></span></div>
     <div class="supply-card supply-done"><span class="supply-card-label">Giá trị nhập</span><span class="supply-card-value">@Money(totals.Received) <small>₫</small></span></div>
     <div class="supply-card supply-pending"><span class="supply-card-label">Giá trị xuất</span><span class="supply-card-value">@Money(totals.Issued) <small>₫</small></span></div>
     <div class="supply-card supply-cancelled"><span class="supply-card-label">Điều chỉnh</span><span class="supply-card-value">@(totals.Adjusted > 0 ? "+" : "")@Money(totals.Adjusted) <small>₫</small></span></div>
+    @if (transferCard) { <div class="supply-card supply-issuing"><span class="supply-card-label">Chuyển kho (đến − đi)</span><span class="supply-card-value">@(totals.Transferred > 0 ? "+" : "")@Money(totals.Transferred) <small>₫</small></span></div> }
     <div class="supply-card supply-approved"><span class="supply-card-label">Giá trị cuối kỳ</span><span class="supply-card-value">@Money(totals.Closing) <small>₫</small></span></div>
 </section>
 @if (Model.Mismatches.Count > 0)

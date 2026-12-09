@@ -6,6 +6,7 @@
 <input asp-for="Id" type="hidden" /><input asp-for="RowVersion" type="hidden" />
 <div asp-validation-summary="All" class="validation-summary" role="alert"></div>
 @if (ViewData["Conflict"] is true) { <p><a asp-action="@(!creating ? "Edit" : linked ? "FromRequest" : "Create")" asp-route-id="@(creating ? Model.RequestId : Model.Id)">Tải lại dữ liệu mới nhất</a></p> }
+@if (Model.CopiedFrom is not null) { <div class="alert alert-info">Lập lại từ phiếu <strong class="document-code">@Model.CopiedFrom</strong>. Sửa các dòng cho đúng rồi lưu nháp; tồn kho chỉ thay đổi khi xác nhận phiếu mới.</div> }
 @if (linked)
 {
     <div class="alert alert-info">Phiếu xuất cho yêu cầu <a asp-controller="SupplyRequests" asp-action="Details" asp-route-id="@Model.RequestId">@(Model.RequestCode ?? "cấp phát")</a>. @(Model.RequestCode is null ? "Yêu cầu hiện không còn nhận phiếu xuất." : "Có thể xuất nhiều lần, nhưng tổng không được vượt số đã duyệt.")</div>

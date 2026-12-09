@@ -94,6 +94,12 @@ Sau đó có thêm các nhóm cho đóng yêu cầu cấp phát, cập nhật c�
 - Chạy lại thì cảnh báo đã xóa một lần. Web khởi động lại, Admin và Nhân viên đăng nhập, mở được các trang chính và trang nhật ký lọc theo loại **Hệ thống**. Khi chỉ còn tài khoản, lệnh trả mã 3.
 - Nhóm cập nhật cấu trúc database kiểm tra thêm: lệnh từ chối trên database rỗng, không tồn tại, thiếu migration hoặc mới hơn bản web.
 
+Ngày **09/12/2026** thêm 9 nhóm cho [hủy phiếu đã xác nhận và chuyển kho](../../docs/CHUYEN_KHO_VA_HUY_PHIEU.md), tổng cộng **85 nhóm đạt**. Các nhóm này chạy trước phần đối soát toàn bộ tồn và trước lệnh xóa dữ liệu thử:
+
+- Hủy phiếu: chỉ Admin (Thủ kho, Nhân viên bị chặn cả URL lẫn service và không thấy nút); bắt buộc lý do; chống bản cũ; trả đúng tồn và giá vốn; hủy lặp không tác động; không hủy được phiếu nhập khi hàng đã xuất bớt; hủy phiếu xuất theo yêu cầu thì trả số đã cấp; **Tạo lại phiếu** điền sẵn và lưu thành nháp.
+- Chuyển kho: chỉ Admin/Thủ kho; từ chối cùng vị trí, vị trí sai kho, số 0 hoặc mơ hồ, dòng trùng; nháp không đổi tồn; xác nhận trừ/cộng đúng theo giá vốn bình quân, bấm lặp không tác động; thiếu hàng thì cả phiếu không đổi; chuyển nối tiếp trong cùng phiếu.
+- Báo cáo và thẻ kho khớp nhau khi có chuyển kho và hủy phiếu, theo từng kho và toàn công ty; Excel báo cáo có 16 cột; nhật ký, danh sách, bản in và menu đúng vai trò.
+
 Tham số decimal trong truy vấn đối chiếu SQL khai báo rõ precision 18 và scale 3/4 để phép thử phản ánh đúng kiểu cột. Không dùng tham số decimal mặc định khi so sánh biên.
 
 `finally` dừng tiến trình Kestrel do bộ thử tạo, dispose host/pool và xóa đúng database tạm đã tạo sau khi xác thực tên. Nếu dọn thất bại, trả lỗi và tên database cần kiểm tra; không chuyển sang xóa database khác. Đây là kiểm thử HTTP và nghiệp vụ, không thực thi JavaScript hoặc kiểm chứng hình ảnh/bố cục giấy in.

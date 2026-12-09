@@ -525,13 +525,13 @@ try
             """);
     }
     tool = await DatabaseTool(webStyle, "--pending-migrations");
-    Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
+    Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && tool.Output.Contains("20261209083204_DocumentCancelAndTransfer") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
     tool = await DatabaseTool(webStyle, "--clear-trial-data", "XOA DU LIEU THU");
     Assert(tool.ExitCode == 1 && tool.Output.Contains("chưa được cập nhật cấu trúc"), "Lệnh xóa dữ liệu thử chạy trên database chưa cập nhật: " + tool.Output);
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
         Assert(await legacyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.__EFMigrationsHistory").SingleAsync() == 2, "Lệnh chỉ xem lại thay đổi database.");
     tool = await DatabaseTool(webStyle, "--update-database");
-    Assert(tool.ExitCode == 0 && tool.Output.Contains("Đã cập nhật cấu trúc database (1 migration)"), "Cập nhật cấu trúc thất bại: " + tool.Output);
+    Assert(tool.ExitCode == 0 && tool.Output.Contains("Đã cập nhật cấu trúc database (2 migration)"), "Cập nhật cấu trúc thất bại: " + tool.Output);
     tool = await DatabaseTool(webStyle, "--pending-migrations");
     Assert(tool.ExitCode == 0 && tool.Output.Contains("đã đúng với bản web này"), "Sau khi cập nhật vẫn còn migration: " + tool.Output);
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
@@ -943,11 +943,12 @@ try
         foreach (var row in report.Rows)
         {
             var card = (await Card(s => s.PageAsync(new() { ProductId = row.ProductId, WarehouseId = sample.WarehouseId, From = sample.From, To = sample.To }, default)))!.Summary;
-            Assert(row.Opening == card.Opening && row.Received == card.Received && row.Issued == new StockCardAmount(-card.Issued.Quantity, -card.Issued.Value)
-                && row.Adjusted == card.CountUp + card.CountDown && row.Closing == card.Closing, $"Báo cáo khác thẻ kho: {row.Code}.");
+            var issued = card.Issued + card.CancelledIssues;
+            Assert(row.Opening == card.Opening && row.Received == card.Received + card.CancelledReceipts && row.Issued == new StockCardAmount(-issued.Quantity, -issued.Value)
+                && row.Adjusted == card.CountUp + card.CountDown && row.Transferred == card.TransferIn + card.TransferOut && row.Closing == card.Closing, $"Báo cáo khác thẻ kho: {row.Code}.");
         }
-        Assert(report.Totals == new StockReportTotals(report.Rows.Sum(row => row.Opening.Value), report.Rows.Sum(row => row.Received.Value), report.Rows.Sum(row => row.Issued.Value), report.Rows.Sum(row => row.Adjusted.Value), report.Rows.Sum(row => row.Closing.Value))
-            && report.Totals.Closing == report.Totals.Opening + report.Totals.Received - report.Totals.Issued + report.Totals.Adjusted, "Dòng tổng sai.");
+        Assert(report.Totals == new StockReportTotals(report.Rows.Sum(row => row.Opening.Value), report.Rows.Sum(row => row.Received.Value), report.Rows.Sum(row => row.Issued.Value), report.Rows.Sum(row => row.Adjusted.Value), report.Rows.Sum(row => row.Transferred.Value), report.Rows.Sum(row => row.Closing.Value))
+            && report.Totals.Closing == report.Totals.Opening + report.Totals.Received - report.Totals.Issued + report.Totals.Adjusted + report.Totals.Transferred, "Dòng tổng sai.");
     }
     Pass("Báo cáo: mọi sản phẩm khớp thẻ kho cả số lượng và giá trị ở 4 kỳ/kho khác nhau; dòng tổng cân đối");
 
@@ -985,7 +986,7 @@ try
         using var reader = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()); var sheet = System.Xml.Linq.XDocument.Parse(await reader.ReadToEndAsync());
         var sheetRows = sheet.Descendants().Where(node => node.Name.LocalName == "row").ToList();
         // 1 tiêu đề + 60 sản phẩm + 1 tổng + kỳ, kho, danh mục, tìm kiếm, cảnh báo.
-        Assert(sheetRows.Count == 67 && sheetRows.All(row => row.Elements().Count() == 14) && !sheet.Descendants().Any(node => node.Name.LocalName == "f")
+        Assert(sheetRows.Count == 67 && sheetRows.All(row => row.Elements().Count() == 16) && !sheet.Descendants().Any(node => node.Name.LocalName == "f")
             && sheetRows[61].Value.StartsWith("Tổng giá trị") && sheetRows[62].Value.Contains("01/11/2026 - 31/12/2027") && sheetRows[66].Value.Contains("CẢNH BÁO"), "Excel thiếu dòng (hoặc chỉ xuất một trang), lệch cột, thiếu bộ lọc/cảnh báo hoặc có công thức.");
     }
     Assert((await Report(new())).Mismatches.Count == 0, "Chưa trả lại tồn sau khi thử cảnh báo.");
@@ -1544,6 +1545,211 @@ try
 
 
 
+    // ----- Hủy phiếu đã xác nhận (chỉ Admin) và chuyển kho. Dùng kho/sản phẩm riêng để không phụ thuộc các phần trên. -----
+    var ckCategory = new DanhMuc { MaDanhMuc = "CK", TenDanhMuc = "Chuyển kho thử" };
+    var ckUnit = new DonViTinh { MaDonViTinh = "CKDV", TenDonViTinh = "Hộp" };
+    var ckFrom = new Kho { MaKho = "CK1", TenKho = "Kho chuyển đi" }; var ckTo = new Kho { MaKho = "CK2", TenKho = "Kho chuyển đến" };
+    var ckShelf = new ViTriKho { MaViTri = "CA1", TenViTri = "Kệ CA1", Kho = ckFrom }; var ckShelf2 = new ViTriKho { MaViTri = "CA2", TenViTri = "Kệ CA2", Kho = ckFrom };
+    var ckShelf3 = new ViTriKho { MaViTri = "CA3", TenViTri = "Kệ CA3", Kho = ckFrom };
+    var ckTarget = new ViTriKho { MaViTri = "CB1", TenViTri = "Kệ CB1", Kho = ckTo }; var ckTarget2 = new ViTriKho { MaViTri = "CB2", TenViTri = "Kệ CB2", Kho = ckTo };
+    var ckSupplier = new NhaCungCap { MaNhaCungCap = "NCC-CK", TenNhaCungCap = "Nhà cung cấp chuyển kho" };
+    var ckDepartment = new BoPhan { MaBoPhan = "BP-CK", TenBoPhan = "Bộ phận chuyển kho" };
+    var ckItem = new SanPham { MaSanPham = "VT-CK", TenSanPham = "Vật tư chuyển kho", DanhMuc = ckCategory, DonViTinh = ckUnit };
+    await Db(async db => { db.AddRange(ckCategory, ckUnit, ckFrom, ckTo, ckShelf, ckShelf2, ckShelf3, ckTarget, ckTarget2, ckSupplier, ckDepartment, ckItem); await db.SaveChangesAsync(); });
+    async Task<int> Posted(Kind kind, int shelf, decimal quantity, decimal price, int? warehouse = null)
+    {
+        var model = new WarehouseDocumentEdit { WarehouseId = warehouse ?? ckFrom.Id, PartnerId = kind == Kind.Receipt ? ckSupplier.Id : ckDepartment.Id, Notes = "Ghi chú gốc",
+            Lines = [new() { ProductId = ckItem.Id, LocationId = shelf, Quantity = quantity, Price = price }] };
+        var id = await Save(kind, model); await Confirm(kind, id); return id;
+    }
+    async Task<CatalogResult> CancelPosted(Kind kind, int id, string? reason, string? userId = null, string role = AppRoles.Admin)
+    { var version = await Version(kind, id); return await Run(s => s.CancelConfirmedAsync(kind, id, version, reason, default), userId, role); }
+    Task<TonKho> Shelf(int shelf) => Query(db => db.TonKhos.AsNoTracking().SingleAsync(row => row.SanPhamId == ckItem.Id && row.ViTriKhoId == shelf));
+    Task<int> HistoryCount() => Query(db => db.LichSuKhos.CountAsync(row => row.SanPhamId == ckItem.Id));
+
+    var firstReceipt = await Posted(Kind.Receipt, ckShelf.Id, 10, 100);
+    var wrongReceipt = await Posted(Kind.Receipt, ckShelf.Id, 10, 200);
+    var shelfState = await Shelf(ckShelf.Id);
+    Assert(shelfState.SoLuong == 20 && shelfState.DonGiaBinhQuan == 150, "Fixture hủy phiếu sai.");
+    var wrongVersion = await Version(Kind.Receipt, wrongReceipt);
+    Denied(await w.PostAsync($"/Receipts/CancelConfirmed/{wrongReceipt}", new() { ["rowVersion"] = wrongVersion, ["reason"] = "Thủ kho thử" }, formPath: $"/Receipts/Details/{wrongReceipt}"));
+    Denied(await e.PostAsync($"/Receipts/CancelConfirmed/{wrongReceipt}", new() { ["rowVersion"] = wrongVersion, ["reason"] = "Nhân viên thử" }, formPath: "/Account/ChangePassword"));
+    await Forbidden(() => CancelPosted(Kind.Receipt, wrongReceipt, "Thủ kho thử", keeperId, AppRoles.ThuKho));
+    Assert(!(await CancelPosted(Kind.Receipt, wrongReceipt, "   ")).Succeeded && !(await CancelPosted(Kind.Receipt, wrongReceipt, new string('x', 501))).Succeeded, "Hủy được khi thiếu lý do hoặc lý do quá dài.");
+    Assert((await Run(s => s.CancelConfirmedAsync(Kind.Receipt, wrongReceipt, "AAAAAAAAAAA=", "Bản cũ", default))).Conflict, "Hủy bằng phiên bản cũ.");
+    var keeperPage = (await w.PageAsync($"/Receipts/Details/{wrongReceipt}")).Html;
+    var adminPage = (await a.PageAsync($"/Receipts/Details/{wrongReceipt}")).Html;
+    Assert(!keeperPage.Contains("CancelConfirmed") && adminPage.Contains($"/Receipts/CancelConfirmed/{wrongReceipt}") && adminPage.Contains("name=\"reason\""), "Nút hủy phiếu đã xác nhận hiện sai vai trò.");
+    Assert(await HistoryCount() == 2 && (await Shelf(ckShelf.Id)).SoLuong == 20 && await Query(db => db.PhieuNhaps.Where(row => row.Id == wrongReceipt).Select(row => row.TrangThai).SingleAsync()) == TrangThaiChungTu.DaXacNhan, "Lần hủy bị từ chối vẫn đổi dữ liệu.");
+    Pass("Hủy phiếu đã xác nhận: chỉ Admin (Thủ kho/Nhân viên bị chặn cả URL lẫn service, không thấy nút); bắt buộc lý do ≤ 500 ký tự; chống bản cũ");
+
+    var response2 = await a.PostAsync($"/Receipts/CancelConfirmed/{wrongReceipt}", new() { ["rowVersion"] = wrongVersion, ["reason"] = "Nhập sai giá, đúng là 100" }, formPath: $"/Receipts/Details/{wrongReceipt}");
+    Assert(Redirect(response2), "Admin không hủy được phiếu nhập đã xác nhận.");
+    shelfState = await Shelf(ckShelf.Id);
+    Assert(shelfState.SoLuong == 10 && shelfState.DonGiaBinhQuan == 100 && shelfState.GiaTriTon == 1000, "Hủy phiếu nhập không trả tồn/giá vốn về như trước.");
+    var cancelledReceipt = await Query(db => db.PhieuNhaps.AsNoTracking().SingleAsync(row => row.Id == wrongReceipt));
+    Assert(cancelledReceipt.TrangThai == TrangThaiChungTu.DaHuySauXacNhan && cancelledReceipt.NguoiHuyId == actor && cancelledReceipt.NgayHuy.HasValue && cancelledReceipt.LyDoHuy == "Nhập sai giá, đúng là 100", "Không lưu người/thời điểm/lý do hủy.");
+    var cancelHistory = await Query(db => db.LichSuKhos.AsNoTracking().Where(row => row.SanPhamId == ckItem.Id).OrderBy(row => row.Id).ToListAsync());
+    Assert(cancelHistory.Count == 3 && cancelHistory[2].LoaiBienDong == LoaiBienDongKho.HuyNhapKho && cancelHistory[2].SoLuongBienDong == -10 && cancelHistory[2].GiaTriTonSau == 1000
+        && cancelHistory[2].LyDo!.Contains(cancelledReceipt.MaPhieuNhap) && cancelHistory[2].LyDo!.Contains("Nhập sai giá"), "Lịch sử hủy phiếu nhập sai.");
+    Assert((await CancelPosted(Kind.Receipt, wrongReceipt, "Bấm lặp")).Succeeded && await HistoryCount() == 3 && (await Shelf(ckShelf.Id)).SoLuong == 10, "Hủy lặp trả tồn lần nữa.");
+    Assert(!(await Run(s => s.ConfirmAsync(Kind.Receipt, wrongReceipt, null, default))).Succeeded && (await Shelf(ckShelf.Id)).SoLuong == 10, "Xác nhận lại được phiếu đã hủy.");
+    var cancelledPage = WebUtility.HtmlDecode((await a.PageAsync($"/Receipts/Details/{wrongReceipt}")).Html);
+    var cancelledPrint = WebUtility.HtmlDecode((await a.PageAsync($"/Receipts/Print/{wrongReceipt}")).Html);
+    Assert(cancelledPage.Contains("Đã hủy sau xác nhận") && cancelledPage.Contains("Nhập sai giá, đúng là 100") && cancelledPage.Contains($"copyFrom={wrongReceipt}") && !cancelledPage.Contains("CancelConfirmed")
+        && cancelledPrint.Contains("ĐÃ HỦY SAU XÁC NHẬN"), "Trang/bản in phiếu đã hủy thiếu trạng thái, lý do hoặc nút tạo lại.");
+    var listed = await Query(db => db.PhieuNhaps.CountAsync());
+    var copyPage = await a.PageAsync($"/Receipts/Create?copyFrom={wrongReceipt}");
+    var copyForm = HttpSession.Form(copyPage.Html);
+    Assert(copyPage.Response.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(copyPage.Html).Contains("Lập lại từ phiếu") && copyForm["WarehouseId"] == ckFrom.Id.ToString() && copyForm["PartnerId"] == ckSupplier.Id.ToString()
+        && copyForm["Lines[0].ProductId"] == ckItem.Id.ToString() && copyForm["Lines[0].LocationId"] == ckShelf.Id.ToString() && copyForm["Lines[0].Quantity"] == "10" && copyForm["Lines[0].Price"] == "200", "Tạo lại phiếu không điền sẵn đúng dữ liệu.");
+    copyForm["Lines[0].Price"] = "100";
+    Assert(Redirect(await a.PostAsync("/Receipts/Create", copyForm, formPath: $"/Receipts/Create?copyFrom={wrongReceipt}")) && await Query(db => db.PhieuNhaps.CountAsync()) == listed + 1
+        && await Query(db => db.PhieuNhaps.OrderByDescending(row => row.Id).Select(row => row.TrangThai).FirstAsync()) == TrangThaiChungTu.Nhap && (await Shelf(ckShelf.Id)).SoLuong == 10, "Lưu phiếu tạo lại không thành phiếu nháp mới.");
+    Assert((await a.GetAsync($"/Receipts/Create?copyFrom={int.MaxValue}")).StatusCode == HttpStatusCode.NotFound, "Tạo lại từ phiếu không tồn tại.");
+    Pass("Hủy phiếu nhập đã xác nhận: trả đúng tồn, giá vốn, ghi lịch sử loại riêng, lưu lý do; hủy lặp không tác động; trang và bản in ghi rõ; Tạo lại phiếu điền sẵn và lưu thành nháp");
+
+    var ckIssue = await Posted(Kind.Issue, ckShelf.Id, 6, 0);
+    var cancelBlocked = await CancelPosted(Kind.Receipt, firstReceipt, "Muốn hủy khi hàng đã xuất");
+    Assert(!cancelBlocked.Succeeded && cancelBlocked.Errors.Any(error => error.Contains("vị trí CA1")) && (await Shelf(ckShelf.Id)).SoLuong == 4
+        && await Query(db => db.PhieuNhaps.Where(row => row.Id == firstReceipt).Select(row => row.TrangThai).SingleAsync()) == TrangThaiChungTu.DaXacNhan, "Hủy được phiếu nhập khi hàng đã xuất bớt.");
+    Assert((await CancelPosted(Kind.Issue, ckIssue, "Xuất nhầm bộ phận")).Succeeded, "Không hủy được phiếu xuất.");
+    shelfState = await Shelf(ckShelf.Id);
+    var issueHistory = await Query(db => db.LichSuKhos.AsNoTracking().Where(row => row.SanPhamId == ckItem.Id).OrderByDescending(row => row.Id).FirstAsync());
+    Assert(shelfState.SoLuong == 10 && shelfState.DonGiaBinhQuan == 100 && issueHistory.LoaiBienDong == LoaiBienDongKho.HuyXuatKho && issueHistory.SoLuongBienDong == 6, "Hủy phiếu xuất không cộng lại đúng tồn/giá.");
+    Assert((await CancelPosted(Kind.Receipt, firstReceipt, "Nhập trùng")).Succeeded && (await Shelf(ckShelf.Id)).SoLuong == 0 && (await Shelf(ckShelf.Id)).GiaTriTon == 0, "Không hủy được phiếu nhập sau khi đã trả hàng.");
+    Pass("Hủy phiếu: không hủy được phiếu nhập khi vị trí không còn đủ hàng (báo rõ vị trí); hủy phiếu xuất cộng lại đúng giá đã xuất");
+
+    var ckRequestOwner = await Query(db => db.Users.Where(row => row.BoPhanId == department.Id).Select(row => row.Id).FirstAsync());
+    await Receive(ckItem.Id, 5);
+    var ckRequest = await CreateRequest(ckRequestOwner, AppRoles.NhanVien, (ckItem.Id, 5)); Assert((await ApproveAll(ckRequest, actor)).Succeeded, "Không duyệt được yêu cầu thử.");
+    var linkedFirst = await SaveLinked(ckRequest, ckItem.Id, 3); Assert(linkedFirst.Succeeded && (await ConfirmLinked(linkedFirst.Id)).Succeeded, "Không xuất được theo yêu cầu.");
+    var linkedSecond = await SaveLinked(ckRequest, ckItem.Id, 2); Assert(linkedSecond.Succeeded && (await ConfirmLinked(linkedSecond.Id)).Succeeded, "Không xuất phần còn lại.");
+    Assert(await State(ckRequest) == (TrangThaiYeuCau.HoanThanh, 5), "Fixture yêu cầu sai.");
+    Assert(await Run(s => s.CopyAsync(Kind.Issue, linkedSecond.Id, default)) is null && (await Run(s => s.DetailsAsync(Kind.Issue, linkedSecond.Id, default)))!.CanCopy == false, "Phiếu theo yêu cầu vẫn tạo lại được.");
+    Assert((await CancelPosted(Kind.Issue, linkedSecond.Id, "Bộ phận trả lại")).Succeeded && await State(ckRequest) == (TrangThaiYeuCau.DangCapPhat, 3), "Hủy phiếu xuất không trả số đã cấp.");
+    Assert((await CancelPosted(Kind.Issue, linkedFirst.Id, "Bộ phận trả lại")).Succeeded && await State(ckRequest) == (TrangThaiYeuCau.DaDuyet, 0) && await Quantity(ckItem.Id) == 5, "Hủy hết phiếu không đưa yêu cầu về đã duyệt.");
+    var (ckRequestKey, linkedKeys) = (ckRequest.ToString(), new[] { linkedFirst.Id.ToString(), linkedSecond.Id.ToString() });
+    Assert(await Query(db => db.NhatKyHoatDongs.CountAsync(row => row.LoaiDoiTuong == "YeuCauCapPhat" && row.KhoaDoiTuong == ckRequestKey && row.LoaiThaoTac == "Hủy phiếu xuất, trả lại số đã cấp")) == 2
+        && await Query(db => db.NhatKyHoatDongs.CountAsync(row => row.LoaiDoiTuong == "PhieuXuat" && row.LoaiThaoTac == "Hủy phiếu đã xác nhận" && linkedKeys.Contains(row.KhoaDoiTuong!))) == 2, "Nhật ký hủy phiếu thiếu.");
+    var again = await SaveLinked(ckRequest, ckItem.Id, 5); Assert(again.Succeeded && (await ConfirmLinked(again.Id)).Succeeded && await State(ckRequest) == (TrangThaiYeuCau.HoanThanh, 5), "Không xuất lại được sau khi hủy.");
+    Pass("Hủy phiếu xuất theo yêu cầu: trả số đã cấp, yêu cầu về Đang cấp phát/Đã duyệt, ghi nhật ký; không có Tạo lại phiếu; xuất lại được");
+
+    async Task<T> Move<T>(Func<TransferService, Task<T>> action, string? userId = null, string role = AppRoles.ThuKho)
+    {
+        await using var scope = host!.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? keeperId, role);
+        return await action(scope.ServiceProvider.GetRequiredService<TransferService>());
+    }
+    TransferEdit MoveDraft(int fromWarehouse, int toWarehouse, params (int From, int To, decimal Quantity)[] lines)
+        => new() { FromWarehouseId = fromWarehouse, ToWarehouseId = toWarehouse, Lines = lines.Select(line => new TransferLineInput { ProductId = ckItem.Id, FromLocationId = line.From, ToLocationId = line.To, Quantity = line.Quantity }).ToList() };
+    async Task<string> MoveVersion(int id) => Convert.ToBase64String(await Query(db => db.PhieuChuyenKhos.Where(row => row.Id == id).Select(row => row.RowVersion).SingleAsync()));
+    foreach (var path in new[] { "/Transfers", "/Transfers/Create" })
+    {
+        Assert(Redirect(await anonymous.GetAsync(path)), "Khách vào được " + path); Denied(await e.GetAsync(path));
+        Assert((await w.GetAsync(path)).StatusCode == HttpStatusCode.OK && (await a.GetAsync(path)).StatusCode == HttpStatusCode.OK, "Admin/Thủ kho không mở được " + path);
+    }
+    await Forbidden(() => Move(s => s.SaveAsync(MoveDraft(ckFrom.Id, ckTo.Id, (ckShelf.Id, ckTarget.Id, 1)), default), employee.Id, AppRoles.NhanVien));
+    Assert((await a.GetAsync("/Transfers?status=3")).StatusCode == HttpStatusCode.BadRequest && (await a.GetAsync("/Transfers/Details/2147483647")).StatusCode == HttpStatusCode.NotFound, "Bộ lọc/phiếu chuyển sai vẫn hợp lệ.");
+    var transferCount = await Query(db => db.PhieuChuyenKhos.CountAsync());
+    foreach (var bad in new[] { MoveDraft(ckFrom.Id, ckTo.Id, (ckShelf.Id, ckShelf.Id, 1)), MoveDraft(ckFrom.Id, ckFrom.Id, (ckShelf.Id, ckShelf.Id, 1)), MoveDraft(ckFrom.Id, ckTo.Id, (ckTarget.Id, ckShelf.Id, 1)),
+        MoveDraft(ckFrom.Id, ckTo.Id, (ckShelf.Id, ckShelf2.Id, 1)), MoveDraft(ckFrom.Id, ckTo.Id, (ckShelf.Id, ckTarget.Id, 0)), MoveDraft(ckFrom.Id, ckTo.Id, (ckShelf.Id, ckTarget.Id, 1), (ckShelf.Id, ckTarget.Id, 2)),
+        MoveDraft(ckFrom.Id, ckTo.Id), MoveDraft(ckFrom.Id, ckTo.Id, Enumerable.Range(0, 101).Select(_ => (ckShelf.Id, ckTarget.Id, 1m)).ToArray()) })
+        Assert(!(await Move(s => s.SaveAsync(bad, default))).Succeeded, "Chấp nhận phiếu chuyển sai (cùng vị trí, vị trí khác kho, số 0, dòng trùng, rỗng, quá 100 dòng).");
+    var ckBadPost = await w.PostAsync("/Transfers/Create", new() { ["FromWarehouseId"] = ckFrom.Id.ToString(), ["ToWarehouseId"] = ckTo.Id.ToString(), ["Lines[0].ProductId"] = ckItem.Id.ToString(),
+        ["Lines[0].FromLocationId"] = ckShelf.Id.ToString(), ["Lines[0].ToLocationId"] = ckTarget.Id.ToString(), ["Lines[0].Quantity"] = "1.500" });
+    Assert(ckBadPost.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(await ckBadPost.Content.ReadAsStringAsync()).Contains("1.500") && await Query(db => db.PhieuChuyenKhos.CountAsync()) == transferCount, "Chấp nhận số mơ hồ 1.500 khi chuyển kho.");
+    Pass("Chuyển kho: chỉ Admin/Thủ kho; từ chối cùng vị trí, vị trí không thuộc kho, số 0 hoặc mơ hồ, dòng trùng, phiếu rỗng hoặc quá 100 dòng");
+
+    await Posted(Kind.Receipt, ckShelf.Id, 10, 120);
+    await Posted(Kind.Receipt, ckTarget.Id, 5, 200, ckTo.Id);
+    var moveFields = new Dictionary<string, string> { ["FromWarehouseId"] = ckFrom.Id.ToString(), ["ToWarehouseId"] = ckTo.Id.ToString(), ["Notes"] = "Chuyển sang kho phụ",
+        ["Lines[0].ProductId"] = ckItem.Id.ToString(), ["Lines[0].FromLocationId"] = ckShelf.Id.ToString(), ["Lines[0].ToLocationId"] = ckTarget.Id.ToString(), ["Lines[0].Quantity"] = "4",
+        ["Lines[1].ProductId"] = ckItem.Id.ToString(), ["Lines[1].FromLocationId"] = ckShelf.Id.ToString(), ["Lines[1].ToLocationId"] = ckTarget2.Id.ToString(), ["Lines[1].Quantity"] = "1,5",
+        ["NguoiTaoId"] = employee.Id, ["TrangThai"] = "1" };
+    var historyBeforeMove = await HistoryCount();
+    var moveSaved = await w.PostAsync("/Transfers/Create", moveFields);
+    Assert(Redirect(moveSaved), "Thủ kho không lưu được phiếu chuyển: " + string.Join(" | ", Regex.Matches(WebUtility.HtmlDecode(await moveSaved.Content.ReadAsStringAsync()), "<li>([^<]*)</li>").Select(match => match.Groups[1].Value).Take(5)));
+    var moveId = await Query(db => db.PhieuChuyenKhos.OrderByDescending(row => row.Id).Select(row => row.Id).FirstAsync());
+    var moveDoc = await Query(db => db.PhieuChuyenKhos.AsNoTracking().Include(row => row.ChiTiets).SingleAsync(row => row.Id == moveId));
+    Assert(moveDoc.TrangThai == TrangThaiChungTu.Nhap && moveDoc.NguoiTaoId == keeperId && moveDoc.ChiTiets.Count == 2 && moveDoc.ChiTiets.Any(line => line.SoLuong == 1.5m)
+        && await HistoryCount() == historyBeforeMove && (await Shelf(ckShelf.Id)).SoLuong == 10, "Phiếu chuyển nháp đổi tồn hoặc tin trường giả mạo.");
+    var moveEditor = await Move(s => s.EditorAsync(moveId, default));
+    moveEditor!.FromWarehouseId = ckTo.Id;
+    Assert(!(await Move(s => s.SaveAsync(moveEditor, default))).Succeeded, "Đổi được kho của phiếu chuyển đã lưu.");
+    var draftPage = WebUtility.HtmlDecode((await w.PageAsync($"/Transfers/Details/{moveId}")).Html);
+    Assert(draftPage.Contains(moveDoc.MaPhieuChuyen) && draftPage.Contains("Xác nhận chuyển kho") && draftPage.Contains("Chốt khi xác nhận") && (await w.GetAsync($"/Transfers/Edit/{moveId}")).StatusCode == HttpStatusCode.OK, "Trang phiếu chuyển nháp sai.");
+    var moveVersion = await MoveVersion(moveId);
+    Denied(await e.PostAsync($"/Transfers/Confirm/{moveId}", new() { ["rowVersion"] = moveVersion }, formPath: "/Account/ChangePassword"));
+    Assert(Redirect(await w.PostAsync($"/Transfers/Confirm/{moveId}", new() { ["rowVersion"] = moveVersion }, formPath: $"/Transfers/Details/{moveId}")), "Không xác nhận được phiếu chuyển.");
+    var (fromShelf, sideShelf, targetShelf) = (await Shelf(ckShelf.Id), await Shelf(ckTarget2.Id), await Shelf(ckTarget.Id));
+    Assert(fromShelf.SoLuong == 4.5m && fromShelf.DonGiaBinhQuan == 120 && fromShelf.GiaTriTon == 540 && sideShelf.SoLuong == 1.5m && sideShelf.DonGiaBinhQuan == 120
+        && targetShelf.SoLuong == 9 && targetShelf.DonGiaBinhQuan == InventoryValuation.Average(1000, 480, 9), "Chuyển kho sai số lượng hoặc giá vốn.");
+    moveDoc = await Query(db => db.PhieuChuyenKhos.AsNoTracking().Include(row => row.ChiTiets).SingleAsync(row => row.Id == moveId));
+    var moveHistory = await Query(db => db.LichSuKhos.AsNoTracking().Where(row => row.ChiTietPhieuChuyenId != null && row.ChiTietPhieuChuyen!.PhieuChuyenKhoId == moveId).OrderBy(row => row.Id).ToListAsync());
+    Assert(moveDoc.TrangThai == TrangThaiChungTu.DaXacNhan && moveDoc.NguoiXacNhanId == keeperId && moveDoc.ChiTiets.All(line => line.DonGia == 120) && moveDoc.ChiTiets.Sum(line => line.ThanhTien) == 660
+        && moveHistory.Count == 4 && moveHistory.Count(row => row.LoaiBienDong == LoaiBienDongKho.ChuyenDi && row.SoLuongBienDong < 0) == 2 && moveHistory.Count(row => row.LoaiBienDong == LoaiBienDongKho.ChuyenDen && row.SoLuongBienDong > 0) == 2
+        && moveHistory.All(row => row.LyDo!.Contains(moveDoc.MaPhieuChuyen)), "Phiếu/lịch sử chuyển kho sai.");
+    Assert((await Move(s => s.ConfirmAsync(moveId, null, default))).Succeeded && await HistoryCount() == historyBeforeMove + 4 && (await Shelf(ckShelf.Id)).SoLuong == 4.5m, "Xác nhận lặp chuyển hàng lần nữa.");
+    Assert(!(await Move(async s => await s.CancelAsync(moveId, await MoveVersion(moveId), default))).Succeeded && !(await Move(s => s.SaveAsync(moveEditor, default))).Succeeded, "Hủy/sửa được phiếu chuyển đã xác nhận.");
+    Pass("Chuyển kho: lưu nháp không đổi tồn; đổi kho bị chặn; xác nhận trừ vị trí đi, cộng vị trí đến theo giá vốn bình quân; ghi lịch sử đi/đến; bấm lặp không tác động; đã xác nhận thì khóa");
+
+    var chain = await Move(s => s.SaveAsync(MoveDraft(ckFrom.Id, ckFrom.Id, (ckShelf.Id, ckShelf2.Id, 2), (ckShelf2.Id, ckShelf3.Id, 2)), default));
+    var chainConfirm = chain.Succeeded ? await Move(async s => await s.ConfirmAsync(chain.Id, await MoveVersion(chain.Id), default)) : chain;
+    Assert(chain.Succeeded && chainConfirm.Succeeded, "Không chuyển nối tiếp qua vị trí trung gian: " + string.Join("; ", chainConfirm.Errors));
+    Assert((await Shelf(ckShelf.Id)).SoLuong == 2.5m && (await Shelf(ckShelf2.Id)).SoLuong == 0 && (await Shelf(ckShelf3.Id)).SoLuong == 2 && (await Shelf(ckShelf3.Id)).DonGiaBinhQuan == 120, "Chuyển nối tiếp sai số lượng.");
+    var tooMuch = await Move(s => s.SaveAsync(MoveDraft(ckFrom.Id, ckTo.Id, (ckShelf.Id, ckTarget.Id, 100)), default));
+    var historyBeforeFail = await HistoryCount();
+    var tooMuchResult = await Move(async s => await s.ConfirmAsync(tooMuch.Id, await MoveVersion(tooMuch.Id), default));
+    Assert(tooMuch.Succeeded && !tooMuchResult.Succeeded && tooMuchResult.Errors.Any(error => error.Contains("Không đủ tồn để chuyển")) && await HistoryCount() == historyBeforeFail && (await Shelf(ckShelf.Id)).SoLuong == 2.5m, "Chuyển được khi không đủ hàng.");
+    Assert((await Move(async s => await s.CancelAsync(tooMuch.Id, await MoveVersion(tooMuch.Id), default))).Succeeded && await Query(db => db.PhieuChuyenKhos.Where(row => row.Id == tooMuch.Id).Select(row => row.TrangThai).SingleAsync()) == TrangThaiChungTu.DaHuy
+        && !(await Move(async s => await s.ConfirmAsync(tooMuch.Id, await MoveVersion(tooMuch.Id), default))).Succeeded, "Hủy phiếu chuyển nháp sai.");
+    Pass("Chuyển kho: trong cùng một kho, một vị trí vừa nhận vừa chuyển tiếp trong cùng phiếu; thiếu hàng thì cả phiếu không đổi gì; hủy nháp thì không xác nhận được nữa");
+
+    var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+    var ckFilter = new StockReportFilter { From = today.AddDays(-1), To = today.AddDays(1), Search = "VT-CK" };
+    var toRow = (await Report(new() { From = ckFilter.From, To = ckFilter.To, Search = ckFilter.Search, WarehouseId = ckTo.Id })).Rows.Single(row => row.ProductId == ckItem.Id);
+    var fromRow = (await Report(new() { From = ckFilter.From, To = ckFilter.To, Search = ckFilter.Search, WarehouseId = ckFrom.Id })).Rows.Single(row => row.ProductId == ckItem.Id);
+    var allRow = (await Report(ckFilter)).Rows.Single(row => row.ProductId == ckItem.Id);
+    Assert(toRow.Transferred.Quantity == 5.5m && toRow.Received.Quantity == 5 && toRow.Closing.Quantity == 10.5m && fromRow.Transferred.Quantity == -5.5m && fromRow.Received.Quantity == 10 && fromRow.Received.Value == 1200
+        && fromRow.Issued.Quantity == 0 && fromRow.Closing.Quantity == 4.5m && allRow.Transferred.Quantity == 0 && allRow.Closing.Quantity == await Quantity(ckItem.Id), "Báo cáo tính sai chuyển kho hoặc phiếu bị hủy.");
+    var ckExport = await w.GetAsync($"/Reports/Export?from={ckFilter.From:yyyy-MM-dd}&to={ckFilter.To:yyyy-MM-dd}&warehouseId={ckTo.Id}&search=VT-CK");
+    using (var zip = new System.IO.Compression.ZipArchive(await ckExport.Content.ReadAsStreamAsync()))
+    {
+        using var reader = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()); var sheet = System.Xml.Linq.XDocument.Parse(await reader.ReadToEndAsync());
+        var sheetRows = sheet.Descendants().Where(node => node.Name.LocalName == "row").ToList();
+        Assert(sheetRows[0].Value.Contains("Chuyển kho - SL") && sheetRows[0].Value.Contains("Chuyển kho - Giá trị (đ)") && sheetRows.All(row => row.Elements().Count() == 16), "Excel báo cáo thiếu cột chuyển kho.");
+    }
+    var reportHtml = WebUtility.HtmlDecode((await w.PageAsync($"/Reports?from={ckFilter.From:yyyy-MM-dd}&to={ckFilter.To:yyyy-MM-dd}&warehouseId={ckTo.Id}&search=VT-CK")).Html);
+    Assert(reportHtml.Contains("Chuyển kho (đến") && reportHtml.Contains(">Chuyển kho</th>"), "Trang báo cáo thiếu cột/thẻ chuyển kho.");
+    foreach (var (row, scope) in new[] { (toRow, (int?)ckTo.Id), (fromRow, ckFrom.Id), (allRow, null) })
+    {
+        var scoped = (await Card(s => s.PageAsync(new StockCardFilter { ProductId = ckItem.Id, WarehouseId = scope, From = ckFilter.From, To = ckFilter.To }, default)))!.Summary;
+        var scopedIssued = scoped.Issued + scoped.CancelledIssues;
+        Assert(row.Received == scoped.Received + scoped.CancelledReceipts && row.Issued == new StockCardAmount(-scopedIssued.Quantity, -scopedIssued.Value)
+            && row.Transferred == scoped.TransferIn + scoped.TransferOut && row.Closing == scoped.Closing, "Báo cáo khác thẻ kho khi có chuyển kho/hủy phiếu.");
+    }
+    var ckCard = await Card(s => s.PageAsync(new StockCardFilter { ProductId = ckItem.Id, From = ckFilter.From, To = ckFilter.To }, default));
+    Assert(ckCard!.Summary.TransferIn.Quantity == 9.5m && ckCard.Summary.TransferOut.Quantity == -9.5m && ckCard.Summary.CancelledReceipts.Quantity == -20 && ckCard.Summary.CancelledIssues.Quantity == 11
+        && ckCard.Summary.Closing.Quantity == await Quantity(ckItem.Id) && ckCard.Results.Items.Where(row => row.Type is LoaiBienDongKho.ChuyenDi or LoaiBienDongKho.ChuyenDen).All(row => row.DocumentId == moveId || row.DocumentId == chain.Id)
+        && ckCard.Results.Items.Any(row => row.Type == LoaiBienDongKho.ChuyenDen && row.Code == moveDoc.MaPhieuChuyen) && ckCard.Results.Items.Any(row => row.Type == LoaiBienDongKho.HuyNhapKho && row.DocumentId == wrongReceipt), "Thẻ kho sai loại chuyển kho/hủy phiếu.");
+    var ckCardHtml = (await w.PageAsync($"/StockCards?productId={ckItem.Id}&from={ckFilter.From:yyyy-MM-dd}&to={ckFilter.To:yyyy-MM-dd}")).Html;
+    Assert(ckCardHtml.Contains($"/Transfers/Details/{moveId}") && ckCardHtml.Contains($"/Receipts/Details/{wrongReceipt}"), "Thẻ kho không mở được phiếu chuyển/phiếu đã hủy.");
+    Pass("Chuyển kho và hủy phiếu trên báo cáo (cột riêng, đến − đi, toàn công ty bằng 0, Excel 16 cột) và thẻ kho (loại riêng, tổng hợp, liên kết phiếu)");
+
+    var listHtml = WebUtility.HtmlDecode((await w.PageAsync($"/Transfers?status=1&warehouseId={ckTo.Id}")).Html);
+    var printHtml = WebUtility.HtmlDecode((await w.PageAsync($"/Transfers/Print/{moveId}")).Html);
+    var confirmedPage = WebUtility.HtmlDecode((await w.PageAsync($"/Transfers/Details/{moveId}")).Html);
+    Assert(listHtml.Contains(moveDoc.MaPhieuChuyen) && !listHtml.Contains(await Query(db => db.PhieuChuyenKhos.Where(row => row.Id == tooMuch.Id).Select(row => row.MaPhieuChuyen).SingleAsync()))
+        && printHtml.Contains("PHIẾU CHUYỂN KHO") && printHtml.Contains("Kho chuyển đến") && printHtml.Contains("660") && !confirmedPage.Contains("Xác nhận chuyển kho</button>") && confirmedPage.Contains("1,5"), "Danh sách/bản in/chi tiết phiếu chuyển sai.");
+    var auditHtml = WebUtility.HtmlDecode((await a.PageAsync("/AuditLogs?type=PhieuChuyenKho")).Html);
+    Assert(auditHtml.Contains(moveDoc.MaPhieuChuyen) && auditHtml.Contains("href=\"/Transfers/Details/") && auditHtml.Contains("Chuyển kho"), "Nhật ký không có phiếu chuyển kho.");
+    var sideDraft = await Move(s => s.SaveAsync(MoveDraft(ckFrom.Id, ckFrom.Id, (ckShelf.Id, ckShelf2.Id, 1)), default));
+    Assert(sideDraft.Succeeded && !(await SetProductActive(ckItem.Id, false)).Succeeded, "Ngừng được sản phẩm còn phiếu chuyển nháp.");
+    var sidebar = WebUtility.HtmlDecode((await w.PageAsync("/")).Html);
+    Assert(sidebar.Contains("4.1. Chuyển kho") && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains("4.1. Chuyển kho"), "Menu chuyển kho hiện sai vai trò.");
+    Pass("Chuyển kho: danh sách lọc theo kho/trạng thái, bản in, nhật ký có liên kết; menu chỉ cho Admin/Thủ kho; phiếu nháp chặn ngừng sử dụng sản phẩm");
+
     await Db(async db =>
     {
         foreach (var stock in await db.TonKhos.AsNoTracking().ToListAsync())
@@ -1592,7 +1798,7 @@ try
     var trialBefore = await TableCounts();
     var trialAccounts = await AccountState();
     var linkedAccounts = await Query(db => db.Users.CountAsync(row => row.BoPhanId != null));
-    Assert(new[] { "SanPham", "PhieuNhap", "PhieuXuat", "KiemKe", "YeuCauCapPhat", "LichSuKho", "TonKho", "NhatKyHoatDong", "BoPhan", "ViTriKho" }.All(name => trialBefore[name] > 0) && linkedAccounts > 0,
+    Assert(new[] { "SanPham", "PhieuNhap", "PhieuXuat", "PhieuChuyenKho", "ChiTietPhieuChuyen", "KiemKe", "YeuCauCapPhat", "LichSuKho", "TonKho", "NhatKyHoatDong", "BoPhan", "ViTriKho" }.All(name => trialBefore[name] > 0) && linkedAccounts > 0,
         "Bộ kiểm thử chưa có đủ dữ liệu để thử xóa.");
     // Chuỗi kết nối như của web (tài khoản SQL riêng): lệnh bỏ tài khoản này, dùng tài khoản Windows, không in mật khẩu.
     var webStyleMain = database.ConnectionString + ";User ID=qlk_khong_ton_tai;Password=MatKhauGia_123";

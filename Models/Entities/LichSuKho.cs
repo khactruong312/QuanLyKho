@@ -9,6 +9,7 @@ public class LichSuKho
     public int? ChiTietPhieuNhapId { get; set; }
     public int? ChiTietPhieuXuatId { get; set; }
     public int? ChiTietKiemKeId { get; set; }
+    public int? ChiTietPhieuChuyenId { get; set; }
     public decimal SoLuongTruoc { get; set; }
     public decimal SoLuongBienDong { get; set; }
     public decimal SoLuongSau { get; set; }
@@ -23,4 +24,5 @@ public class LichSuKho
     public ChiTietPhieuNhap? ChiTietPhieuNhap { get; set; }
     public ChiTietPhieuXuat? ChiTietPhieuXuat { get; set; }
     public ChiTietKiemKe? ChiTietKiemKe { get; set; }
+    public ChiTietPhieuChuyen? ChiTietPhieuChuyen { get; set; }
 }

@@ -366,6 +366,81 @@ namespace QuanLyKhoKCN.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.ChiTietPhieuChuyen", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("DonGia")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("KhoDenId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KhoDiId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("NgayTao")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<int>("PhieuChuyenKhoId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SanPhamId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SoLuong")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("ThanhTien")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasPrecision(28, 4)
+                        .HasColumnType("decimal(28,4)")
+                        .HasComputedColumnSql("CONVERT(decimal(28,4), [SoLuong] * [DonGia])", true);
+
+                    b.Property<int>("ViTriDenId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ViTriDiId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SanPhamId");
+
+                    b.HasIndex("ViTriDenId", "KhoDenId");
+
+                    b.HasIndex("ViTriDiId", "KhoDiId");
+
+                    b.HasIndex("PhieuChuyenKhoId", "KhoDiId", "KhoDenId");
+
+                    b.HasIndex("PhieuChuyenKhoId", "SanPhamId", "ViTriDiId", "ViTriDenId")
+                        .IsUnique();
+
+                    b.ToTable("ChiTietPhieuChuyen", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChiTietPhieuChuyen_DonGia", "[DonGia] >= 0");
+
+                            t.HasCheckConstraint("CK_ChiTietPhieuChuyen_SoLuong", "[SoLuong] > 0");
+
+                            t.HasCheckConstraint("CK_ChiTietPhieuChuyen_ViTri", "[ViTriDiId] <> [ViTriDenId]");
+                        });
+                });
+
             modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.ChiTietPhieuNhap", b =>
                 {
                     b.Property<int>("Id")
@@ -791,6 +866,9 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.Property<int?>("ChiTietKiemKeId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ChiTietPhieuChuyenId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("ChiTietPhieuNhapId")
                         .HasColumnType("int");
 
@@ -854,17 +932,23 @@ namespace QuanLyKhoKCN.Data.Migrations
                         .IsUnique()
                         .HasFilter("[ChiTietKiemKeId] IS NOT NULL");
 
-                    b.HasIndex("ChiTietPhieuNhapId")
-                        .IsUnique()
-                        .HasFilter("[ChiTietPhieuNhapId] IS NOT NULL");
-
-                    b.HasIndex("ChiTietPhieuXuatId")
-                        .IsUnique()
-                        .HasFilter("[ChiTietPhieuXuatId] IS NOT NULL");
-
                     b.HasIndex("NguoiThucHienId");
 
                     b.HasIndex("ViTriKhoId");
+
+                    b.HasIndex("ChiTietPhieuChuyenId", "LoaiBienDong")
+                        .IsUnique()
+                        .HasFilter("[ChiTietPhieuChuyenId] IS NOT NULL");
+
+                    b.HasIndex("ChiTietPhieuChuyenId", "SanPhamId");
+
+                    b.HasIndex("ChiTietPhieuNhapId", "LoaiBienDong")
+                        .IsUnique()
+                        .HasFilter("[ChiTietPhieuNhapId] IS NOT NULL");
+
+                    b.HasIndex("ChiTietPhieuXuatId", "LoaiBienDong")
+                        .IsUnique()
+                        .HasFilter("[ChiTietPhieuXuatId] IS NOT NULL");
 
                     b.HasIndex("LoaiBienDong", "NgayTao");
 
@@ -882,7 +966,7 @@ namespace QuanLyKhoKCN.Data.Migrations
 
                             t.HasCheckConstraint("CK_LichSuKho_LyDo", "LEN(LTRIM(RTRIM([LyDo]))) > 0");
 
-                            t.HasCheckConstraint("CK_LichSuKho_NguonChungTu", "([LoaiBienDong] = 1 AND [ChiTietPhieuNhapId] IS NOT NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NULL AND [SoLuongBienDong] > 0) OR ([LoaiBienDong] = 2 AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NOT NULL AND [ChiTietKiemKeId] IS NULL AND [SoLuongBienDong] < 0) OR ([LoaiBienDong] = 3 AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NOT NULL AND [SoLuongBienDong] <> 0)");
+                            t.HasCheckConstraint("CK_LichSuKho_NguonChungTu", "([LoaiBienDong] IN (1, 4) AND [ChiTietPhieuNhapId] IS NOT NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NULL AND [ChiTietPhieuChuyenId] IS NULL AND (([LoaiBienDong] = 1 AND [SoLuongBienDong] > 0) OR ([LoaiBienDong] = 4 AND [SoLuongBienDong] < 0))) OR ([LoaiBienDong] IN (2, 5) AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NOT NULL AND [ChiTietKiemKeId] IS NULL AND [ChiTietPhieuChuyenId] IS NULL AND (([LoaiBienDong] = 2 AND [SoLuongBienDong] < 0) OR ([LoaiBienDong] = 5 AND [SoLuongBienDong] > 0))) OR ([LoaiBienDong] = 3 AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NOT NULL AND [ChiTietPhieuChuyenId] IS NULL AND [SoLuongBienDong] <> 0) OR ([LoaiBienDong] IN (6, 7) AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NULL AND [ChiTietPhieuChuyenId] IS NOT NULL AND (([LoaiBienDong] = 6 AND [SoLuongBienDong] < 0) OR ([LoaiBienDong] = 7 AND [SoLuongBienDong] > 0)))");
 
                             t.HasCheckConstraint("CK_LichSuKho_SoLuong", "[SoLuongTruoc] >= 0 AND [SoLuongSau] >= 0 AND [SoLuongSau] = [SoLuongTruoc] + [SoLuongBienDong]");
                         });
@@ -1016,6 +1100,83 @@ namespace QuanLyKhoKCN.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.PhieuChuyenKho", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("KhoDenId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KhoDiId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MaPhieuChuyen")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Vietnamese_100_CI_AS");
+
+                    b.Property<DateTimeOffset>("NgayTao")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTimeOffset?>("NgayXacNhan")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("NguoiTaoId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("NguoiXacNhanId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaPhieuChuyen")
+                        .IsUnique();
+
+                    b.HasIndex("NguoiTaoId");
+
+                    b.HasIndex("NguoiXacNhanId");
+
+                    b.HasIndex("KhoDenId", "NgayTao");
+
+                    b.HasIndex("KhoDiId", "NgayTao");
+
+                    b.HasIndex("TrangThai", "NgayTao");
+
+                    b.ToTable("PhieuChuyenKho", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PhieuChuyenKho_MaPhieuChuyen_NotBlank", "LEN(LTRIM(RTRIM([MaPhieuChuyen]))) > 0");
+
+                            t.HasCheckConstraint("CK_PhieuChuyenKho_TrangThai", "[TrangThai] IN (0, 1, 2)");
+
+                            t.HasCheckConstraint("CK_PhieuChuyenKho_XacNhan", "([TrangThai] IN (1) AND [NguoiXacNhanId] IS NOT NULL AND [NgayXacNhan] IS NOT NULL AND [NgayXacNhan] >= [NgayTao]) OR ([TrangThai] IN (0, 2) AND [NguoiXacNhanId] IS NULL AND [NgayXacNhan] IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.PhieuNhap", b =>
                 {
                     b.Property<int>("Id")
@@ -1031,11 +1192,19 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.Property<int>("KhoId")
                         .HasColumnType("int");
 
+                    b.Property<string>("LyDoHuy")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("MaPhieuNhap")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
                         .UseCollation("Vietnamese_100_CI_AS");
+
+                    b.Property<DateTimeOffset?>("NgayHuy")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
 
                     b.Property<DateTimeOffset>("NgayTao")
                         .ValueGeneratedOnAdd()
@@ -1046,6 +1215,10 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.Property<DateTimeOffset?>("NgayXacNhan")
                         .HasPrecision(3)
                         .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("NguoiHuyId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<string>("NguoiTaoId")
                         .IsRequired()
@@ -1073,6 +1246,8 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.HasIndex("MaPhieuNhap")
                         .IsUnique();
 
+                    b.HasIndex("NguoiHuyId");
+
                     b.HasIndex("NguoiTaoId");
 
                     b.HasIndex("NguoiXacNhanId");
@@ -1085,11 +1260,13 @@ namespace QuanLyKhoKCN.Data.Migrations
 
                     b.ToTable("PhieuNhap", null, t =>
                         {
+                            t.HasCheckConstraint("CK_PhieuNhap_HuySauXacNhan", "([TrangThai] = 3 AND [NguoiHuyId] IS NOT NULL AND [NgayHuy] IS NOT NULL AND [NgayHuy] >= [NgayXacNhan] AND LEN(LTRIM(RTRIM([LyDoHuy]))) > 0) OR ([TrangThai] <> 3 AND [NguoiHuyId] IS NULL AND [NgayHuy] IS NULL AND [LyDoHuy] IS NULL)");
+
                             t.HasCheckConstraint("CK_PhieuNhap_MaPhieuNhap_NotBlank", "LEN(LTRIM(RTRIM([MaPhieuNhap]))) > 0");
 
-                            t.HasCheckConstraint("CK_PhieuNhap_TrangThai", "[TrangThai] IN (0, 1, 2)");
+                            t.HasCheckConstraint("CK_PhieuNhap_TrangThai", "[TrangThai] IN (0, 1, 2, 3)");
 
-                            t.HasCheckConstraint("CK_PhieuNhap_XacNhan", "([TrangThai] = 1 AND [NguoiXacNhanId] IS NOT NULL AND [NgayXacNhan] IS NOT NULL AND [NgayXacNhan] >= [NgayTao]) OR ([TrangThai] IN (0, 2) AND [NguoiXacNhanId] IS NULL AND [NgayXacNhan] IS NULL)");
+                            t.HasCheckConstraint("CK_PhieuNhap_XacNhan", "([TrangThai] IN (1, 3) AND [NguoiXacNhanId] IS NOT NULL AND [NgayXacNhan] IS NOT NULL AND [NgayXacNhan] >= [NgayTao]) OR ([TrangThai] IN (0, 2) AND [NguoiXacNhanId] IS NULL AND [NgayXacNhan] IS NULL)");
                         });
                 });
 
@@ -1111,11 +1288,19 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.Property<int>("KhoId")
                         .HasColumnType("int");
 
+                    b.Property<string>("LyDoHuy")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("MaPhieuXuat")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
                         .UseCollation("Vietnamese_100_CI_AS");
+
+                    b.Property<DateTimeOffset?>("NgayHuy")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
 
                     b.Property<DateTimeOffset>("NgayTao")
                         .ValueGeneratedOnAdd()
@@ -1126,6 +1311,10 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.Property<DateTimeOffset?>("NgayXacNhan")
                         .HasPrecision(3)
                         .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("NguoiHuyId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<string>("NguoiTaoId")
                         .IsRequired()
@@ -1155,6 +1344,8 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.HasIndex("MaPhieuXuat")
                         .IsUnique();
 
+                    b.HasIndex("NguoiHuyId");
+
                     b.HasIndex("NguoiTaoId");
 
                     b.HasIndex("NguoiXacNhanId");
@@ -1167,11 +1358,13 @@ namespace QuanLyKhoKCN.Data.Migrations
 
                     b.ToTable("PhieuXuat", null, t =>
                         {
+                            t.HasCheckConstraint("CK_PhieuXuat_HuySauXacNhan", "([TrangThai] = 3 AND [NguoiHuyId] IS NOT NULL AND [NgayHuy] IS NOT NULL AND [NgayHuy] >= [NgayXacNhan] AND LEN(LTRIM(RTRIM([LyDoHuy]))) > 0) OR ([TrangThai] <> 3 AND [NguoiHuyId] IS NULL AND [NgayHuy] IS NULL AND [LyDoHuy] IS NULL)");
+
                             t.HasCheckConstraint("CK_PhieuXuat_MaPhieuXuat_NotBlank", "LEN(LTRIM(RTRIM([MaPhieuXuat]))) > 0");
 
-                            t.HasCheckConstraint("CK_PhieuXuat_TrangThai", "[TrangThai] IN (0, 1, 2)");
+                            t.HasCheckConstraint("CK_PhieuXuat_TrangThai", "[TrangThai] IN (0, 1, 2, 3)");
 
-                            t.HasCheckConstraint("CK_PhieuXuat_XacNhan", "([TrangThai] = 1 AND [NguoiXacNhanId] IS NOT NULL AND [NgayXacNhan] IS NOT NULL AND [NgayXacNhan] >= [NgayTao]) OR ([TrangThai] IN (0, 2) AND [NguoiXacNhanId] IS NULL AND [NgayXacNhan] IS NULL)");
+                            t.HasCheckConstraint("CK_PhieuXuat_XacNhan", "([TrangThai] IN (1, 3) AND [NguoiXacNhanId] IS NOT NULL AND [NgayXacNhan] IS NOT NULL AND [NgayXacNhan] >= [NgayTao]) OR ([TrangThai] IN (0, 2) AND [NguoiXacNhanId] IS NULL AND [NgayXacNhan] IS NULL)");
                         });
                 });
 
@@ -1616,6 +1809,44 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.Navigation("ViTriKho");
                 });
 
+            modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.ChiTietPhieuChuyen", b =>
+                {
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.SanPham", "SanPham")
+                        .WithMany()
+                        .HasForeignKey("SanPhamId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.ViTriKho", "ViTriDen")
+                        .WithMany()
+                        .HasForeignKey("ViTriDenId", "KhoDenId")
+                        .HasPrincipalKey("Id", "KhoId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.ViTriKho", "ViTriDi")
+                        .WithMany()
+                        .HasForeignKey("ViTriDiId", "KhoDiId")
+                        .HasPrincipalKey("Id", "KhoId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.PhieuChuyenKho", "PhieuChuyenKho")
+                        .WithMany("ChiTiets")
+                        .HasForeignKey("PhieuChuyenKhoId", "KhoDiId", "KhoDenId")
+                        .HasPrincipalKey("Id", "KhoDiId", "KhoDenId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("PhieuChuyenKho");
+
+                    b.Navigation("SanPham");
+
+                    b.Navigation("ViTriDen");
+
+                    b.Navigation("ViTriDi");
+                });
+
             modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.ChiTietPhieuNhap", b =>
                 {
                     b.HasOne("QuanLyKhoKCN.Models.Entities.SanPham", "SanPham")
@@ -1743,6 +1974,12 @@ namespace QuanLyKhoKCN.Data.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.ChiTietPhieuChuyen", "ChiTietPhieuChuyen")
+                        .WithMany()
+                        .HasForeignKey("ChiTietPhieuChuyenId", "SanPhamId")
+                        .HasPrincipalKey("Id", "SanPhamId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("QuanLyKhoKCN.Models.Entities.ChiTietKiemKe", "ChiTietKiemKe")
                         .WithMany()
                         .HasForeignKey("ChiTietKiemKeId", "SanPhamId", "ViTriKhoId")
@@ -1763,6 +2000,8 @@ namespace QuanLyKhoKCN.Data.Migrations
 
                     b.Navigation("ChiTietKiemKe");
 
+                    b.Navigation("ChiTietPhieuChuyen");
+
                     b.Navigation("ChiTietPhieuNhap");
 
                     b.Navigation("ChiTietPhieuXuat");
@@ -1780,6 +2019,36 @@ namespace QuanLyKhoKCN.Data.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
                 });
 
+            modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.PhieuChuyenKho", b =>
+                {
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.Kho", "KhoDen")
+                        .WithMany()
+                        .HasForeignKey("KhoDenId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.Kho", "KhoDi")
+                        .WithMany()
+                        .HasForeignKey("KhoDiId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("NguoiTaoId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("NguoiXacNhanId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("KhoDen");
+
+                    b.Navigation("KhoDi");
+                });
+
             modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.PhieuNhap", b =>
                 {
                     b.HasOne("QuanLyKhoKCN.Models.Entities.Kho", "Kho")
@@ -1787,6 +2056,11 @@ namespace QuanLyKhoKCN.Data.Migrations
                         .HasForeignKey("KhoId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("NguoiHuyId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("QuanLyKhoKCN.Models.Entities.ApplicationUser", null)
                         .WithMany()
@@ -1823,6 +2097,11 @@ namespace QuanLyKhoKCN.Data.Migrations
                         .HasForeignKey("KhoId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("NguoiHuyId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("QuanLyKhoKCN.Models.Entities.ApplicationUser", null)
                         .WithMany()
@@ -1969,6 +2248,11 @@ namespace QuanLyKhoKCN.Data.Migrations
                 });
 
             modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.KiemKe", b =>
+                {
+                    b.Navigation("ChiTiets");
+                });
+
+            modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.PhieuChuyenKho", b =>
                 {
                     b.Navigation("ChiTiets");
                 });

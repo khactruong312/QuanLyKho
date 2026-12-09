@@ -33,7 +33,7 @@ try
     await using (var context = new ApplicationDbContext(options))
     {
         var entities = context.Model.GetEntityTypes().ToArray();
-        Assert(entities.Length == 25, "Phải có 18 bảng nghiệp vụ và 7 bảng Identity.");
+        Assert(entities.Length == 27, "Phải có 20 bảng nghiệp vụ và 7 bảng Identity.");
         Assert(entities.All(entity => entity.BaseType is null), "Không dùng bảng kế thừa/discriminator cho các entity nghiệp vụ.");
         foreach (var entity in entities.Where(entity => typeof(Entity).IsAssignableFrom(entity.ClrType)))
         {

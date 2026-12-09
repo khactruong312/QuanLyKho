@@ -20,7 +20,7 @@ public static class AuditCatalog
 
     public static readonly string[] Types =
     [
-        "PhieuNhap", "PhieuXuat", "KiemKe", "YeuCauCapPhat", "SanPham", "NhaCungCap", Account,
+        "PhieuNhap", "PhieuXuat", "PhieuChuyenKho", "KiemKe", "YeuCauCapPhat", "SanPham", "NhaCungCap", Account,
         nameof(CatalogKind.Categories), nameof(CatalogKind.Units), nameof(CatalogKind.Warehouses),
         nameof(CatalogKind.Locations), nameof(CatalogKind.Departments), Import, Log, Maintenance
     ];
@@ -43,6 +43,7 @@ public static class AuditCatalog
     {
         "PhieuNhap" => ("Nhập kho", "receipt", "move_to_inbox", "success"),
         "PhieuXuat" => ("Xuất kho", "issue", "outbox", "warning"),
+        "PhieuChuyenKho" => ("Chuyển kho", "transfer", "swap_horiz", "info"),
         "KiemKe" => ("Kiểm kê", "audit", "checklist", "info"),
         "YeuCauCapPhat" => ("Cấp phát vật tư", "allocation", "assignment_turned_in", "primary"),
         "SanPham" => ("Sản phẩm", "product", "inventory_2", "primary"),
@@ -64,6 +65,7 @@ public static class AuditCatalog
     {
         "PhieuNhap" => ("Receipts", "Details", null),
         "PhieuXuat" => ("Issues", "Details", null),
+        "PhieuChuyenKho" => ("Transfers", "Details", null),
         "KiemKe" => ("StockCounts", "Details", null),
         "YeuCauCapPhat" => ("SupplyRequests", "Details", null),
         "SanPham" => ("Products", "Details", null),
@@ -86,6 +88,7 @@ public static class AuditCatalog
         {
             "PhieuNhap" => db.PhieuNhaps.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuNhap }),
             "PhieuXuat" => db.PhieuXuats.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuXuat }),
+            "PhieuChuyenKho" => db.PhieuChuyenKhos.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuChuyen }),
             "KiemKe" => db.KiemKes.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaKiemKe }),
             "YeuCauCapPhat" => db.YeuCauCapPhats.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaYeuCau }),
             "SanPham" => db.SanPhams.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaSanPham }),

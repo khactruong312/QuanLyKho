@@ -7,7 +7,7 @@ Thẻ kho cho biết tồn của **một sản phẩm** đã thay đổi qua phi
 ## Cách xem
 
 1. Chọn sản phẩm. Có thể lọc thêm kho, vị trí, loại thay đổi và khoảng ngày theo giờ Việt Nam, gồm cả ngày đầu và ngày cuối.
-2. Bấm vào mã phiếu để mở phiếu nhập, phiếu xuất hoặc phiếu kiểm kê gốc.
+2. Bấm vào mã phiếu để mở phiếu nhập, phiếu xuất, phiếu chuyển kho hoặc phiếu kiểm kê gốc.
 3. Bấm **Xuất Excel** để tải tệp theo bộ lọc của trang đang xem. Tệp gồm mọi trang, tối đa 20.000 thay đổi trong kỳ (tính cả các loại đang ẩn). Nếu nhiều hơn, hãy chọn khoảng ngày ngắn hơn.
 
 | Loại | Ý nghĩa |
@@ -16,11 +16,15 @@ Thẻ kho cho biết tồn của **một sản phẩm** đã thay đổi qua phi
 | Xuất kho | Phiếu xuất trực tiếp đã xác nhận |
 | Xuất theo yêu cầu | Phiếu xuất gắn với yêu cầu cấp phát |
 | Kiểm kê thừa / thiếu | Điều chỉnh khi phiếu kiểm kê được duyệt |
+| Chuyển đi / Chuyển đến | Phiếu chuyển kho đã xác nhận: trừ ở vị trí đi, cộng ở vị trí đến |
+| Hủy phiếu nhập / Hủy phiếu xuất | Quản trị viên hủy phiếu đã xác nhận; tồn trở về như trước khi xác nhận |
 
 ## Cách tính
 
 ```text
-Tồn cuối kỳ = Tồn đầu kỳ + Nhập − Xuất + Kiểm kê thừa − Kiểm kê thiếu
+Tồn cuối kỳ = Tồn đầu kỳ + Tổng tăng − Tổng giảm
+Tổng tăng  = Nhập + Kiểm kê thừa + Chuyển đến + Hủy phiếu xuất
+Tổng giảm  = Xuất + Kiểm kê thiếu + Chuyển đi + Hủy phiếu nhập
 ```
 
 - Nếu không chọn **Từ ngày**, tồn đầu kỳ bằng 0 và thẻ kho tính từ thay đổi đầu tiên.

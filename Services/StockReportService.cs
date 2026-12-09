@@ -38,10 +38,13 @@ public sealed class StockReportService(ApplicationDbContext db, CatalogOperation
             ProductId = group.Key,
             OpeningQuantity = group.Sum(row => row.NgayTao < start ? row.SoLuongBienDong : 0m),
             OpeningValue = group.Sum(row => row.NgayTao < start ? row.GiaTriBienDong : 0m),
-            ReceivedQuantity = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && row.LoaiBienDong == LoaiBienDongKho.NhapKho ? row.SoLuongBienDong : 0m),
-            ReceivedValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && row.LoaiBienDong == LoaiBienDongKho.NhapKho ? row.GiaTriBienDong : 0m),
-            IssuedQuantity = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && row.LoaiBienDong == LoaiBienDongKho.XuatKho ? -row.SoLuongBienDong : 0m),
-            IssuedValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && row.LoaiBienDong == LoaiBienDongKho.XuatKho ? -row.GiaTriBienDong : 0m),
+            // Hủy phiếu đã xác nhận tính vào đúng cột của phiếu (số âm), để cột Nhập/Xuất là lượng thực nhập/xuất.
+            ReceivedQuantity = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.NhapKho || row.LoaiBienDong == LoaiBienDongKho.HuyNhapKho) ? row.SoLuongBienDong : 0m),
+            ReceivedValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.NhapKho || row.LoaiBienDong == LoaiBienDongKho.HuyNhapKho) ? row.GiaTriBienDong : 0m),
+            IssuedQuantity = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.XuatKho || row.LoaiBienDong == LoaiBienDongKho.HuyXuatKho) ? -row.SoLuongBienDong : 0m),
+            IssuedValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.XuatKho || row.LoaiBienDong == LoaiBienDongKho.HuyXuatKho) ? -row.GiaTriBienDong : 0m),
+            TransferredQuantity = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen) ? row.SoLuongBienDong : 0m),
+            TransferredValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen) ? row.GiaTriBienDong : 0m),
             AdjustedQuantity = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.SoLuongBienDong : 0m),
             AdjustedValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.GiaTriBienDong : 0m),
             // Đếm riêng: thừa 2 rồi thiếu 2 có tổng bằng 0 nhưng vẫn là có thay đổi.
@@ -64,7 +67,8 @@ public sealed class StockReportService(ApplicationDbContext db, CatalogOperation
             {
                 ProductId = item.Id, Code = item.MaSanPham, Name = item.TenSanPham, Category = item.Category, Unit = item.Unit,
                 Opening = new(sum?.OpeningQuantity ?? 0, sum?.OpeningValue ?? 0), Received = new(sum?.ReceivedQuantity ?? 0, sum?.ReceivedValue ?? 0),
-                Issued = new(sum?.IssuedQuantity ?? 0, sum?.IssuedValue ?? 0), Adjusted = new(sum?.AdjustedQuantity ?? 0, sum?.AdjustedValue ?? 0)
+                Issued = new(sum?.IssuedQuantity ?? 0, sum?.IssuedValue ?? 0), Adjusted = new(sum?.AdjustedQuantity ?? 0, sum?.AdjustedValue ?? 0),
+                Transferred = new(sum?.TransferredQuantity ?? 0, sum?.TransferredValue ?? 0)
             });
         }
         var warehouses = await db.Khos.AsNoTracking().OrderBy(row => row.MaKho).Select(row => new ChoiceItem(row.Id, row.TenKho)).ToListAsync(ct);
@@ -75,7 +79,7 @@ public sealed class StockReportService(ApplicationDbContext db, CatalogOperation
             Filter = filter, From = from, To = to, Today = today, Rows = rows, Mismatches = mismatches, Warehouses = warehouses, Categories = categories,
             Warehouse = warehouses.FirstOrDefault(row => row.Id == warehouse)?.Name, Category = categories.FirstOrDefault(row => row.Id == category)?.Name,
             Totals = new(rows.Sum(row => row.Opening.Value), rows.Sum(row => row.Received.Value), rows.Sum(row => row.Issued.Value),
-                rows.Sum(row => row.Adjusted.Value), rows.Sum(row => row.Closing.Value)),
+                rows.Sum(row => row.Adjusted.Value), rows.Sum(row => row.Transferred.Value), rows.Sum(row => row.Closing.Value)),
             Results = new() { Page = page, PageSize = PageSize, TotalCount = rows.Count, Items = rows.Skip((page - 1) * PageSize).Take(PageSize).ToList() }
         };
     }

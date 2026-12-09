@@ -36,7 +36,8 @@ public sealed record GuidePage(string Audience, IReadOnlyList<string> Audiences)
     private static readonly GuideSection WarehouseStock = new("nhap-xuat", "Nhập, xuất và theo dõi tồn kho",
         "Việc hằng ngày của Thủ kho. Đọc kỹ mục đầu tiên trước khi lập phiếu.",
         [new("can-nho", "Cần nhớ trước khi lập phiếu"), new("nhap-kho", "Nhập kho"), new("xuat-kho", "Xuất kho cho bộ phận"),
-         new("xuat-theo-yeu-cau", "Xuất kho theo yêu cầu cấp phát"), new("ton-kho", "Xem tồn kho và thẻ kho")]);
+         new("xuat-theo-yeu-cau", "Xuất kho theo yêu cầu cấp phát"), new("chuyen-kho", "Chuyển kho"),
+         new("ton-kho", "Xem tồn kho và thẻ kho"), new("phieu-sai", "Phiếu đã xác nhận bị sai")]);
 
     private static readonly GuideSection WarehouseTools = new("kiem-ke-va-ma", "Kiểm kê, quét mã và báo cáo",
         "Đếm lại hàng thật, dùng máy quét, in tem và lấy số liệu cuối kỳ.",
@@ -51,7 +52,7 @@ public sealed record GuidePage(string Audience, IReadOnlyList<string> Audiences)
     private static readonly GuideSection AdminDaily = new("duyet", "Duyệt và giám sát",
         "Những việc chỉ quản trị viên làm được.",
         [new("duyet-yeu-cau", "Duyệt yêu cầu cấp phát"), new("duyet-kiem-ke", "Duyệt phiếu kiểm kê"),
-         new("nhat-ky", "Nhật ký hoạt động"), new("sao-luu", "Theo dõi sao lưu")]);
+         new("huy-phieu", "Hủy phiếu nhập, xuất đã xác nhận"), new("nhat-ky", "Nhật ký hoạt động"), new("sao-luu", "Theo dõi sao lưu")]);
 
     private static readonly GuideSection Trouble = new("su-co", "Khi gặp sự cố",
         "Cách xử lý các tình huống hay gặp. Không tự xử lý được thì báo quản trị viên.",

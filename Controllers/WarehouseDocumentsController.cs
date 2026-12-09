@@ -23,11 +23,17 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
     public async Task<IActionResult> Scan(string? code, CancellationToken ct) => Json(await Service.ScanAsync(code, ct));
     /// <param name="productId">Sản phẩm điền sẵn vào dòng đầu (từ trang In &amp; Quét). Không dùng được thì bỏ qua.</param>
     /// <param name="locationId">Vị trí điền sẵn cho dòng đó; kho của phiếu lấy theo vị trí.</param>
+    /// <param name="copyFrom">Phiếu cũ cần lập lại (thường là phiếu vừa hủy): chép kho, đối tác, ghi chú và dòng hàng.</param>
     [HttpGet]
-    public async Task<IActionResult> Create(int? productId, int? locationId, CancellationToken ct)
+    public async Task<IActionResult> Create(int? productId, int? locationId, int? copyFrom, CancellationToken ct)
     {
-        if (!ModelState.IsValid) return BadRequest("Sản phẩm hoặc vị trí không hợp lệ.");
+        if (!ModelState.IsValid) return BadRequest("Sản phẩm, vị trí hoặc phiếu nguồn không hợp lệ.");
         ModelState.Clear(); // Giá trị trên đường dẫn không được hiện thành giá trị của form.
+        if (copyFrom is { } source)
+        {
+            var copy = await Service.CopyAsync(Kind, source, ct);
+            return copy is null ? NotFound() : View(Folder + "Edit.cshtml", copy);
+        }
         return View(Folder + "Edit.cshtml", await Service.StarterAsync(Kind, productId, locationId, ct));
     }
     [HttpPost]
@@ -83,6 +89,14 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
     {
         if (id <= 0 || !ModelState.IsValid) return BadRequest();
         return await Complete(id, await Service.CancelAsync(Kind, id, rowVersion, ct), "Đã hủy phiếu nháp.", ct);
+    }
+    /// <summary>Quản trị viên hủy phiếu đã xác nhận vì lập sai: tồn trở về như trước khi xác nhận.</summary>
+    [HttpPost, Authorize(Policy = AppPolicies.CancelConfirmedDocuments)]
+    public async Task<IActionResult> CancelConfirmed([FromRoute] int id, string? rowVersion, string? reason, CancellationToken ct)
+    {
+        if (id <= 0 || !ModelState.IsValid) return BadRequest();
+        return await Complete(id, await Service.CancelConfirmedAsync(Kind, id, rowVersion, reason, ct),
+            "Đã hủy phiếu. Tồn kho đã trở về như trước khi xác nhận; bấm “Tạo lại phiếu” nếu cần lập phiếu đúng.", ct);
     }
     private async Task<IActionResult> Complete(int id, CatalogResult result, string message, CancellationToken ct)
     {

@@ -135,7 +135,7 @@
     case "can-nho":
         <ul class="guide-rules">
             <li><strong>Phiếu nháp chưa làm thay đổi tồn kho.</strong> Tồn chỉ đổi khi bấm <b>Xác nhận nhập kho</b> hoặc <b>Xác nhận xuất kho</b>, và khi quản trị viên duyệt phiếu kiểm kê.</li>
-            <li><strong>Phiếu đã xác nhận không sửa, không hủy được.</strong> Đối chiếu với hàng thật trước khi xác nhận. Web không có chỗ sửa thẳng số tồn: số tồn sai thì sửa bằng phiếu kiểm kê.</li>
+            <li><strong>Phiếu đã xác nhận không sửa được.</strong> Đối chiếu với hàng thật trước khi xác nhận. Lập sai thì báo quản trị viên hủy phiếu (xem mục “Phiếu đã xác nhận bị sai” bên dưới). Web không có chỗ sửa thẳng số tồn: hàng thật lệch với số trên web thì sửa bằng phiếu kiểm kê.</li>
             <li><strong>Gõ số liền, không có dấu chấm ngăn hàng nghìn.</strong> Gõ <code>1500</code> và <code>25000</code>, không gõ <code>1.500</code> hay <code>25.000</code>: web không biết đó là 1500 hay 1,5 nên báo lỗi ngay tại ô. Số lẻ dùng dấu phẩy: <code>2,5</code>.</li>
             <li><strong>Không xóa dữ liệu.</strong> Sản phẩm, nhà cung cấp không dùng nữa thì chuyển sang ngừng sử dụng; lịch sử vẫn còn.</li>
         </ul>
@@ -183,15 +183,42 @@
         <p class="guide-note">Kho chưa đủ hàng thì xuất phần đang có trước. Khi có hàng, lập thêm phiếu cho phần còn lại; cấp đủ thì yêu cầu tự chuyển sang @Request(TrangThaiYeuCau.HoanThanh).</p>
         break;
 
+    case "chuyen-kho":
+        await Where("Transfers", "4.1. Chuyển kho");
+        <p>Dùng khi đưa hàng sang kho khác, hoặc đổi chỗ hàng giữa hai vị trí trong cùng một kho. Không lập một phiếu xuất và một phiếu nhập thay cho việc chuyển kho: báo cáo sẽ tính sai số nhập, xuất.</p>
+        <ol class="guide-steps">
+            <li>Bấm <b>+ Tạo phiếu chuyển</b>, chọn <b>Kho đi (lấy hàng ra)</b> và <b>Kho đến (đưa hàng vào)</b>. Chỉ đổi vị trí trong một kho thì chọn cùng một kho ở cả hai ô.</li>
+            <li>Ở mỗi dòng, chọn sản phẩm, <b>Vị trí đi</b>, <b>Vị trí đến</b> và nhập <b>Số lượng</b>. Hai vị trí phải khác nhau. Cần thêm hàng thì bấm <b>+ Thêm dòng</b>.</li>
+            <li>Bấm <b>Lưu phiếu nháp</b>. Phiếu ở trạng thái @Document(TrangThaiChungTu.Nhap), tồn kho chưa đổi.</li>
+            <li>Khi hàng đã chuyển xong, bấm <b>Xác nhận chuyển kho</b> rồi <b>OK</b>. Hàng bị trừ ở vị trí đi và cộng ở vị trí đến cùng lúc.</li>
+            <li>Cần bản giấy cho người giao, người nhận ký: bấm <b>Bản in</b>, rồi <b>In phiếu</b>.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Vị trí đi không đủ hàng thì cả phiếu không xác nhận được. Sửa số lượng rồi xác nhận lại.</li>
+            <li>Hàng chuyển đi mang theo giá vốn bình quân ở vị trí đi, nên tổng giá trị tồn của công ty không đổi.</li>
+            <li>Phiếu chuyển đã xác nhận không hủy được. Chuyển nhầm thì lập một phiếu chuyển ngược lại.</li>
+        </ul>
+        break;
+
     case "ton-kho":
         await Where("Stocks", "5. Tồn kho");
         <ul class="guide-list">
             <li>Tìm theo mã, tên, barcode, <b>Kho</b> hoặc <b>Vị trí</b>, rồi bấm <b>Tra cứu</b>.</li>
             <li>Tích <b>Dưới mức tối thiểu</b> rồi bấm <b>Tra cứu</b> để xem hàng cần mua thêm. <b>+ Nhập bổ sung</b> mở ngay phiếu nhập mới.</li>
-            <li>Ở mỗi sản phẩm: <b>Theo vị trí</b> cho biết số lượng từng vị trí, <b>Thẻ kho</b> cho biết mọi lần nhập, xuất, kiểm kê.</li>
+            <li>Ở mỗi sản phẩm: <b>Theo vị trí</b> cho biết số lượng từng vị trí, <b>Thẻ kho</b> cho biết mọi lần nhập, xuất, chuyển kho, kiểm kê và hủy phiếu.</li>
         </ul>
         await Where("StockCards", "5.2. Thẻ kho");
         <p>Chọn <b>Sản phẩm</b>, khoảng ngày, bấm <b>Xem thẻ kho</b>. Bấm <b>Xuất Excel</b> để lưu ra tệp.</p>
+        break;
+
+    case "phieu-sai":
+        <p>Phiếu nhập hoặc phiếu xuất đã xác nhận mà nhập sai (sai số lượng, sai giá, sai vị trí, sai kho):</p>
+        <ol class="guide-steps">
+            <li>Báo quản trị viên mã phiếu và chỗ sai. Chỉ quản trị viên hủy được phiếu đã xác nhận.</li>
+            <li>Sau khi hủy, phiếu thành @Document(TrangThaiChungTu.DaHuySauXacNhan) và tồn kho trở về như trước khi xác nhận phiếu đó.</li>
+            <li>Mở phiếu cũ, bấm <b>Tạo lại phiếu</b>: web điền sẵn kho, đối tác và các dòng hàng. Sửa chỗ sai, bấm <b>Lưu phiếu nháp</b> rồi xác nhận như bình thường.</li>
+        </ol>
+        <p class="guide-note">Hàng thật trong kho lệch với số trên web mà không phải do một phiếu lập sai thì dùng phiếu kiểm kê, không hủy phiếu.</p>
         break;
 
     case "kiem-ke":
@@ -242,7 +269,7 @@
             <li>Lọc <b>Kho</b>, <b>Danh mục</b>, <b>Sản phẩm</b> nếu cần, rồi bấm <b>Xem báo cáo</b>.</li>
             <li>Bấm <b>Bản in / PDF</b> rồi <b>In hoặc lưu PDF</b>; hoặc bấm <b>Xuất Excel</b> để lưu ra tệp.</li>
         </ol>
-        <p class="guide-note">Báo cáo chỉ tính phiếu đã xác nhận và phiếu kiểm kê đã duyệt; phiếu nháp không được tính.</p>
+        <p class="guide-note">Báo cáo chỉ tính phiếu đã xác nhận và phiếu kiểm kê đã duyệt; phiếu nháp không được tính. Phiếu bị hủy sau xác nhận được trừ lại ở cột nhập hoặc xuất. Cột <b>Chuyển kho</b> là hàng đến trừ hàng đi; xem toàn công ty thì cột này thường bằng 0.</p>
         break;
 
     case "thu-tu":
@@ -314,6 +341,22 @@
         <ul class="guide-list">
             <li>Hàng đếm thừa ở vị trí chưa có giá vốn: nhập <b>Đơn giá (₫)</b> và <b>Lý do chọn giá này</b> trước khi duyệt.</li>
             <li>Web báo tồn đã thay đổi sau khi chốt số thì chưa duyệt được: trả lại để Thủ kho chốt số và đếm lại.</li>
+        </ul>
+        break;
+
+    case "huy-phieu":
+        await Where("Receipts", "3. Nhập kho");
+        <p>Dùng khi một phiếu nhập hoặc phiếu xuất đã xác nhận bị lập sai. Phiếu xuất ở <b>4. Xuất kho</b> làm giống hệt.</p>
+        <ol class="guide-steps">
+            <li>Mở phiếu đang @Document(TrangThaiChungTu.DaXacNhan).</li>
+            <li>Ghi <b>Lý do hủy phiếu (bắt buộc)</b>, ví dụ: "Nhập sai số lượng, đúng là 150".</li>
+            <li>Bấm <b>Hủy phiếu đã xác nhận</b> rồi <b>OK</b>. Phiếu thành @Document(TrangThaiChungTu.DaHuySauXacNhan); tồn kho của mọi dòng trở về như trước khi xác nhận.</li>
+            <li>Cần lập phiếu đúng: bấm <b>Tạo lại phiếu</b>, sửa các dòng, lưu nháp rồi xác nhận.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Không hủy được phiếu nhập khi hàng của phiếu đó đã xuất đi một phần (vị trí không còn đủ hàng). Hủy các phiếu xuất sau trước, hoặc dùng phiếu kiểm kê.</li>
+            <li>Phiếu xuất theo yêu cầu cấp phát: hủy phiếu thì số đã cấp của yêu cầu được trả lại; yêu cầu chưa đóng thì Thủ kho xuất lại được. Phiếu này không có nút <b>Tạo lại phiếu</b>; lập phiếu mới từ yêu cầu.</li>
+            <li>Phiếu cũ không bị xóa. Lý do hủy, người hủy và thời điểm hủy hiện trên phiếu và trong <b>10. Nhật ký hoạt động</b>.</li>
         </ul>
         break;
 

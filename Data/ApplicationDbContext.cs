@@ -20,6 +20,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ChiTietPhieuNhap> ChiTietPhieuNhaps => Set<ChiTietPhieuNhap>();
     public DbSet<PhieuXuat> PhieuXuats => Set<PhieuXuat>();
     public DbSet<ChiTietPhieuXuat> ChiTietPhieuXuats => Set<ChiTietPhieuXuat>();
+    public DbSet<PhieuChuyenKho> PhieuChuyenKhos => Set<PhieuChuyenKho>();
+    public DbSet<ChiTietPhieuChuyen> ChiTietPhieuChuyens => Set<ChiTietPhieuChuyen>();
     public DbSet<KiemKe> KiemKes => Set<KiemKe>();
     public DbSet<ChiTietKiemKe> ChiTietKiemKes => Set<ChiTietKiemKe>();
     public DbSet<YeuCauCapPhat> YeuCauCapPhats => Set<YeuCauCapPhat>();

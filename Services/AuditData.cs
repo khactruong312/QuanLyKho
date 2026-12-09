@@ -23,6 +23,7 @@ public sealed class AuditData
         ["DanhMucId"] = "Danh mục", ["DonViTinhId"] = "Đơn vị tính", ["NhaCungCapId"] = "Nhà cung cấp",
         ["Status"] = "Trạng thái", ["TrangThai"] = "Trạng thái", ["Lines"] = "Số dòng", ["Total"] = "Tổng tiền (₫)", ["Different"] = "Dòng chênh lệch [ID dòng, số đếm]",
         ["MaKiemKe"] = "Mã kiểm kê", ["MaYeuCau"] = "Mã yêu cầu", ["PhieuXuat"] = "Phiếu xuất",
+        ["MaPhieuChuyen"] = "Mã phiếu chuyển", ["KhoDiId"] = "Kho đi", ["KhoDenId"] = "Kho đến", ["Quantity"] = "Tổng số lượng", ["LyDoHuy"] = "Lý do hủy",
         ["MaSanPham"] = "Mã sản phẩm", ["TenSanPham"] = "Tên sản phẩm", ["GiaNhap"] = "Giá nhập (₫)", ["TonKhoToiThieu"] = "Tồn tối thiểu", ["TonKhoToiDa"] = "Tồn tối đa", ["DiemDatHangLai"] = "Điểm đặt hàng lại",
         ["HangSanXuat"] = "Hãng sản xuất", ["ModelNhaSanXuat"] = "Model", ["QuyCach"] = "Quy cách", ["MoTa"] = "Mô tả", ["TenTepAnh"] = "Tệp ảnh",
         ["TheoDoiLo"] = "Theo dõi lô", ["TheoDoiHanSuDung"] = "Theo dõi hạn dùng", ["TheoDoiSerial"] = "Theo dõi serial",
@@ -83,7 +84,7 @@ public sealed class AuditData
     private string? ReferenceType(string field) => field switch
     {
         "BoPhanId" => nameof(CatalogKind.Departments),
-        "KhoId" or "WarehouseId" or "KhoMacDinhId" => nameof(CatalogKind.Warehouses),
+        "KhoId" or "WarehouseId" or "KhoMacDinhId" or "KhoDiId" or "KhoDenId" => nameof(CatalogKind.Warehouses),
         "ViTriMacDinhId" => nameof(CatalogKind.Locations),
         "DanhMucId" => nameof(CatalogKind.Categories),
         "DonViTinhId" => nameof(CatalogKind.Units),
@@ -119,7 +120,7 @@ public sealed class AuditData
 
     private string? StatusLabel(int status) => type switch
     {
-        "PhieuNhap" or "PhieuXuat" => WarehouseLabels.Status((TrangThaiChungTu)status),
+        "PhieuNhap" or "PhieuXuat" or "PhieuChuyenKho" => WarehouseLabels.Status((TrangThaiChungTu)status),
         "KiemKe" => StockCountLabels.Status((TrangThaiKiemKe)status),
         "YeuCauCapPhat" => SupplyLabels.Status((TrangThaiYeuCau)status),
         _ => null

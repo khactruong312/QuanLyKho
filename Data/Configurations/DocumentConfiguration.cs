@@ -56,5 +56,34 @@ internal static class DocumentConfiguration
             .HasForeignKey(e => new { e.ChiTietYeuCauId, e.SanPhamId }).HasPrincipalKey(e => new { e.Id, e.SanPhamId }).OnDelete(DeleteBehavior.NoAction);
         Check(issueLine, "SoLuong", "[SoLuong] > 0");
         Check(issueLine, "DonGia", "[DonGia] >= 0");
+
+        // Phiếu chuyển kho: không có trạng thái hủy sau xác nhận. Kho đi và kho đến có thể trùng (chuyển vị trí trong một kho).
+        var transfer = Entity<PhieuChuyenKho>(model, "PhieuChuyenKho");
+        Code(transfer, nameof(PhieuChuyenKho.MaPhieuChuyen));
+        Confirmation(transfer, "[TrangThai] IN (0, 1, 2)", "1", "0, 2");
+        transfer.HasIndex(e => new { e.KhoDiId, e.NgayTao });
+        transfer.HasIndex(e => new { e.KhoDenId, e.NgayTao });
+        transfer.HasAlternateKey(e => new { e.Id, e.KhoDiId, e.KhoDenId });
+        transfer.HasOne(e => e.KhoDi).WithMany().HasForeignKey(e => e.KhoDiId).OnDelete(DeleteBehavior.NoAction);
+        transfer.HasOne(e => e.KhoDen).WithMany().HasForeignKey(e => e.KhoDenId).OnDelete(DeleteBehavior.NoAction);
+
+        var transferLine = Entity<ChiTietPhieuChuyen>(model, "ChiTietPhieuChuyen");
+        transferLine.Property(e => e.SoLuong).HasPrecision(18, 3);
+        transferLine.Property(e => e.DonGia).HasPrecision(18, 4);
+        transferLine.Property(e => e.ThanhTien).HasPrecision(28, 4)
+            .HasComputedColumnSql("CONVERT(decimal(28,4), [SoLuong] * [DonGia])", stored: true);
+        transferLine.HasIndex(e => new { e.PhieuChuyenKhoId, e.SanPhamId, e.ViTriDiId, e.ViTriDenId }).IsUnique();
+        transferLine.HasAlternateKey(e => new { e.Id, e.SanPhamId });
+        transferLine.HasOne(e => e.PhieuChuyenKho).WithMany(e => e.ChiTiets)
+            .HasForeignKey(e => new { e.PhieuChuyenKhoId, e.KhoDiId, e.KhoDenId })
+            .HasPrincipalKey(e => new { e.Id, e.KhoDiId, e.KhoDenId }).OnDelete(DeleteBehavior.NoAction);
+        transferLine.HasOne(e => e.ViTriDi).WithMany()
+            .HasForeignKey(e => new { e.ViTriDiId, e.KhoDiId }).HasPrincipalKey(e => new { e.Id, e.KhoId }).OnDelete(DeleteBehavior.NoAction);
+        transferLine.HasOne(e => e.ViTriDen).WithMany()
+            .HasForeignKey(e => new { e.ViTriDenId, e.KhoDenId }).HasPrincipalKey(e => new { e.Id, e.KhoId }).OnDelete(DeleteBehavior.NoAction);
+        transferLine.HasOne(e => e.SanPham).WithMany().HasForeignKey(e => e.SanPhamId).OnDelete(DeleteBehavior.NoAction);
+        Check(transferLine, "SoLuong", "[SoLuong] > 0");
+        Check(transferLine, "DonGia", "[DonGia] >= 0");
+        Check(transferLine, "ViTri", "[ViTriDiId] <> [ViTriDenId]");
     }
 }

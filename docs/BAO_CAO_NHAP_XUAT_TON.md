@@ -14,11 +14,13 @@ Báo cáo tổng hợp **tất cả sản phẩm** trong một kỳ. Admin và T
 ## Cách tính
 
 ```text
-Tồn cuối kỳ = Tồn đầu kỳ + Nhập − Xuất + Điều chỉnh
+Tồn cuối kỳ = Tồn đầu kỳ + Nhập − Xuất + Điều chỉnh + Chuyển kho
 ```
 
 - **Xuất** gồm xuất trực tiếp và xuất theo yêu cầu cấp phát.
 - **Điều chỉnh** là kiểm kê thừa trừ kiểm kê thiếu, nên có thể âm.
+- **Nhập** và **Xuất** đã trừ phiếu bị hủy sau xác nhận trong kỳ.
+- **Chuyển kho** là hàng chuyển đến trừ hàng chuyển đi, nên có thể âm. Xem toàn công ty thì số lượng chuyển bằng 0. Thẻ tổng **Chuyển kho (đến − đi)** chỉ hiện khi lọc theo kho hoặc khi tổng khác 0. Xem [chuyển kho](CHUYEN_KHO_VA_HUY_PHIEU.md).
 - Mỗi ô có số lượng ở trên và giá trị (đ) ở dưới. Dòng tổng **chỉ cộng giá trị**, vì số lượng có đơn vị tính khác nhau.
 - Dòng tổng tính **mọi sản phẩm theo bộ lọc**, không chỉ trang đang xem. Mỗi trang có 50 sản phẩm.
 - Giá trị lấy từ mức thay đổi giá trị tồn đã lưu. Do giá vốn bình quân được làm tròn, số này có thể lệch nhẹ so với thành tiền trên phiếu.

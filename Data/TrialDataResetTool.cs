@@ -37,6 +37,8 @@ internal static class TrialDataResetTool
         (typeof(PhieuNhap), "Phiếu nhập"),
         (typeof(ChiTietPhieuXuat), "Dòng phiếu xuất"),
         (typeof(PhieuXuat), "Phiếu xuất"),
+        (typeof(ChiTietPhieuChuyen), "Dòng phiếu chuyển kho"),
+        (typeof(PhieuChuyenKho), "Phiếu chuyển kho"),
         (typeof(ChiTietYeuCau), "Dòng yêu cầu cấp phát"),
         (typeof(YeuCauCapPhat), "Yêu cầu cấp phát"),
         (typeof(TonKho), "Dòng tồn kho"),

@@ -9,7 +9,18 @@
     string Number(decimal value) => value.ToString("#,##0.###", vi);
     string Money(decimal value) => value.ToString("#,##0.####", vi);
     string? Day(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    string Css(StockCardRow row) => row.Type switch { LoaiBienDongKho.NhapKho => "done", LoaiBienDongKho.XuatKho => "pending", _ => "approved" };
+    string Css(StockCardRow row) => row.Type switch
+    {
+        LoaiBienDongKho.NhapKho => "done", LoaiBienDongKho.XuatKho => "pending",
+        LoaiBienDongKho.ChuyenDi or LoaiBienDongKho.ChuyenDen => "issuing",
+        LoaiBienDongKho.HuyNhapKho or LoaiBienDongKho.HuyXuatKho => "rejected", _ => "approved"
+    };
+    // Ghi chú dưới ô tổng: chỉ kể các loại có phát sinh, để ô không quá dài.
+    string Parts(params (string Name, decimal Quantity)[] parts)
+    {
+        var shown = parts.Where(part => part.Quantity != 0).Select(part => $"{part.Name} {Number(Math.Abs(part.Quantity))}").ToList();
+        return shown.Count == 0 ? "Không có thay đổi" : string.Join(" · ", shown);
+    }
 }
 @section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-counts.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-cards.css" asp-append-version="true" /> }
 <div class="supply-page">
@@ -23,7 +34,7 @@
     <div class="supply-filter-search"><label for="productId" class="form-label">Sản phẩm</label><select id="productId" name="productId" class="form-select" required asp-items="@(new SelectList(Model.Products, "Id", "Name", filter.ProductId))"><option value="">Chọn sản phẩm</option></select></div>
     <div><label for="warehouseId" class="form-label">Kho</label><select id="warehouseId" name="warehouseId" class="form-select" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name", filter.WarehouseId))"><option value="">Tất cả kho</option></select></div>
     <div><label for="locationId" class="form-label">Vị trí</label><select id="locationId" name="locationId" class="form-select"><option value="">Tất cả vị trí</option>@foreach (var location in Model.Locations) { <option value="@location.Id" data-warehouse="@location.WarehouseId" selected="@(filter.LocationId == location.Id)">@location.Name</option> }</select></div>
-    <div><label for="type" class="form-label">Loại thay đổi</label><select id="type" name="type" class="form-select"><option value="">Tất cả</option><option value="1" selected="@(filter.Type == LoaiBienDongKho.NhapKho)">Nhập kho</option><option value="2" selected="@(filter.Type == LoaiBienDongKho.XuatKho)">Xuất kho</option><option value="3" selected="@(filter.Type == LoaiBienDongKho.KiemKe)">Kiểm kê</option></select></div>
+    <div><label for="type" class="form-label">Loại thay đổi</label><select id="type" name="type" class="form-select"><option value="">Tất cả</option>@foreach (var item in StockCardRow.Types) { <option value="@((int)item.Type)" selected="@(filter.Type == item.Type)">@item.Name</option> }</select></div>
     <div><label for="from" class="form-label">Từ ngày</label><input type="date" id="from" name="from" value="@Day(filter.From)" class="form-control" /></div>
     <div><label for="to" class="form-label">Đến ngày</label><input type="date" id="to" name="to" value="@Day(filter.To)" class="form-control" /></div>
     <div class="supply-filter-actions"><button class="btn btn-primary" type="submit">Xem thẻ kho</button><a asp-action="Index" class="btn btn-light">Đặt lại</a></div>
@@ -37,8 +48,8 @@ else
 {
     <section class="supply-cards" aria-label="Tổng hợp trong kỳ">
         <div class="supply-card supply-issuing"><span><span class="supply-card-label">Tồn đầu kỳ</span><span class="supply-card-value">@Number(summary.Opening.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Money(summary.Opening.Value) ₫</span></div>
-        <div class="supply-card supply-done"><span><span class="supply-card-label">Tổng tăng</span><span class="supply-card-value">@(summary.Increase.Quantity == 0 ? "" : "+")@Number(summary.Increase.Quantity) <small>@unit</small></span></span><span class="supply-card-note">Nhập @Number(summary.Received.Quantity) · Kiểm kê thừa @Number(summary.CountUp.Quantity)</span></div>
-        <div class="supply-card supply-pending"><span><span class="supply-card-label">Tổng giảm</span><span class="supply-card-value">@(summary.Decrease.Quantity == 0 ? "" : "−")@Number(-summary.Decrease.Quantity) <small>@unit</small></span></span><span class="supply-card-note">Xuất @Number(-summary.Issued.Quantity) · Kiểm kê thiếu @Number(-summary.CountDown.Quantity)</span></div>
+        <div class="supply-card supply-done"><span><span class="supply-card-label">Tổng tăng</span><span class="supply-card-value">@(summary.Increase.Quantity == 0 ? "" : "+")@Number(summary.Increase.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Parts(("Nhập", summary.Received.Quantity), ("Chuyển đến", summary.TransferIn.Quantity), ("Kiểm kê thừa", summary.CountUp.Quantity), ("Hủy phiếu xuất", summary.CancelledIssues.Quantity))</span></div>
+        <div class="supply-card supply-pending"><span><span class="supply-card-label">Tổng giảm</span><span class="supply-card-value">@(summary.Decrease.Quantity == 0 ? "" : "−")@Number(-summary.Decrease.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Parts(("Xuất", summary.Issued.Quantity), ("Chuyển đi", summary.TransferOut.Quantity), ("Kiểm kê thiếu", summary.CountDown.Quantity), ("Hủy phiếu nhập", summary.CancelledReceipts.Quantity))</span></div>
         <div class="supply-card supply-approved"><span><span class="supply-card-label">Tồn cuối kỳ</span><span class="supply-card-value">@Number(summary.Closing.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Money(summary.Closing.Value) ₫</span></div>
     </section>
     @if (Model.CurrentStock == Model.HistoryStock)

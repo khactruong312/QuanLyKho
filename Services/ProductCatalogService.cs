@@ -269,6 +269,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
         => await db.TonKhos.AnyAsync(row => row.SanPhamId == id, ct)
            || await db.ChiTietPhieuNhaps.AnyAsync(row => row.SanPhamId == id, ct)
            || await db.ChiTietPhieuXuats.AnyAsync(row => row.SanPhamId == id, ct)
+           || await db.ChiTietPhieuChuyens.AnyAsync(row => row.SanPhamId == id, ct)
            || await db.ChiTietYeuCaus.AnyAsync(row => row.SanPhamId == id, ct)
            || await db.ChiTietKiemKes.AnyAsync(row => row.SanPhamId == id, ct);
 
@@ -276,6 +277,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
         => await db.TonKhos.AnyAsync(row => row.SanPhamId == id && row.SoLuong != 0, ct)
            || await db.ChiTietPhieuNhaps.AnyAsync(row => row.SanPhamId == id && row.PhieuNhap.TrangThai == TrangThaiChungTu.Nhap, ct)
            || await db.ChiTietPhieuXuats.AnyAsync(row => row.SanPhamId == id && row.PhieuXuat.TrangThai == TrangThaiChungTu.Nhap, ct)
+           || await db.ChiTietPhieuChuyens.AnyAsync(row => row.SanPhamId == id && row.PhieuChuyenKho.TrangThai == TrangThaiChungTu.Nhap, ct)
            || await db.ChiTietYeuCaus.AnyAsync(row => row.SanPhamId == id && (row.YeuCauCapPhat.TrangThai == TrangThaiYeuCau.ChoDuyet || row.YeuCauCapPhat.TrangThai == TrangThaiYeuCau.DaDuyet || row.YeuCauCapPhat.TrangThai == TrangThaiYeuCau.DangCapPhat), ct)
            || await db.ChiTietKiemKes.AnyAsync(row => row.SanPhamId == id && row.KiemKe.TrangThai != TrangThaiKiemKe.DaDuyet && row.KiemKe.TrangThai != TrangThaiKiemKe.DaHuy, ct);
 

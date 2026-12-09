@@ -73,7 +73,8 @@ Do giá vốn được lưu 4 chữ số thập phân, giá trị tồn sau phé
 | Không đủ tồn | Kiểm tra vị trí, giảm lượng xuất hoặc nhập bổ sung; phiếu vẫn là nháp. |
 | Kho/vị trí/sản phẩm đã ngừng | Chọn lại dữ liệu hợp lệ hoặc xử lý trạng thái danh mục theo quyền. |
 | Phiếu/tồn đang được xử lý | Đợi thao tác khác kết thúc, tải lại và kiểm tra trạng thái trước khi thử lại. |
-| Đã xác nhận | Xác nhận lặp không ghi tồn thêm; không sửa/hủy trực tiếp phiếu đã xác nhận. |
+| Đã xác nhận | Xác nhận lặp không ghi tồn thêm; không sửa phiếu đã xác nhận. Lập sai thì Quản trị viên hủy phiếu rồi bấm **Tạo lại phiếu** ([chi tiết](CHUYEN_KHO_VA_HUY_PHIEU.md#hủy-phiếu-đã-xác-nhận)). |
+| Đã hủy sau xác nhận | Tồn kho đã trở về như trước khi xác nhận; phiếu giữ để tra cứu. |
 | Đã hủy | Giữ phiếu để tra cứu; lập phiếu mới nếu cần thực hiện lại. |
 
 Bản in phiếu nháp/hủy được đánh dấu rõ là chưa ghi nhận nhập/xuất. Bộ lọc ngày trên danh sách áp dụng ngày tạo phiếu theo múi giờ Việt Nam, bao gồm cả ngày bắt đầu và kết thúc.

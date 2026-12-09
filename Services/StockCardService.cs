@@ -102,7 +102,9 @@ public sealed class StockCardService(ApplicationDbContext db, CatalogOperations 
         return new()
         {
             Opening = opening, Received = Get(LoaiBienDongKho.NhapKho, true), Issued = Get(LoaiBienDongKho.XuatKho, false),
-            CountUp = Get(LoaiBienDongKho.KiemKe, true), CountDown = Get(LoaiBienDongKho.KiemKe, false)
+            CountUp = Get(LoaiBienDongKho.KiemKe, true), CountDown = Get(LoaiBienDongKho.KiemKe, false),
+            TransferIn = Get(LoaiBienDongKho.ChuyenDen, true), TransferOut = Get(LoaiBienDongKho.ChuyenDi, false),
+            CancelledIssues = Get(LoaiBienDongKho.HuyXuatKho, true), CancelledReceipts = Get(LoaiBienDongKho.HuyNhapKho, false)
         };
     }
 
@@ -143,9 +145,11 @@ public sealed class StockCardService(ApplicationDbContext db, CatalogOperations 
                 FromRequest = row.ChiTietPhieuXuat != null && row.ChiTietPhieuXuat.PhieuXuat.YeuCauCapPhatId != null,
                 // Ràng buộc database bảo đảm mỗi dòng có đúng một chứng từ nguồn.
                 DocumentId = row.ChiTietPhieuNhap != null ? row.ChiTietPhieuNhap.PhieuNhapId
-                    : row.ChiTietPhieuXuat != null ? row.ChiTietPhieuXuat.PhieuXuatId : row.ChiTietKiemKe!.KiemKeId,
+                    : row.ChiTietPhieuXuat != null ? row.ChiTietPhieuXuat.PhieuXuatId
+                    : row.ChiTietPhieuChuyen != null ? row.ChiTietPhieuChuyen.PhieuChuyenKhoId : row.ChiTietKiemKe!.KiemKeId,
                 Code = row.ChiTietPhieuNhap != null ? row.ChiTietPhieuNhap.PhieuNhap.MaPhieuNhap
-                    : row.ChiTietPhieuXuat != null ? row.ChiTietPhieuXuat.PhieuXuat.MaPhieuXuat : row.ChiTietKiemKe!.KiemKe.MaKiemKe
+                    : row.ChiTietPhieuXuat != null ? row.ChiTietPhieuXuat.PhieuXuat.MaPhieuXuat
+                    : row.ChiTietPhieuChuyen != null ? row.ChiTietPhieuChuyen.PhieuChuyenKho.MaPhieuChuyen : row.ChiTietKiemKe!.KiemKe.MaKiemKe
             };
 
     private async Task<StockCardProduct?> ProductAsync(int id, CancellationToken ct)

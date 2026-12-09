@@ -13,4 +13,6 @@ public static class AppPolicies
     public const string ViewAudit = "ViewAudit";
     public const string ViewProducts = "ViewProducts";
     public const string ManageCatalogs = "ManageCatalogs";
+    /// <summary>Hủy phiếu nhập/xuất đã xác nhận (trả tồn về như trước): chỉ Quản trị viên.</summary>
+    public const string CancelConfirmedDocuments = "CancelConfirmedDocuments";
 }

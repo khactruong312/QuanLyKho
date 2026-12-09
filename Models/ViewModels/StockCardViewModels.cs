@@ -36,10 +36,26 @@ public sealed class StockCardRow
         LoaiBienDongKho.NhapKho => "Nhập kho",
         LoaiBienDongKho.XuatKho => FromRequest ? "Xuất theo yêu cầu" : "Xuất kho",
         LoaiBienDongKho.KiemKe => Change > 0 ? "Kiểm kê thừa" : "Kiểm kê thiếu",
+        LoaiBienDongKho.HuyNhapKho => "Hủy phiếu nhập",
+        LoaiBienDongKho.HuyXuatKho => "Hủy phiếu xuất",
+        LoaiBienDongKho.ChuyenDi => "Chuyển đi",
+        LoaiBienDongKho.ChuyenDen => "Chuyển đến",
         _ => "Không xác định"
     };
     public string Controller => Type switch
-    { LoaiBienDongKho.NhapKho => "Receipts", LoaiBienDongKho.XuatKho => "Issues", _ => "StockCounts" };
+    {
+        LoaiBienDongKho.NhapKho or LoaiBienDongKho.HuyNhapKho => "Receipts",
+        LoaiBienDongKho.XuatKho or LoaiBienDongKho.HuyXuatKho => "Issues",
+        LoaiBienDongKho.ChuyenDi or LoaiBienDongKho.ChuyenDen => "Transfers",
+        _ => "StockCounts"
+    };
+    /// <summary>Tên các loại cho bộ lọc, theo thứ tự hiển thị.</summary>
+    public static readonly IReadOnlyList<(LoaiBienDongKho Type, string Name)> Types =
+    [
+        (LoaiBienDongKho.NhapKho, "Nhập kho"), (LoaiBienDongKho.XuatKho, "Xuất kho"), (LoaiBienDongKho.KiemKe, "Kiểm kê"),
+        (LoaiBienDongKho.ChuyenDi, "Chuyển đi"), (LoaiBienDongKho.ChuyenDen, "Chuyển đến"),
+        (LoaiBienDongKho.HuyNhapKho, "Hủy phiếu nhập"), (LoaiBienDongKho.HuyXuatKho, "Hủy phiếu xuất")
+    ];
 }
 public sealed record StockCardAmount(decimal Quantity, decimal Value)
 {
@@ -55,8 +71,15 @@ public sealed class StockCardSummary
     public StockCardAmount CountUp { get; init; } = StockCardAmount.Zero;
     /// <summary>Số âm.</summary>
     public StockCardAmount CountDown { get; init; } = StockCardAmount.Zero;
-    public StockCardAmount Increase => Received + CountUp;
-    public StockCardAmount Decrease => Issued + CountDown;
+    public StockCardAmount TransferIn { get; init; } = StockCardAmount.Zero;
+    /// <summary>Số âm.</summary>
+    public StockCardAmount TransferOut { get; init; } = StockCardAmount.Zero;
+    /// <summary>Hủy phiếu xuất đã xác nhận: hàng trở lại kho.</summary>
+    public StockCardAmount CancelledIssues { get; init; } = StockCardAmount.Zero;
+    /// <summary>Số âm. Hủy phiếu nhập đã xác nhận: bớt số đã nhập.</summary>
+    public StockCardAmount CancelledReceipts { get; init; } = StockCardAmount.Zero;
+    public StockCardAmount Increase => Received + CountUp + TransferIn + CancelledIssues;
+    public StockCardAmount Decrease => Issued + CountDown + TransferOut + CancelledReceipts;
     public StockCardAmount Closing => Opening + Increase + Decrease;
 }
 public sealed record StockCardProduct(int Id, string Code, string Name, string Unit);
