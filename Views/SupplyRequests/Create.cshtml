@@ -14,7 +14,7 @@
 else { <span class="form-label d-block">Bộ phận nhận</span><div class="form-control bg-light">@(Model.OwnDepartment ?? "Chưa được gán")</div><small class="text-muted">Lấy theo tài khoản của bạn.</small> }
 </div>
 <div class="col-12"><label asp-for="Reason" class="form-label">Mục đích sử dụng</label><textarea asp-for="Reason" class="form-control" rows="3" maxlength="2000" required></textarea></div></div>
-<p class="text-muted small">Mỗi sản phẩm chỉ chọn một dòng. Dùng dấu chấm hoặc phẩy cho số thập phân, không dùng dấu phân cách hàng nghìn. Tối đa 100 dòng.</p>
+<p class="text-muted small">Mỗi sản phẩm chỉ chọn một dòng. Gõ số liền, không có dấu chấm ngăn hàng nghìn (gõ 1500, không gõ 1.500); số lẻ dùng dấu phẩy (2,5). Tối đa 100 dòng.</p>
 <div class="table-responsive"><table class="table document-editor"><thead><tr><th>Sản phẩm / Đơn vị</th><th>Số lượng đề nghị</th><th></th></tr></thead><tbody id="document-lines">
 @for (var i = 0; i < Model.Lines.Count; i++)
 {

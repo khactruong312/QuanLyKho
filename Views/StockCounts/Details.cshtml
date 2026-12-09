@@ -69,7 +69,7 @@
                 @if (Model.CanCount)
                 {
                     <input type="hidden" form="count-form" name="Lines[@i].LineId" value="@line.Id" />
-                    <input form="count-form" name="Lines[@i].Quantity" value="@(Typed(line.Id) is { } count ? count.First : line.Actual?.ToString("0.###", CultureInfo.InvariantCulture))" type="text" inputmode="decimal" data-scale="3" data-optional="true" data-book="@line.Book.ToString("0.###", CultureInfo.InvariantCulture)" class="form-control decimal-input count-input" placeholder="Chưa đếm" aria-label="Số đếm được của @line.Name tại @line.Location" />
+                    <input form="count-form" name="Lines[@i].Quantity" value="@(Typed(line.Id) is { } count ? count.First : line.Actual?.ToString("0.###", vi))" type="text" inputmode="decimal" data-scale="3" data-optional="true" data-book="@line.Book.ToString("0.###", CultureInfo.InvariantCulture)" class="form-control decimal-input count-input" placeholder="Chưa đếm" aria-label="Số đếm được của @line.Name tại @line.Location" />
                 }
                 else { @(line.Actual is { } actual ? Number(actual) : "Chưa đếm") }
                 </td>

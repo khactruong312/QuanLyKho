@@ -51,7 +51,7 @@ Có thể chọn nhanh sản phẩm bằng máy quét khi lập phiếu nhập h
 
 ## Số thập phân và định giá
 
-Nhập `1,25` hoặc `1.25` đều là 1,25; không dùng dấu phân cách hàng nghìn trong ô nhập. Số lượng tối đa 3 chữ số thập phân, đơn giá tối đa 4. Tổng tiền được tính lại tại server từ các dòng hợp lệ; tổng dự tính trên form chỉ để tham khảo.
+Nhập `1,25` hoặc `1.25` đều là 1,25; không dùng dấu phân cách hàng nghìn trong ô nhập. Dấu chấm có đúng 3 chữ số phía sau (`1.500`, `25.000`) không rõ là 1500 hay 1,5 nên bị báo lỗi ngay tại ô và tại server, giống [nhập Excel](NHAP_EXCEL.md); số lẻ 3 chữ số gõ bằng dấu phẩy (`1,255`). Số lượng tối đa 3 chữ số thập phân, đơn giá tối đa 4. Tổng tiền được tính lại tại server từ các dòng hợp lệ; tổng dự tính trên form chỉ để tham khảo.
 
 Phương pháp `MovingWeightedAverage` áp dụng riêng từng sản phẩm/vị trí:
 

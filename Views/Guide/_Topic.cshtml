@@ -112,7 +112,7 @@
             <li>Bấm <b>Gửi yêu cầu</b>. Yêu cầu chuyển sang @Request(TrangThaiYeuCau.ChoDuyet) để quản trị viên xem.</li>
         </ol>
         <ul class="guide-list">
-            <li>Gõ số liền, không có dấu chấm ngăn hàng nghìn: gõ <code>1500</code>, không gõ <code>1.500</code> (web hiểu là 1,5).</li>
+            <li>Gõ số liền, không có dấu chấm ngăn hàng nghìn: gõ <code>1500</code>, không gõ <code>1.500</code> (web sẽ báo lỗi và hỏi lại). Số lẻ dùng dấu phẩy: <code>2,5</code>.</li>
             <li>Đã gửi thì không sửa được. Cần sửa: mở yêu cầu, bấm <b>Hủy yêu cầu</b> (chỉ làm được khi còn @Request(TrangThaiYeuCau.ChoDuyet)), rồi tạo yêu cầu mới.</li>
             <li>Web báo tài khoản chưa có bộ phận: nhờ quản trị viên chọn bộ phận cho bạn.</li>
         </ul>
@@ -136,7 +136,7 @@
         <ul class="guide-rules">
             <li><strong>Phiếu nháp chưa làm thay đổi tồn kho.</strong> Tồn chỉ đổi khi bấm <b>Xác nhận nhập kho</b> hoặc <b>Xác nhận xuất kho</b>, và khi quản trị viên duyệt phiếu kiểm kê.</li>
             <li><strong>Phiếu đã xác nhận không sửa, không hủy được.</strong> Đối chiếu với hàng thật trước khi xác nhận. Web không có chỗ sửa thẳng số tồn: số tồn sai thì sửa bằng phiếu kiểm kê.</li>
-            <li><strong>Gõ số liền, không có dấu chấm ngăn hàng nghìn.</strong> Gõ <code>1500</code> và <code>25000</code>, không gõ <code>1.500</code> hay <code>25.000</code>: web hiểu dấu chấm, dấu phẩy là phần lẻ, nên <code>1.500</code> thành 1,5. Số lẻ gõ <code>2,5</code> hoặc <code>2.5</code>.</li>
+            <li><strong>Gõ số liền, không có dấu chấm ngăn hàng nghìn.</strong> Gõ <code>1500</code> và <code>25000</code>, không gõ <code>1.500</code> hay <code>25.000</code>: web không biết đó là 1500 hay 1,5 nên báo lỗi ngay tại ô. Số lẻ dùng dấu phẩy: <code>2,5</code>.</li>
             <li><strong>Không xóa dữ liệu.</strong> Sản phẩm, nhà cung cấp không dùng nữa thì chuyển sang ngừng sử dụng; lịch sử vẫn còn.</li>
         </ul>
         break;

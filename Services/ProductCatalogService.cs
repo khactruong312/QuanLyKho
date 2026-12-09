@@ -157,8 +157,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
             Manufacturer = row.HangSanXuat, ManufacturerModel = row.ModelNhaSanXuat,
             Specification = row.QuyCach, Description = row.MoTa,
             DefaultWarehouseId = row.KhoMacDinhId, DefaultLocationId = row.ViTriMacDinhId,
-            Maximum = row.TonKhoToiDa, ReorderPoint = row.DiemDatHangLai, Barcode = row.Barcode,
-            TrackLot = row.TheoDoiLo, TrackExpiry = row.TheoDoiHanSuDung, TrackSerial = row.TheoDoiSerial
+            Maximum = row.TonKhoToiDa, ReorderPoint = row.DiemDatHangLai, Barcode = row.Barcode
         };
         await PopulateAsync(model, ct);
         return model;
@@ -233,8 +232,8 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
             row.QuyCach = model.Specification; row.MoTa = model.Description;
             row.KhoMacDinhId = model.DefaultWarehouseId; row.ViTriMacDinhId = model.DefaultLocationId;
             row.TonKhoToiDa = model.Maximum; row.DiemDatHangLai = model.ReorderPoint;
-            row.Barcode = model.Barcode; row.TheoDoiLo = model.TrackLot;
-            row.TheoDoiHanSuDung = model.TrackExpiry; row.TheoDoiSerial = model.TrackSerial;
+            row.Barcode = model.Barcode;
+            // Theo dõi lô/hạn dùng/serial chưa có ở phiếu nhập, xuất nên form không còn ô này; giữ nguyên giá trị cũ.
             if (newImage is not null)
             {
                 oldImage = row.TenTepAnh;
@@ -304,7 +303,6 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
         DefaultWarehouse = row.KhoMacDinh == null ? null : row.KhoMacDinh.MaKho + " — " + EF.Functions.Collate(row.KhoMacDinh.TenKho, "Vietnamese_100_CI_AS"),
         DefaultLocation = row.ViTriMacDinh == null ? null : row.ViTriMacDinh.MaViTri + " — " + EF.Functions.Collate(row.ViTriMacDinh.TenViTri, "Vietnamese_100_CI_AS"),
         Maximum = row.TonKhoToiDa, ReorderPoint = row.DiemDatHangLai,
-        TrackLot = row.TheoDoiLo, TrackExpiry = row.TheoDoiHanSuDung, TrackSerial = row.TheoDoiSerial,
         Price = includePrice ? (decimal?)row.GiaNhap : null, Minimum = row.TonKhoToiThieu, Active = row.DangHoatDong, CreatedAt = row.NgayTao, RowVersion = row.RowVersion,
         Quantity = row.TonKhos.Sum(stock => (decimal?)stock.SoLuong) ?? 0m,
         FirstLocation = row.TonKhos.Where(stock => stock.SoLuong > 0m && (warehouseId == null || stock.ViTriKho.KhoId == warehouseId))

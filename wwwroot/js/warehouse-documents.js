@@ -8,6 +8,7 @@
     const add = document.getElementById("add-document-line");
     const receipt = form.dataset.receipt === "true";
     const scaled = (text, scale) => {
+        if (window.qlkAmbiguousNumber(text)) return null;
         const value = text.trim().replace(",", ".");
         if (!/^\d+(?:\.\d+)?$/.test(value)) return null;
         const [integer, fraction = ""] = value.split(".");
@@ -30,7 +31,8 @@
                 if (field.dataset.scale) {
                     const value = scaled(field.value, Number(field.dataset.scale));
                     const valid = value !== null && (key !== "Quantity" || value > 0n);
-                    field.setCustomValidity(valid ? "" : `Nhập ${key === "Quantity" ? "số dương" : "số không âm"}, tối đa ${field.dataset.scale} chữ số thập phân, không dùng dấu phân cách hàng nghìn.`);
+                    field.setCustomValidity(window.qlkAmbiguousNumber(field.value)
+                        ?? (valid ? "" : `Nhập ${key === "Quantity" ? "số dương" : "số không âm"}, tối đa ${field.dataset.scale} chữ số thập phân, số lẻ dùng dấu phẩy (2,5), không dùng dấu ngăn hàng nghìn.`));
                 }
             });
             // Form yêu cầu cấp phát không có cột vị trí.

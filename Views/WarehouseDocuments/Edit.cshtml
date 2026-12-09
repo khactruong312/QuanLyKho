@@ -31,7 +31,7 @@ else { <select asp-for="PartnerId" class="form-select" asp-items="@(new SelectLi
 <input id="document-scan" type="text" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false" />
 <small>Tắt bộ gõ tiếng Việt (Unikey/EVKey) trước khi quét. Mỗi lần quét cộng 1. Quét mã không tự lưu hoặc xác nhận phiếu.</small>
 <ul class="scan-log" id="document-scan-log" aria-live="polite" aria-relevant="additions"></ul></div>
-<p class="text-muted small">Mỗi dòng chọn một sản phẩm tại một vị trí. Dùng dấu chấm hoặc phẩy cho số thập phân, không dùng dấu phân cách hàng nghìn. Tối đa 100 dòng.</p>
+<p class="text-muted small">Mỗi dòng chọn một sản phẩm tại một vị trí. Gõ số liền, không có dấu chấm ngăn hàng nghìn (gõ 1500, không gõ 1.500); số lẻ dùng dấu phẩy (2,5). Tối đa 100 dòng.</p>
 <div class="table-responsive"><table class="table document-editor"><thead><tr><th>Sản phẩm / Đơn vị</th><th>Vị trí</th><th>Số lượng</th>@if (receipt) { <th>Đơn giá nhập (₫)</th><th>Thành tiền (₫)</th> }<th></th></tr></thead><tbody id="document-lines">
 @for (var i = 0; i < Model.Lines.Count; i++)
 {

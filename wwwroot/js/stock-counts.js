@@ -18,6 +18,8 @@
         const match = /^(\d{1,15})(?:[.,](\d{1,3}))?$/.exec(text.trim());
         return match ? BigInt(match[1] + (match[2] ?? "").padEnd(3, "0")) : null;
     };
+    // Số người dùng gõ: kiểu "1.500" coi như không hợp lệ (xem site.js).
+    const typed = (text) => (window.qlkAmbiguousNumber(text) ? null : units(text));
     const format = (value) => {
         const digits = (value < 0n ? -value : value).toString().padStart(4, "0");
         const fraction = digits.slice(-3).replace(/0+$/, "");
@@ -27,7 +29,7 @@
     document.querySelectorAll(".count-input").forEach((input) => {
         const cell = input.closest("tr").querySelector("[data-difference]");
         const update = () => {
-            const counted = units(input.value);
+            const counted = typed(input.value);
             const difference = counted === null ? null : counted - units(input.dataset.book);
             cell.textContent = difference === null ? "—" : format(difference);
             cell.classList.toggle("count-minus", difference !== null && difference < 0n);

@@ -12,7 +12,7 @@
     // Giữ lại số người duyệt vừa nhập nếu máy chủ báo lỗi.
     string ApprovalValue(int index, SupplyRequestLine line)
         => ViewContext.ModelState.TryGetValue($"Lines[{index}].Quantity", out var entry) && entry.AttemptedValue is { } attempted
-            ? attempted : line.Requested.ToString("0.###", CultureInfo.InvariantCulture);
+            ? attempted : line.Requested.ToString("0.###", vi);
     var steps = new List<(string Title, string Note, string State, string Icon)>
     {
         ("1. Gửi yêu cầu", $"{header.Requester} · {Time(header.CreatedAt)}", "done", "check"),

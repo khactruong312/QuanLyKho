@@ -136,12 +136,6 @@ public sealed class ProductEditViewModel : VersionedForm, IValidatableObject
     [ValidateNever]
     [Display(Name = "Hình ảnh sản phẩm")]
     public IFormFile? ImageUpload { get; set; }
-    [Display(Name = "Theo dõi số lô")]
-    public bool TrackLot { get; set; }
-    [Display(Name = "Theo dõi hạn sử dụng")]
-    public bool TrackExpiry { get; set; }
-    [Display(Name = "Theo dõi serial")]
-    public bool TrackSerial { get; set; }
     [ValidateNever] public string? ExistingImageUrl { get; set; }
     [ValidateNever] public IReadOnlyList<ChoiceItem> Categories { get; set; } = [];
     [ValidateNever] public IReadOnlyList<ChoiceItem> Units { get; set; } = [];
@@ -182,9 +176,6 @@ public sealed class ProductRow
     public string? DefaultLocation { get; init; }
     public decimal? Maximum { get; init; }
     public decimal? ReorderPoint { get; init; }
-    public bool TrackLot { get; init; }
-    public bool TrackExpiry { get; init; }
-    public bool TrackSerial { get; init; }
     public int? SupplierId { get; init; }
     public decimal? Price { get; init; } // null khi người xem không có quyền xem giá.
     public decimal Quantity { get; init; }

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using QuanLyKhoKCN.Data;
+using QuanLyKhoKCN.Infrastructure;
 using QuanLyKhoKCN.Models.Entities;
 using QuanLyKhoKCN.Models.ViewModels;
 using QuanLyKhoKCN.Security;
@@ -107,14 +108,25 @@ try
         ["Specification"] = "Thép 304", ["Description"] = "Vật tư kiểm thử",
         ["DefaultWarehouseId"] = kho.ToString(), ["DefaultLocationId"] = location.ToString(),
         ["Maximum"] = "25,5", ["ReorderPoint"] = "8", ["Barcode"] = "BC-META-01",
-        ["TrackLot"] = "true", ["TrackExpiry"] = "true", ["TrackSerial"] = "false"
+        ["TrackLot"] = "true", ["TrackExpiry"] = "true", ["TrackSerial"] = "true"
     };
     Assert(IsRedirect(await w.PostAsync("/Products/Create", metadata)), "Không lưu được metadata sản phẩm mới.");
     var meta = await Query(db => db.SanPhams.AsNoTracking().SingleAsync(row => row.MaSanPham == "SP-META"));
     Assert(meta.HangSanXuat == "Hãng thử" && meta.ModelNhaSanXuat == "MOD-01" && meta.QuyCach == "Thép 304"
         && meta.KhoMacDinhId == kho && meta.ViTriMacDinhId == location && meta.TonKhoToiDa == 25.5m
-        && meta.DiemDatHangLai == 8m && meta.Barcode == "BC-META-01" && meta.TheoDoiLo && meta.TheoDoiHanSuDung
-        && !meta.TheoDoiSerial && meta.MaQuet != Guid.Empty, "Metadata hoặc cấu hình theo dõi lưu sai.");
+        && meta.DiemDatHangLai == 8m && meta.Barcode == "BC-META-01" && !meta.TheoDoiLo && !meta.TheoDoiHanSuDung
+        && !meta.TheoDoiSerial && meta.MaQuet != Guid.Empty, "Metadata lưu sai hoặc form vẫn đặt được theo dõi lô/hạn dùng/serial.");
+    // Phiếu chưa ghi lô/hạn dùng/serial nên form không hiện ba ô này; sửa sản phẩm giữ nguyên giá trị cũ trong database.
+    var metaPages = new[] { (await w.PageAsync("/Products/Edit/" + meta.Id)).Html, (await w.PageAsync("/Products/Details/" + meta.Id)).Html };
+    Assert(metaPages.All(html => !html.Contains("TrackLot") && !html.Contains("TrackExpiry") && !html.Contains("TrackSerial")
+        && !WebUtility.HtmlDecode(html).Contains("Theo dõi số lô") && !WebUtility.HtmlDecode(html).Contains("Theo dõi khi nhập kho")),
+        "Trang sửa/chi tiết sản phẩm vẫn hiện ô theo dõi lô/hạn dùng/serial.");
+    await Db(db => db.SanPhams.Where(row => row.Id == meta.Id).ExecuteUpdateAsync(update => update.SetProperty(row => row.TheoDoiHanSuDung, true)));
+    var metaEdit = await Form(w, "/Products/Edit/" + meta.Id);
+    metaEdit["TrackLot"] = "true"; metaEdit["TrackExpiry"] = "false";
+    Assert(IsRedirect(await w.PostAsync("/Products/Edit/" + meta.Id, metaEdit, antiforgery: false)), "Không sửa được sản phẩm có cấu hình theo dõi cũ.");
+    Assert(await Query(db => db.SanPhams.AnyAsync(row => row.Id == meta.Id && row.TheoDoiHanSuDung && !row.TheoDoiLo)),
+        "Sửa sản phẩm đã ghi đè cấu hình theo dõi cũ.");
     var qr = await w.GetAsync("/Products/QrCode/" + meta.Id);
     Assert(qr.StatusCode == HttpStatusCode.OK && qr.Content.Headers.ContentType?.MediaType == "image/svg+xml"
         && (await qr.Content.ReadAsStringAsync()).Contains("<svg"), "Mã QR tra cứu không được tạo sau khi lưu.");
@@ -129,7 +141,7 @@ try
         new Dictionary<string, string>(productFields) { ["Code"] = "SP-BAD-META", ["Barcode"] = "mã có khoảng trắng" }
     }) Assert((await w.PostAsync("/Products/Create", invalid)).StatusCode == HttpStatusCode.OK, "Metadata không hợp lệ không được lưu.");
     Assert(!await Query(db => db.SanPhams.AnyAsync(row => row.MaSanPham == "SP-BAD-META")), "Metadata sai đã được lưu.");
-    Pass("Metadata, mã QR, barcode duy nhất và định mức được kiểm tra khi tạo sản phẩm");
+    Pass("Metadata, mã QR, barcode duy nhất và định mức được kiểm tra khi tạo sản phẩm; ô theo dõi lô/hạn dùng/serial đã ẩn, giá trị cũ giữ nguyên");
     var imageFields = new Dictionary<string, string>(productFields) { ["Code"] = "SP-IMAGE" };
     var (_, createHtml) = await w.PageAsync("/Products/Create");
     using (var multipart = new MultipartFormDataContent())
@@ -161,7 +173,7 @@ try
     Pass("Tải ảnh hợp lệ, chặn ảnh giả và chỉ phục vụ ảnh qua endpoint có quyền");
     var duplicateProduct = new Dictionary<string, string>(productFields) { ["Code"] = "sp-01" };
     Assert((await w.PostAsync("/Products/Create", duplicateProduct)).StatusCode == HttpStatusCode.OK, "Mã sản phẩm trùng phải trả lỗi.");
-    foreach (var bad in new[] { "-1", "1.23456", "1.000,5", "999999999999999", "0.12340000000000000000000000000000001", "1.00000" })
+    foreach (var bad in new[] { "-1", "1.23456", "1.000,5", "999999999999999", "0.12340000000000000000000000000000001", "1.00000", "1.500", "25.000", "0.500", "1.000.000" })
     {
         var fields = new Dictionary<string, string>(productFields) { ["Code"] = "SP-BAD", ["Price"] = bad };
         Assert((await a.PostAsync("/Products/Create", fields)).StatusCode == HttpStatusCode.OK, "Giá sai phải trả lại form.");
@@ -170,7 +182,20 @@ try
     var precision = new Dictionary<string, string>(productFields) { ["Code"] = "SP-BAD", ["Minimum"] = "0.0001" };
     Assert((await a.PostAsync("/Products/Create", precision)).StatusCode == HttpStatusCode.OK
         && !await Query(db => db.SanPhams.AnyAsync(row => row.MaSanPham == "SP-BAD")), "Mức tồn quá precision không được lưu.");
-    Pass("Mã sản phẩm trùng, giá âm/quá lớn/quá precision và số mơ hồ bị từ chối");
+    // Số kiểu "1.500" không rõ là 1500 hay 1,5: báo đúng hai cách hiểu ngay dưới ô, không lưu.
+    var ambiguousPrice = await a.PostAsync("/Products/Create", new Dictionary<string, string>(productFields) { ["Code"] = "SP-BAD", ["Price"] = "25.000", ["Minimum"] = "1.500" });
+    var ambiguousHtml = WebUtility.HtmlDecode(await ambiguousPrice.Content.ReadAsStringAsync());
+    Assert(ambiguousPrice.StatusCode == HttpStatusCode.OK && ambiguousHtml.Contains("Không rõ “25.000” là 25000 hay 25.")
+        && ambiguousHtml.Contains("Không rõ “1.500” là 1500 hay 1,5.") && ambiguousHtml.Contains("value=\"25.000\"")
+        && !await Query(db => db.SanPhams.AnyAsync(row => row.MaSanPham == "SP-BAD")), "Số kiểu 1.500 không báo rõ hai cách hiểu hoặc đã được lưu.");
+    Assert(DecimalInputBinder.AmbiguousMessage("0.500")!.Contains("là 500 hay 0,5.") && DecimalInputBinder.AmbiguousMessage("12.340")!.Contains("là 12340 hay 12,34.")
+        && new[] { "1500", "1,500", "1.5", "1.25", "1.2345", "1234,567", "", null }.All(text => DecimalInputBinder.AmbiguousMessage(text) is null),
+        "Nhận diện số kiểu 1.500 sai.");
+    var commaThree = new Dictionary<string, string>(productFields) { ["Code"] = "SP-COMMA", ["Price"] = "1,5", ["Minimum"] = "1,255" };
+    Assert(IsRedirect(await a.PostAsync("/Products/Create", commaThree))
+        && await Query(db => db.SanPhams.AnyAsync(row => row.MaSanPham == "SP-COMMA" && row.GiaNhap == 1.5m && row.TonKhoToiThieu == 1.255m)),
+        "Số lẻ dấu phẩy (1,255) phải được nhận.");
+    Pass("Mã sản phẩm trùng, giá âm/quá lớn/quá precision và số mơ hồ (1.500, 25.000) bị từ chối, báo rõ hai cách hiểu; 1,255 vẫn nhận");
 
     var inactiveCategory = await Catalog(a, CatalogKind.Categories, "DM-OFF", active: false);
     var inactiveUnit = await Catalog(a, CatalogKind.Units, "DVT-OFF", active: false);

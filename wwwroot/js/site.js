@@ -5,6 +5,17 @@
 (() => {
     "use strict";
 
+    // Số kiểu "1.500" (dấu chấm, đúng 3 chữ số sau) không rõ là 1500 hay 1,5: trả về thông báo, giống máy chủ
+    // (DecimalInputBinder) và nhập Excel. Các trang khác (phiếu, kiểm kê, quét mã) cũng dùng hàm này.
+    window.qlkAmbiguousNumber = (text) => {
+        const value = String(text ?? "").trim();
+        const match = /^(\d+)\.(\d{3})$/.exec(value);
+        if (!match) return null;
+        const fraction = match[2].replace(/0+$/, "");
+        const plain = (match[1] + match[2]).replace(/^0+/, "") || "0";
+        return `Không rõ “${value}” là ${plain} hay ${fraction ? `${match[1]},${fraction}` : match[1]}. Gõ số liền không có dấu chấm ngăn hàng nghìn, số lẻ dùng dấu phẩy.`;
+    };
+
     // 1. Existing Decimal Input Formatter & Validator
     document.querySelectorAll("input.decimal-input").forEach((input) => {
         const validate = () => {
@@ -13,7 +24,8 @@
             const scale = Number(input.dataset.scale || 4);
             const emptyAllowed = value === "" && input.dataset.optional === "true";
             const valid = emptyAllowed || (/^\d+(?:[.,]\d+)?$/.test(value) && (parts.length < 2 || parts[1].length <= scale));
-            input.setCustomValidity(valid ? "" : `Nhập số không âm, tối đa ${scale} chữ số thập phân và không dùng dấu phân cách hàng nghìn.`);
+            input.setCustomValidity(window.qlkAmbiguousNumber(value)
+                ?? (valid ? "" : `Nhập số không âm, tối đa ${scale} chữ số thập phân, số lẻ dùng dấu phẩy (2,5), không dùng dấu ngăn hàng nghìn.`));
         };
         input.addEventListener("input", validate);
         validate();

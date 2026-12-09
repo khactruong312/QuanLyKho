@@ -32,6 +32,8 @@
         const match = /^(\d{1,15})(?:[.,](\d{1,3}))?$/.exec(text.trim());
         return match ? BigInt(match[1] + (match[2] ?? "").padEnd(3, "0")) : null;
     };
+    // Số người dùng gõ: kiểu "1.500" coi như không hợp lệ (xem site.js).
+    const typed = (text) => (window.qlkAmbiguousNumber(text) ? null : units(text));
     const display = (value) => {
         const digits = value.toString().padStart(4, "0");
         const fraction = digits.slice(-3).replace(/0+$/, "");
@@ -45,7 +47,7 @@
         const request = document.querySelector(`[data-request-product="${id}"]`);
         if (!request) return `${name} không có trong danh sách được duyệt.`;
         const remaining = units(request.dataset.remaining) ?? 0n;
-        const total = rows.reduce((sum, row) => sum + (units(field(row, "Quantity").value) ?? 0n), 0n);
+        const total = rows.reduce((sum, row) => sum + (typed(field(row, "Quantity").value) ?? 0n), 0n);
         return total + one > remaining
             ? `${name}: phiếu đang có ${display(total)}, chỉ được cấp ${display(remaining)} nên không cộng thêm.` : null;
     };
@@ -62,7 +64,7 @@
         }
         if (matches.length === 1) {
             const quantity = field(matches[0], "Quantity");
-            const current = units(quantity.value);
+            const current = typed(quantity.value);
             highlight(matches);
             if (current === null || (current + one).toString().length > 18) return report(`${name}: số lượng hiện tại không hợp lệ hoặc quá lớn. Hãy sửa rồi quét lại.`, false);
             quantity.value = display(current + one);
