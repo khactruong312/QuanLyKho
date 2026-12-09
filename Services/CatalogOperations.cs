@@ -47,7 +47,7 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
         string[] allowed = policy switch
         {
             AppPolicies.ManageCatalogs or AppPolicies.ApproveSupplies or AppPolicies.ApproveCounts or AppPolicies.ViewAudit
-                or AppPolicies.CancelConfirmedDocuments => [AppRoles.Admin],
+                or AppPolicies.CancelConfirmedDocuments or AppPolicies.CloseMonths => [AppRoles.Admin],
             AppPolicies.IssueSupplies or AppPolicies.CountStock => [AppRoles.ThuKho],
             AppPolicies.ManageWarehouse => [AppRoles.Admin, AppRoles.ThuKho],
             AppPolicies.ViewProducts or AppPolicies.RequestSupplies => AppRoles.All,

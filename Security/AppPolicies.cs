@@ -15,4 +15,6 @@ public static class AppPolicies
     public const string ManageCatalogs = "ManageCatalogs";
     /// <summary>Hủy phiếu nhập/xuất đã xác nhận (trả tồn về như trước): chỉ Quản trị viên.</summary>
     public const string CancelConfirmedDocuments = "CancelConfirmedDocuments";
+    /// <summary>Chốt sổ và mở lại sổ một tháng: chỉ Quản trị viên.</summary>
+    public const string CloseMonths = "CloseMonths";
 }

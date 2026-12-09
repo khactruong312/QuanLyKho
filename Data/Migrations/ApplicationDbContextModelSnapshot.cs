@@ -631,6 +631,68 @@ namespace QuanLyKhoKCN.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.ChotSoThang", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("GiaTriNhap")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("decimal(28,4)");
+
+                    b.Property<decimal>("GiaTriTonCuoi")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("decimal(28,4)");
+
+                    b.Property<decimal>("GiaTriXuat")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("decimal(28,4)");
+
+                    b.Property<DateTimeOffset>("NgayTao")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("NguoiChotId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SoDong")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SoLieu")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("Thang")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NguoiChotId");
+
+                    b.HasIndex("Thang")
+                        .IsUnique();
+
+                    b.ToTable("ChotSoThang", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChotSoThang_SoDong", "[SoDong] >= 0");
+
+                            t.HasCheckConstraint("CK_ChotSoThang_Thang", "DAY([Thang]) = 1");
+                        });
+                });
+
             modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.DanhMuc", b =>
                 {
                     b.Property<int>("Id")
@@ -1934,6 +1996,15 @@ namespace QuanLyKhoKCN.Data.Migrations
                     b.Navigation("SanPham");
 
                     b.Navigation("YeuCauCapPhat");
+                });
+
+            modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.ChotSoThang", b =>
+                {
+                    b.HasOne("QuanLyKhoKCN.Models.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("NguoiChotId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("QuanLyKhoKCN.Models.Entities.KiemKe", b =>

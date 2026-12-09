@@ -30,6 +30,7 @@ internal static class TrialDataResetTool
     private static readonly (Type Type, string Label)[] ClearedTables =
     [
         (typeof(NhatKyHoatDong), "Nhật ký hoạt động"),
+        (typeof(ChotSoThang), "Bản chốt sổ tháng"),
         (typeof(LichSuKho), "Lịch sử kho"),
         (typeof(ChiTietKiemKe), "Dòng phiếu kiểm kê"),
         (typeof(KiemKe), "Phiếu kiểm kê"),

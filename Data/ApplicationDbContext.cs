@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using QuanLyKhoKCN.Data.Configurations;
 using QuanLyKhoKCN.Models.Entities;
+using QuanLyKhoKCN.Services;
+using System.Globalization;
 
 namespace QuanLyKhoKCN.Data;
 
@@ -28,6 +30,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ChiTietYeuCau> ChiTietYeuCaus => Set<ChiTietYeuCau>();
     public DbSet<LichSuKho> LichSuKhos => Set<LichSuKho>();
     public DbSet<NhatKyHoatDong> NhatKyHoatDongs => Set<NhatKyHoatDong>();
+    public DbSet<ChotSoThang> ChotSoThangs => Set<ChotSoThang>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -41,13 +44,31 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         ProtectHistory();
+        var added = AddedHistory();
+        if (added.Count > 0) ProtectClosedMonths(added, ChotSoThangs.AsNoTracking().Max(row => (DateOnly?)row.Thang));
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         ProtectHistory();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var added = AddedHistory();
+        if (added.Count > 0) ProtectClosedMonths(added, await ChotSoThangs.AsNoTracking().MaxAsync(row => (DateOnly?)row.Thang, cancellationToken));
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private List<DateTimeOffset> AddedHistory()
+        => ChangeTracker.Entries<LichSuKho>().Where(entry => entry.State == EntityState.Added).Select(entry => entry.Entity.NgayTao).ToList();
+
+    /// <summary>
+    /// Không ghi thay đổi tồn vào tháng đã chốt sổ hoặc trước đó. Mọi thay đổi tồn lấy giờ máy chủ, nên lỗi này chỉ xảy ra khi
+    /// đồng hồ máy chủ bị chỉnh lùi (hoặc chốt nhầm tháng đang diễn ra): chặn lại để số liệu đã chốt không bị đổi.
+    /// </summary>
+    private static void ProtectClosedMonths(List<DateTimeOffset> added, DateOnly? closed)
+    {
+        if (closed is not { } month || added.Min() >= CatalogOperations.VietnamStart(month.AddMonths(1))) return;
+        throw new CatalogInputException($"Sổ kho đã chốt đến hết tháng {month.ToString("MM/yyyy", CultureInfo.InvariantCulture)}, nhưng giờ máy chủ đang nằm trong tháng đã chốt. "
+            + "Không ghi thay đổi tồn để số liệu đã chốt không bị đổi. Hãy báo quản trị viên kiểm tra đồng hồ máy chủ.");
     }
 
     private void ProtectHistory()

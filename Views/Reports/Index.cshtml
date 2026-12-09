@@ -56,6 +56,7 @@
     @if (transferCard) { <div class="supply-card supply-issuing"><span class="supply-card-label">Chuyển kho (đến − đi)</span><span class="supply-card-value">@(totals.Transferred > 0 ? "+" : "")@Money(totals.Transferred) <small>₫</small></span></div> }
     <div class="supply-card supply-approved"><span class="supply-card-label">Giá trị cuối kỳ</span><span class="supply-card-value">@Money(totals.Closing) <small>₫</small></span></div>
 </section>
+@if (ViewData["MonthClose"] is MonthCloseStatus monthClose) { <partial name="_MonthClose" model="monthClose" /> }
 @if (Model.Mismatches.Count > 0)
 {
     <div class="alert alert-danger mb-0" role="alert"><strong>@Model.Mismatches.Count sản phẩm có lịch sử không khớp tồn hiện tại.</strong> Hãy tải lại trang. Nếu vẫn lệch, hãy kiểm tra thẻ kho trước khi dùng số liệu:

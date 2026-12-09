@@ -1,0 +1,15 @@
+@model MonthCloseStatus
+@using QuanLyKhoKCN.Services
+@{
+    var label = MonthCloseService.Label(Model.Month);
+    var at = Model.ClosedAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
+}
+@* Kỳ báo cáo đúng bằng một tháng đã chốt sổ: ghi rõ, và cảnh báo nếu số liệu khác bản đã chốt. *@
+@if (Model.Check.Matches)
+{
+    <div class="alert alert-info report-month-close" role="status"><strong>Tháng @label đã chốt sổ</strong> lúc @at bởi @Model.ClosedBy. Số liệu khớp bản đã chốt.</div>
+}
+else
+{
+    <div class="alert alert-danger report-month-close" role="alert"><strong>Tháng @label đã chốt sổ</strong> lúc @at bởi @Model.ClosedBy, nhưng số liệu hiện tại <strong>lệch @Model.Check.Mismatches dòng</strong> so với bản đã chốt (ví dụ: @string.Join(", ", Model.Check.Examples)). Hãy báo quản trị viên.</div>
+}

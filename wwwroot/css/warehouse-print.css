@@ -10,7 +10,7 @@ h1 { font-size: 24px; text-align: center; }
 .table-subtext { display: block; font-size: 11px; color: var(--on-surface-variant); }
 .table th, .table td { padding: 8px; }
 .signature-row { display: flex; justify-content: space-around; text-align: center; margin-top: 35px; break-inside: avoid; }
-.signature-row > div { width: 30%; }
+.signature-row > div { flex: 1 1 0; max-width: 30%; }
 .signature-row p { margin-top: 65px; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }

@@ -20,7 +20,7 @@ public static class AuditCatalog
 
     public static readonly string[] Types =
     [
-        "PhieuNhap", "PhieuXuat", "PhieuChuyenKho", "KiemKe", "YeuCauCapPhat", "SanPham", "NhaCungCap", Account,
+        "PhieuNhap", "PhieuXuat", "PhieuChuyenKho", "KiemKe", "YeuCauCapPhat", MonthCloseService.AuditType, "SanPham", "NhaCungCap", Account,
         nameof(CatalogKind.Categories), nameof(CatalogKind.Units), nameof(CatalogKind.Warehouses),
         nameof(CatalogKind.Locations), nameof(CatalogKind.Departments), Import, Log, Maintenance
     ];
@@ -44,6 +44,7 @@ public static class AuditCatalog
         "PhieuNhap" => ("Nhập kho", "receipt", "move_to_inbox", "success"),
         "PhieuXuat" => ("Xuất kho", "issue", "outbox", "warning"),
         "PhieuChuyenKho" => ("Chuyển kho", "transfer", "swap_horiz", "info"),
+        MonthCloseService.AuditType => ("Chốt sổ tháng", "close", "lock", "secondary"),
         "KiemKe" => ("Kiểm kê", "audit", "checklist", "info"),
         "YeuCauCapPhat" => ("Cấp phát vật tư", "allocation", "assignment_turned_in", "primary"),
         "SanPham" => ("Sản phẩm", "product", "inventory_2", "primary"),
@@ -66,6 +67,7 @@ public static class AuditCatalog
         "PhieuNhap" => ("Receipts", "Details", null),
         "PhieuXuat" => ("Issues", "Details", null),
         "PhieuChuyenKho" => ("Transfers", "Details", null),
+        MonthCloseService.AuditType => ("MonthCloses", "Details", null),
         "KiemKe" => ("StockCounts", "Details", null),
         "YeuCauCapPhat" => ("SupplyRequests", "Details", null),
         "SanPham" => ("Products", "Details", null),
@@ -81,6 +83,13 @@ public static class AuditCatalog
         if (type == Account)
             return await db.Users.AsNoTracking().Where(row => keys.Contains(row.Id))
                 .ToDictionaryAsync(row => row.Id, row => row.UserName ?? row.HoTen, cancellationToken);
+        if (type == MonthCloseService.AuditType)
+        {
+            // Khóa là tháng yyyy-MM; chỉ tháng còn bản chốt mới có liên kết (đã mở lại thì không).
+            var months = keys.Select(key => MonthCloseService.TryMonth(key, out var month) ? month : (DateOnly?)null).OfType<DateOnly>().ToArray();
+            var closed = await db.ChotSoThangs.AsNoTracking().Where(row => months.Contains(row.Thang)).Select(row => row.Thang).ToListAsync(cancellationToken);
+            return closed.ToDictionary(MonthCloseService.Key, month => "Tháng " + MonthCloseService.Label(month));
+        }
 
         var ids = keys.Select(key => int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0)
             .Where(id => id > 0).ToArray();

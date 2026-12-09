@@ -96,6 +96,7 @@ public static class IdentityServiceCollectionExtensions
             options.AddPolicy(AppPolicies.ViewProducts, applicationPolicy);
             options.AddPolicy(AppPolicies.ManageCatalogs, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
             options.AddPolicy(AppPolicies.CancelConfirmedDocuments, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
+            options.AddPolicy(AppPolicies.CloseMonths, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
         });
         services.AddRateLimiter(options =>
         {
@@ -130,6 +131,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<ReorderService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<ConsumptionService>();
+        services.AddScoped<MonthCloseService>();
         services.AddScoped<SupplyRequestService>();
         services.AddScoped<StockCountService>();
         services.AddScoped<StockCardService>();

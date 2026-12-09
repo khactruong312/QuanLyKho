@@ -54,7 +54,7 @@ public sealed record GuidePage(string Audience, IReadOnlyList<string> Audiences)
     private static readonly GuideSection AdminDaily = new("duyet", "Duyệt và giám sát",
         "Những việc chỉ quản trị viên làm được.",
         [new("duyet-yeu-cau", "Duyệt yêu cầu cấp phát"), new("duyet-kiem-ke", "Duyệt phiếu kiểm kê"),
-         new("huy-phieu", "Hủy phiếu nhập, xuất đã xác nhận"), new("tieu-hao", "Báo cáo tiêu hao theo bộ phận"), new("nhat-ky", "Nhật ký hoạt động"), new("sao-luu", "Theo dõi sao lưu")]);
+         new("huy-phieu", "Hủy phiếu nhập, xuất đã xác nhận"), new("tieu-hao", "Báo cáo tiêu hao theo bộ phận"), new("chot-so", "Chốt sổ tháng"), new("nhat-ky", "Nhật ký hoạt động"), new("sao-luu", "Theo dõi sao lưu")]);
 
     private static readonly GuideSection Trouble = new("su-co", "Khi gặp sự cố",
         "Cách xử lý các tình huống hay gặp. Không tự xử lý được thì báo quản trị viên.",

@@ -8,7 +8,7 @@ using QuanLyKhoKCN.Services;
 namespace QuanLyKhoKCN.Controllers;
 
 [Authorize(Policy = AppPolicies.ManageWarehouse)]
-public sealed class ReportsController(StockReportService service) : CatalogControllerBase
+public sealed class ReportsController(StockReportService service, MonthCloseService closes) : CatalogControllerBase
 {
     [HttpGet]
     public Task<IActionResult> Index(StockReportFilter filter, CancellationToken ct) => ReportAsync(filter, report => View(report), ct);
@@ -22,7 +22,10 @@ public sealed class ReportsController(StockReportService service) : CatalogContr
     private async Task<IActionResult> ReportAsync(StockReportFilter filter, Func<StockReport, IActionResult> result, CancellationToken ct)
     {
         if (!ModelState.IsValid || filter.From > filter.To) return BadRequest("Bộ lọc/ngày không hợp lệ.");
-        return result(await service.GetAsync(filter, ct));
+        var report = await service.GetAsync(filter, ct);
+        // Kỳ đúng bằng một tháng: cho biết tháng đó đã chốt sổ chưa và còn khớp bản đã chốt không.
+        if (report.From.Day == 1 && report.To == report.From.AddMonths(1).AddDays(-1)) ViewData["MonthClose"] = await closes.StatusAsync(report.From, ct);
+        return result(report);
     }
 
     private FileContentResult Excel(StockReport report)
@@ -44,6 +47,9 @@ public sealed class ReportsController(StockReportService service) : CatalogContr
         Note("Kho", report.Warehouse ?? "Tất cả");
         Note("Danh mục", report.Category ?? "Tất cả");
         if (report.Filter.Search is { } search) Note("Tìm kiếm", search);
+        if (ViewData["MonthClose"] is MonthCloseStatus closed)
+            Note("Chốt sổ", $"Tháng {MonthCloseService.Label(closed.Month)} đã chốt lúc {closed.ClosedAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture)} bởi {closed.ClosedBy}; "
+                + (closed.Check.Matches ? "số liệu khớp bản đã chốt." : $"LỆCH {closed.Check.Mismatches} dòng so với bản đã chốt."));
         if (report.Mismatches.Count > 0) Note("CẢNH BÁO", $"{report.Mismatches.Count} sản phẩm có lịch sử không khớp tồn hiện tại. Kiểm tra trước khi sử dụng số liệu.");
         return File(SimpleXlsx.Create("Nhap xuat ton", headers, rows), SimpleXlsx.ContentType, $"nhap-xuat-ton-{report.From:yyyyMMdd}-{report.To:yyyyMMdd}.xlsx");
     }

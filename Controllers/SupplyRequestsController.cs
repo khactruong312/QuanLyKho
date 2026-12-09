@@ -66,6 +66,14 @@ public sealed class SupplyRequestsController(SupplyRequestService service) : Cat
         return model is null ? NotFound() : View(model);
     }
 
+    /// <summary>Bản in phiếu yêu cầu có chỗ ký; ai xem được yêu cầu thì in được.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Print(int id, CancellationToken ct)
+    {
+        var model = await service.DetailsAsync(id, ct);
+        return model is null ? NotFound() : View(model);
+    }
+
     [HttpPost, Authorize(Policy = AppPolicies.ApproveSupplies)]
     public async Task<IActionResult> Approve([FromRoute] int id, SupplyApproval model, CancellationToken ct)
     {

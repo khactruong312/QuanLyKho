@@ -134,7 +134,7 @@
         break;
 
     case "theo-doi-yeu-cau":
-        <p>Mở <b>9. Yêu cầu cấp phát</b>: danh sách chỉ có yêu cầu của bạn. Bấm vào một yêu cầu để xem <b>Tiến trình xử lý</b>, số được duyệt và số đã cấp. Bấm <b>Xuất Excel</b> để lưu danh sách đang lọc ra tệp. Một yêu cầu thường đi qua các bước:</p>
+        <p>Mở <b>9. Yêu cầu cấp phát</b>: danh sách chỉ có yêu cầu của bạn. Bấm vào một yêu cầu để xem <b>Tiến trình xử lý</b>, số được duyệt và số đã cấp. Bấm <b>Xuất Excel</b> để lưu danh sách đang lọc ra tệp. Cần giấy có chữ ký khi nhận hàng: mở yêu cầu, bấm <b>Bản in</b> rồi <b>In phiếu</b>. Bản in có chỗ ký của người đề nghị, người duyệt, thủ kho và người nhận hàng. Một yêu cầu thường đi qua các bước:</p>
         RequestFlow();
         <dl class="guide-states">
             <div><dt>@Request(TrangThaiYeuCau.ChoDuyet)</dt><dd>Quản trị viên chưa xử lý. Bạn còn hủy được.</dd></div>
@@ -312,6 +312,22 @@
             <li>Bấm <b>Xuất Excel</b> để lưu chi tiết từng vật tư, tổng theo bộ phận và 6 tháng gần nhất.</li>
         </ol>
         <p class="guide-note">Chỉ tính phiếu xuất đã xác nhận, theo giá vốn lúc xuất. Phiếu xuất bị hủy sau khi xác nhận được trừ lại ở tháng hủy, nên số của tháng đã qua không đổi. Chuyển kho và kiểm kê không tính là tiêu hao.</p>
+        break;
+
+    case "chot-so":
+        await Where("MonthCloses", "7.2. Chốt sổ tháng");
+        <p>Chốt sổ lưu lại số liệu nhập – xuất – tồn của một tháng đã qua: ai chốt, lúc nào, từng sản phẩm ở từng kho. Bản chốt là bằng chứng để đối chiếu về sau.</p>
+        <ol class="guide-steps">
+            <li>Đầu tháng mới, xem lại <b>7. Báo cáo & Thống kê</b> của tháng trước. Xử lý xong phiếu sai (hủy, lập lại) trước khi chốt.</li>
+            <li>Mở <b>7.2. Chốt sổ tháng</b>, bấm <b>Chốt sổ tháng MM/yyyy</b> ở dòng tháng cần chốt, rồi bấm <b>OK</b>.</li>
+            <li>Bấm <b>Xem bản chốt</b> để xem tổng theo kho; bấm <b>Tải bản đã chốt (Excel)</b> để lưu lại.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Chỉ chốt được tháng đã kết thúc. Mỗi tháng chốt một lần.</li>
+            <li>Báo cáo của đúng tháng đã chốt ghi <b>Đã chốt sổ</b>. Nếu số liệu khác bản đã chốt, web báo <b>Lệch</b>: có người sửa thẳng database, cần kiểm tra ngay.</li>
+            <li>Sau khi chốt, web không ghi thêm thay đổi tồn nào vào tháng đó. Nếu web báo "Sổ kho đã chốt..." khi xác nhận phiếu, đồng hồ máy chủ đang bị lùi: báo người quản lý máy chủ chỉnh giờ.</li>
+            <li>Cần chốt lại: mở bản chốt, ghi <b>Lý do mở lại</b>, bấm <b>Mở lại sổ tháng MM/yyyy</b>. Lý do và số liệu cũ được ghi vào <b>10. Nhật ký hoạt động</b>.</li>
+        </ul>
         break;
 
     case "xuat-excel":

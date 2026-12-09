@@ -1,0 +1,46 @@
+@model MonthCloseDetails
+@using QuanLyKhoKCN.Services
+@{
+    var label = MonthCloseService.Label(Model.Month);
+    var key = MonthCloseService.Key(Model.Month);
+    ViewData["Title"] = "Bản chốt sổ tháng " + label;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal value) => value.ToString("#,##0.####", vi);
+    var lastDay = Model.Month.AddMonths(1).AddDays(-1);
+    var byWarehouse = Model.Rows.GroupBy(row => row.Warehouse).OrderBy(group => group.Key, StringComparer.Ordinal).ToList();
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>Bản chốt sổ tháng @label</h1><p>Chốt lúc @Model.ClosedAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture) bởi @Model.ClosedBy · @Model.Rows.Count dòng sản phẩm × kho</p></div>
+<div class="d-flex flex-wrap gap-2"><a asp-action="Export" asp-route-id="@key" class="btn btn-outline-primary"><span class="material-symbols-outlined" aria-hidden="true">download</span> Tải bản đã chốt (Excel)</a><a asp-controller="Reports" asp-action="Index" asp-route-from="@Model.Month.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" asp-route-to="@lastDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="btn btn-light">Xem báo cáo tháng</a></div></div>
+
+@if (Model.Check.Matches)
+{
+    <div class="alert alert-success" role="status"><strong>Khớp.</strong> Số liệu tính lại từ lịch sử kho giống hệt bản đã chốt.</div>
+}
+else
+{
+    <div class="alert alert-danger" role="alert"><strong>Lệch @Model.Check.Mismatches dòng so với bản đã chốt</strong> (ví dụ: @string.Join(", ", Model.Check.Examples)). Số liệu của tháng đã bị sửa sau khi chốt, có thể do sửa thẳng database. Tải bản đã chốt để giữ làm bằng chứng, kiểm tra thẻ kho các sản phẩm trên, rồi mới mở lại sổ nếu cần chốt lại.</div>
+}
+
+<section class="surface-card" aria-labelledby="warehouse-title">
+    <div class="supply-list-heading"><h2 id="warehouse-title">Tổng theo kho (giá trị, ₫)</h2></div>
+    <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Kho</th><th class="text-end">Tồn đầu</th><th class="text-end">Nhập</th><th class="text-end">Xuất</th><th class="text-end">Điều chỉnh</th><th class="text-end">Chuyển kho</th><th class="text-end">Tồn cuối</th></tr></thead><tbody>
+    @foreach (var group in byWarehouse)
+    {
+        <tr><td>@group.Key</td><td class="text-end">@Money(group.Sum(row => row.OpeningValue))</td><td class="text-end">@Money(group.Sum(row => row.ReceivedValue))</td><td class="text-end">@Money(group.Sum(row => row.IssuedValue))</td><td class="text-end">@Money(group.Sum(row => row.AdjustedValue))</td><td class="text-end">@Money(group.Sum(row => row.TransferredValue))</td><td class="text-end">@Money(group.Sum(row => row.ClosingValue))</td></tr>
+    }
+    </tbody><tfoot><tr><td>Tổng cộng</td><td class="text-end">@Money(Model.Rows.Sum(row => row.OpeningValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.ReceivedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.IssuedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.AdjustedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.TransferredValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.ClosingValue))</td></tr></tfoot></table></div>
+    <p class="small text-muted px-4 py-3 mb-0">Chi tiết từng sản phẩm ở từng kho nằm trong tệp Excel của bản đã chốt.</p>
+</section>
+
+<section class="surface-card p-4" aria-labelledby="reopen-title">
+    <h2 id="reopen-title" class="h5">Mở lại sổ</h2>
+    <p class="small text-muted">Mở lại sẽ xóa bản chốt này (nhật ký hoạt động vẫn giữ số tổng và lý do). Chỉ làm khi cần chốt lại, ví dụ sau khi đã xử lý chênh lệch.</p>
+    <form asp-action="Reopen" asp-route-id="@key" method="post" data-confirm="Mở lại sổ tháng @label? Bản chốt hiện tại sẽ bị xóa.">
+        <label for="reopen-reason" class="form-label">Lý do mở lại (bắt buộc)</label>
+        <textarea id="reopen-reason" name="reason" class="form-control" rows="2" maxlength="500" required></textarea>
+        <button class="btn btn-outline-danger mt-2" type="submit">Mở lại sổ tháng @label</button>
+    </form>
+</section>
+</div>

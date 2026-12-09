@@ -328,6 +328,19 @@ try
     Assert(!(await SaveLinked(waitingId, supplies[0].Id, 1)).Succeeded, "Xuất được cho yêu cầu chưa duyệt.");
     Pass("Cấp phát: duyệt ít hơn đề nghị, từ chối cần lý do, chỉ hủy khi chờ duyệt, không xuất yêu cầu chưa duyệt/đã đóng");
 
+    var printPage = await e.PageAsync($"/SupplyRequests/Print/{requestId}");
+    var printText = WebUtility.HtmlDecode(printPage.Html);
+    Assert(printPage.Response.StatusCode == HttpStatusCode.OK && printText.Contains("PHIẾU YÊU CẦU CẤP PHÁT") && printText.Contains(requestCode) && printText.Contains("Bộ phận thử")
+        && printText.Contains("Vật tư cấp phát 1") && printText.Contains("10,5") && printText.Contains("Người đề nghị") && printText.Contains("Người duyệt") && printText.Contains("Thủ kho") && printText.Contains("Người nhận hàng")
+        && !printText.Contains("CHƯA ĐƯỢC DUYỆT") && !printPage.Html.Contains("<script>alert('yc')") && !printText.Contains("987654") && !printText.Contains("987.654"),
+        "Bản in yêu cầu cấp phát thiếu thông tin, lộ giá hoặc không HTML encode.");
+    Assert(WebUtility.HtmlDecode((await e.PageAsync($"/SupplyRequests/Details/{requestId}")).Html).Contains($"/SupplyRequests/Print/{requestId}"), "Trang chi tiết thiếu nút Bản in.");
+    Assert(WebUtility.HtmlDecode((await e.PageAsync($"/SupplyRequests/Print/{waitingId}")).Html).Contains("CHƯA ĐƯỢC DUYỆT, KHÔNG DÙNG ĐỂ NHẬN HÀNG"), "Bản in yêu cầu chưa duyệt không ghi rõ.");
+    Assert((await e2.GetAsync($"/SupplyRequests/Print/{requestId}")).StatusCode == HttpStatusCode.NotFound && Redirect(await anonymous.GetAsync($"/SupplyRequests/Print/{requestId}"))
+        && (await w.PageAsync($"/SupplyRequests/Print/{requestId}")).Response.StatusCode == HttpStatusCode.OK && (await a.GetAsync("/SupplyRequests/Print/999999")).StatusCode == HttpStatusCode.NotFound,
+        "Quyền xem bản in yêu cầu cấp phát sai.");
+    Pass("Cấp phát: bản in có thông tin, số đề nghị/duyệt, 4 chỗ ký; ghi rõ khi chưa duyệt; chỉ người xem được yêu cầu mới in được");
+
     await Receive(supplies[0].Id, 5); await Receive(supplies[0].Id, 4, location2.Id); await Receive(supplies[1].Id, 5);
     Denied(await a.GetAsync($"/Issues/FromRequest/{requestId}")); Denied(await e.GetAsync($"/Issues/FromRequest/{requestId}"));
     await Forbidden(() => SaveLinked(requestId, supplies[0].Id, 1, actorId: admin.Id, role: AppRoles.ThuKho));
@@ -525,13 +538,13 @@ try
             """);
     }
     tool = await DatabaseTool(webStyle, "--pending-migrations");
-    Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && tool.Output.Contains("20261209083204_DocumentCancelAndTransfer") && tool.Output.Contains("20261209112502_NotificationSeen") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
+    Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && tool.Output.Contains("20261209083204_DocumentCancelAndTransfer") && tool.Output.Contains("20261209112502_NotificationSeen") && tool.Output.Contains("20261209125627_MonthClose") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
     tool = await DatabaseTool(webStyle, "--clear-trial-data", "XOA DU LIEU THU");
     Assert(tool.ExitCode == 1 && tool.Output.Contains("chưa được cập nhật cấu trúc"), "Lệnh xóa dữ liệu thử chạy trên database chưa cập nhật: " + tool.Output);
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
         Assert(await legacyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.__EFMigrationsHistory").SingleAsync() == 2, "Lệnh chỉ xem lại thay đổi database.");
     tool = await DatabaseTool(webStyle, "--update-database");
-    Assert(tool.ExitCode == 0 && tool.Output.Contains("Đã cập nhật cấu trúc database (3 migration)"), "Cập nhật cấu trúc thất bại: " + tool.Output);
+    Assert(tool.ExitCode == 0 && tool.Output.Contains("Đã cập nhật cấu trúc database (4 migration)"), "Cập nhật cấu trúc thất bại: " + tool.Output);
     tool = await DatabaseTool(webStyle, "--pending-migrations");
     Assert(tool.ExitCode == 0 && tool.Output.Contains("đã đúng với bản web này"), "Sau khi cập nhật vẫn còn migration: " + tool.Output);
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
@@ -1996,6 +2009,89 @@ try
         && sumRows[3][0].Text == "Tổng cộng" && Num(sumRows[3][6], 100) && usageSheet.Any(row => row[0].Text == "6 THÁNG GẦN NHẤT (đ)" && row[6].Text == thisMonth.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture))
         && usageSheet.Any(row => row[0].Text == "Phân xưởng B" && Num(row[4], 20) && Num(row[6], 30)), "Excel tiêu hao sai cột, số hoặc dòng tổng.");
     Pass("Tiêu hao theo bộ phận: trang, menu đúng vai trò, từ chối tháng không hợp lệ; Excel có chi tiết, tổng theo bộ phận và 6 tháng (ô số)");
+
+    // ----- Chốt sổ tháng. Tháng trước đã có lịch sử TH-* (dời ngày ở phần tiêu hao). Cuối phần mở lại sổ để không ảnh hưởng phần sau. -----
+    async Task<T> Closing<T>(Func<MonthCloseService, Task<T>> action, string? userId = null, string role = AppRoles.Admin)
+    {
+        await using var scope = host!.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? admin.Id, role);
+        return await action(scope.ServiceProvider.GetRequiredService<MonthCloseService>());
+    }
+    var lastMonth = thisMonth.AddMonths(-1);
+    var lastKey = MonthCloseService.Key(lastMonth);
+    var lastLabel = MonthCloseService.Label(lastMonth);
+    Assert(Redirect(await anonymous.GetAsync("/MonthCloses")), "Khách mở được chốt sổ.");
+    foreach (var session in new[] { w, e })
+    {
+        Denied(await session.GetAsync("/MonthCloses"));
+        Denied(await session.PostAsync("/MonthCloses/Close", new() { ["month"] = lastKey }, formPath: "/Account/ChangePassword"));
+    }
+    await Forbidden(() => Closing(s => s.CloseAsync(lastKey, default), keeperId, AppRoles.ThuKho));
+    await Forbidden(() => Closing(s => s.ListAsync(default), employee.Id, AppRoles.Admin));
+    Assert((await a.PostAsync("/MonthCloses/Close", new() { ["month"] = lastKey }, antiforgery: false)).StatusCode == HttpStatusCode.BadRequest, "Chốt sổ không cần mã chống giả mạo.");
+    foreach (var bad in new string?[] { MonthCloseService.Key(thisMonth), MonthCloseService.Key(thisMonth.AddMonths(1)), "2026-13", "1999-12", "abc", "", null })
+        Assert(!(await Closing(s => s.CloseAsync(bad, default))).Succeeded, "Chốt được tháng chưa qua hoặc không hợp lệ: " + bad);
+    var notYet = await Closing(s => s.CloseAsync(MonthCloseService.Key(thisMonth), default));
+    Assert(notYet.Errors.Any(error => error.Contains("chưa kết thúc")) && !await Query(db => db.ChotSoThangs.AnyAsync()), "Thông báo chốt tháng đang diễn ra sai hoặc vẫn lưu.");
+    Assert(Redirect(await a.PostAsync("/MonthCloses/Close", new() { ["month"] = lastKey }, formPath: "/MonthCloses")), "Chốt sổ qua HTTP thất bại.");
+    var monthRow = await Query(db => db.ChotSoThangs.AsNoTracking().SingleAsync());
+    Assert(monthRow.Thang == lastMonth && monthRow.NguoiChotId == admin.Id && monthRow.SoDong > 0, "Bản chốt lưu sai tháng/người chốt.");
+    Assert((await Closing(s => s.CloseAsync(lastKey, default))).Errors.Any(error => error.Contains("đã chốt sổ rồi")), "Chốt một tháng hai lần.");
+    var closedDetails = (await Closing(s => s.DetailsAsync(lastMonth, default)))!;
+    var th1Row = closedDetails.Rows.Single(row => row.Code == "TH-1");
+    Assert(closedDetails.Check.Matches && th1Row is { OpeningQuantity: -2, IssuedQuantity: 4, IssuedValue: 40, ClosingQuantity: -6, ReceivedQuantity: 0 }
+        && closedDetails.Rows.Single(row => row.Code == "TH-2") is { IssuedQuantity: 1, ClosingQuantity: -1 },
+        "Số liệu bản chốt sai: " + string.Join("; ", closedDetails.Rows.Where(row => row.Code.StartsWith("TH-")).Select(row => $"{row.Code} {row.OpeningQuantity}/{row.IssuedQuantity}/{row.ClosingQuantity}")));
+    var reportTotals = (await Report(new() { From = lastMonth, To = thisMonth.AddDays(-1) })).Totals;
+    Assert(reportTotals.Issued == monthRow.GiaTriXuat && reportTotals.Received == monthRow.GiaTriNhap, $"Bản chốt ({monthRow.GiaTriNhap}/{monthRow.GiaTriXuat}) khác báo cáo nhập–xuất–tồn ({reportTotals.Received}/{reportTotals.Issued}).");
+    var monthListHtml = WebUtility.HtmlDecode((await a.PageAsync("/MonthCloses")).Html);
+    Assert(monthListHtml.Contains($"Đã chốt sổ tháng {lastLabel}") && monthListHtml.Contains("Đã chốt") && monthListHtml.Contains("Đang diễn ra") && monthListHtml.Contains($"/MonthCloses/Details/{lastKey}")
+        && !monthListHtml.Contains($"Chốt sổ tháng {MonthCloseService.Label(thisMonth)}"), "Trang danh sách chốt sổ sai.");
+    var closeHtml = WebUtility.HtmlDecode((await a.PageAsync($"/MonthCloses/Details/{lastKey}")).Html);
+    Assert(closeHtml.Contains("Khớp.") && closeHtml.Contains("Tải bản đã chốt (Excel)") && closeHtml.Contains($"/MonthCloses/Export/{lastKey}"), "Trang bản chốt sai.");
+    foreach (var bad in new[] { "/MonthCloses/Details/2026-13", "/MonthCloses/Details/" + MonthCloseService.Key(lastMonth.AddMonths(-1)), "/MonthCloses/Export/abc" })
+        Assert((await a.GetAsync(bad)).StatusCode == HttpStatusCode.NotFound, "Mở được tháng chưa chốt hoặc sai: " + bad);
+    var closeSheet = await Xlsx(await a.GetAsync($"/MonthCloses/Export/{lastKey}"), $"chot-so-{lastMonth:yyyyMM}");
+    var th1Cells = closeSheet.Single(row => row[0].Text == "TH-1");
+    Assert(closeSheet[0].Count == 16 && th1Cells.Count == 16 && Num(th1Cells[4], -2) && Num(th1Cells[8], 4) && Num(th1Cells[9], 40) && Num(th1Cells[14], -6)
+        && closeSheet.Any(row => row[0].Text == "Tổng giá trị" && Num(row[9], monthRow.GiaTriXuat)) && closeSheet.Any(row => row[0].Text == "Đối chiếu hiện tại" && row[1].Text == "Khớp bản đã chốt"),
+        "Excel bản chốt sai cột, số hoặc ghi chú.");
+    var monthQuery = $"/Reports?from={lastMonth:yyyy-MM-dd}&to={thisMonth.AddDays(-1):yyyy-MM-dd}";
+    var bannerHtml = WebUtility.HtmlDecode((await w.PageAsync(monthQuery)).Html);
+    Assert(bannerHtml.Contains($"Tháng {lastLabel} đã chốt sổ") && bannerHtml.Contains("Số liệu khớp bản đã chốt")
+        && !WebUtility.HtmlDecode((await w.PageAsync($"/Reports?from={lastMonth:yyyy-MM-dd}&to={lastMonth.AddDays(9):yyyy-MM-dd}")).Html).Contains("đã chốt sổ"), "Báo cáo không ghi tháng đã chốt (hoặc ghi cả khi kỳ không trọn tháng).");
+    Pass("Chốt sổ tháng: chỉ Admin, có CSRF; chỉ chốt tháng đã qua, không chốt hai lần; bản chốt khớp báo cáo; trang, Excel (ô số) và báo cáo tháng ghi Đã chốt");
+
+    var movedHistory = await Query(db => db.LichSuKhos.Where(row => row.SanPham.MaSanPham == "TH-1" && row.NgayTao >= CatalogOperations.VietnamStart(lastMonth) && row.NgayTao < CatalogOperations.VietnamStart(thisMonth))
+        .Select(row => new { row.Id, row.NgayTao }).FirstAsync());
+    await Db(db => db.LichSuKhos.Where(row => row.Id == movedHistory.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.NgayTao, DateTimeOffset.UtcNow)));
+    var drift = (await Closing(s => s.DetailsAsync(lastMonth, default)))!.Check;
+    var driftHtml = WebUtility.HtmlDecode((await w.PageAsync(monthQuery)).Html);
+    Assert(!drift.Matches && drift.Mismatches == 1 && drift.Examples.Single().StartsWith("TH-1") && driftHtml.Contains("lệch 1 dòng")
+        && WebUtility.HtmlDecode((await a.PageAsync("/MonthCloses")).Html).Contains("Lệch 1 dòng"), "Không phát hiện số liệu bị sửa sau khi chốt.");
+    await Db(db => db.LichSuKhos.Where(row => row.Id == movedHistory.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.NgayTao, movedHistory.NgayTao)));
+    Assert((await Closing(s => s.DetailsAsync(lastMonth, default)))!.Check.Matches, "Trả lại lịch sử mà vẫn báo lệch.");
+
+    await Db(async db => { db.ChotSoThangs.Add(new ChotSoThang { Thang = thisMonth, NguoiChotId = admin.Id, SoLieu = "[]" }); await db.SaveChangesAsync(); });
+    var blockedDraft = await Save(Kind.Receipt, Draft(th1.Id, 1, 10));
+    var historyAtClose = await Query(db => db.LichSuKhos.CountAsync());
+    var blockedConfirm = await Run(async s => await s.ConfirmAsync(Kind.Receipt, blockedDraft, await Version(Kind.Receipt, blockedDraft), default));
+    Assert(!blockedConfirm.Succeeded && blockedConfirm.Errors.Any(error => error.Contains("Sổ kho đã chốt")) && await Query(db => db.LichSuKhos.CountAsync()) == historyAtClose
+        && await Query(db => db.PhieuNhaps.AnyAsync(row => row.Id == blockedDraft && row.TrangThai == TrangThaiChungTu.Nhap)), "Ghi được thay đổi tồn vào tháng đã chốt.");
+    await Db(db => db.ChotSoThangs.Where(row => row.Thang == thisMonth).ExecuteDeleteAsync());
+    Pass("Chốt sổ tháng: phát hiện số liệu bị sửa sau khi chốt (trang, báo cáo); chặn ghi tồn khi giờ máy chủ nằm trong tháng đã chốt");
+
+    foreach (var reason in new[] { "", "   ", new string('x', 501) })
+        Assert(!(await Closing(s => s.ReopenAsync(lastKey, reason, default))).Succeeded, "Mở lại sổ với lý do sai.");
+    Assert((await a.PostAsync("/MonthCloses/Reopen/2026-13", new() { ["reason"] = "Thử" }, formPath: $"/MonthCloses/Details/{lastKey}")).StatusCode == HttpStatusCode.NotFound
+        && (await Closing(s => s.ReopenAsync(MonthCloseService.Key(lastMonth.AddMonths(-1)), "Thử", default))).NotFound, "Mở lại tháng chưa chốt không báo không tìm thấy.");
+    Denied(await w.PostAsync($"/MonthCloses/Reopen/{lastKey}", new() { ["reason"] = "Thử" }, formPath: "/Account/ChangePassword"));
+    Assert(Redirect(await a.PostAsync($"/MonthCloses/Reopen/{lastKey}", new() { ["reason"] = "Cần chốt lại" }, formPath: $"/MonthCloses/Details/{lastKey}")) && !await Query(db => db.ChotSoThangs.AnyAsync()), "Không mở lại được sổ.");
+    var closeAudit = await Query(db => db.NhatKyHoatDongs.AsNoTracking().Where(row => row.LoaiDoiTuong == MonthCloseService.AuditType && row.KhoaDoiTuong == lastKey).OrderBy(row => row.Id).ToListAsync());
+    Assert(closeAudit.Select(row => row.LoaiThaoTac).SequenceEqual(["Chốt sổ tháng", "Mở lại sổ tháng"]) && closeAudit.All(row => row.NguoiThucHienId == admin.Id) && System.Text.Json.JsonDocument.Parse(closeAudit[1].DuLieuThayDoi!).RootElement.GetProperty("LyDo").GetString() == "Cần chốt lại",
+        "Nhật ký chốt/mở lại sổ sai.");
+    Assert(WebUtility.HtmlDecode((await a.PageAsync("/")).Html).Contains("7.2. Chốt sổ tháng") && !WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains("7.2. Chốt sổ tháng"), "Menu chốt sổ sai vai trò.");
+    Pass("Chốt sổ tháng: mở lại cần lý do (≤ 500 ký tự), chỉ Admin; nhật ký ghi chốt và mở lại; menu chỉ Admin thấy");
 
     await Db(async db =>
     {

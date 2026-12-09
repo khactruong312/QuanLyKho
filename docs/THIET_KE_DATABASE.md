@@ -44,7 +44,7 @@ Database phát triển: `QuanLyKhoKCN`, SQL Server Express. EF Core `10.0.15`, C
 
 Bảy bảng Identity: `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetRoleClaims`, `AspNetUserLogins`, `AspNetUserTokens`. `AspNetUsers` bổ sung họ tên, bộ phận, trạng thái và ngày tạo; chỉ có `PasswordHash` tiêu chuẩn, không có trường mật khẩu thuần.
 
-Bảng `__EFMigrationsHistory` do EF quản lý. Tổng cộng **26 bảng, 48 FK, 48 CHECK constraint** sau migration ban đầu. Migration `DocumentCancelAndTransfer` (09/12/2026) thêm hai bảng chuyển kho và cột hủy phiếu; xem [chuyển kho và hủy phiếu](CHUYEN_KHO_VA_HUY_PHIEU.md#database). Migration `NotificationSeen` (09/12/2026) thêm cột `AspNetUsers.ThongBaoDaXemLuc` (datetimeoffset(3), có thể trống): lần cuối người dùng mở trang Thông báo; xem [thông báo và tiêu hao](THONG_BAO_VA_TIEU_HAO.md).
+Bảng `__EFMigrationsHistory` do EF quản lý. Tổng cộng **26 bảng, 48 FK, 48 CHECK constraint** sau migration ban đầu. Migration `DocumentCancelAndTransfer` (09/12/2026) thêm hai bảng chuyển kho và cột hủy phiếu; xem [chuyển kho và hủy phiếu](CHUYEN_KHO_VA_HUY_PHIEU.md#database). Migration `NotificationSeen` (09/12/2026) thêm cột `AspNetUsers.ThongBaoDaXemLuc` (datetimeoffset(3), có thể trống): lần cuối người dùng mở trang Thông báo; xem [thông báo và tiêu hao](THONG_BAO_VA_TIEU_HAO.md). Migration `MonthClose` (09/12/2026) thêm bảng `ChotSoThang` (bản chốt sổ tháng: tháng duy nhất, người chốt, số liệu JSON, 1 FK, 2 CHECK); xem [chốt sổ tháng](CHOT_SO_VA_IN_YEU_CAU.md#database).
 
 ## Quan hệ kho và chứng từ
 

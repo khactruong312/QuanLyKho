@@ -19,6 +19,17 @@ internal static class InventoryConfiguration
         Check(stock, "SoLuong", "[SoLuong] >= 0");
         Check(stock, "DonGiaBinhQuan", "[DonGiaBinhQuan] >= 0");
 
+        var close = Entity<ChotSoThang>(model, "ChotSoThang");
+        close.HasIndex(e => e.Thang).IsUnique();
+        User(close, nameof(ChotSoThang.NguoiChotId));
+        close.Property(e => e.NguoiChotId).IsRequired();
+        close.Property(e => e.SoLieu).IsRequired();
+        close.Property(e => e.GiaTriNhap).HasPrecision(28, 4);
+        close.Property(e => e.GiaTriXuat).HasPrecision(28, 4);
+        close.Property(e => e.GiaTriTonCuoi).HasPrecision(28, 4);
+        Check(close, "Thang", "DAY([Thang]) = 1");
+        Check(close, "SoDong", "[SoDong] >= 0");
+
         var history = model.Entity<LichSuKho>();
         history.ToTable("LichSuKho");
         history.HasKey(e => e.Id);
