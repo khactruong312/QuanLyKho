@@ -8,6 +8,7 @@
     string Money(decimal value) => value.ToString("#,##0.####", vi);
     var lastDay = Model.Month.AddMonths(1).AddDays(-1);
     var byWarehouse = Model.Rows.GroupBy(row => row.Warehouse).OrderBy(group => group.Key, StringComparer.Ordinal).ToList();
+    var reopenError = ViewData["ReopenError"] as string;
 }
 @section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /> }
 <div class="supply-page">
@@ -26,6 +27,10 @@ else
 <section class="surface-card" aria-labelledby="warehouse-title">
     <div class="supply-list-heading"><h2 id="warehouse-title">Tổng theo kho (giá trị, ₫)</h2></div>
     <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Kho</th><th class="text-end">Tồn đầu</th><th class="text-end">Nhập</th><th class="text-end">Xuất</th><th class="text-end">Điều chỉnh</th><th class="text-end">Chuyển kho</th><th class="text-end">Tồn cuối</th></tr></thead><tbody>
+    @if (byWarehouse.Count == 0)
+    {
+        <tr><td colspan="7" class="text-muted">Tháng này không có biến động kho và không còn tồn: bản chốt không có dòng nào.</td></tr>
+    }
     @foreach (var group in byWarehouse)
     {
         <tr><td>@group.Key</td><td class="text-end">@Money(group.Sum(row => row.OpeningValue))</td><td class="text-end">@Money(group.Sum(row => row.ReceivedValue))</td><td class="text-end">@Money(group.Sum(row => row.IssuedValue))</td><td class="text-end">@Money(group.Sum(row => row.AdjustedValue))</td><td class="text-end">@Money(group.Sum(row => row.TransferredValue))</td><td class="text-end">@Money(group.Sum(row => row.ClosingValue))</td></tr>
@@ -39,7 +44,8 @@ else
     <p class="small text-muted">Mở lại sẽ xóa bản chốt này (nhật ký hoạt động vẫn giữ số tổng và lý do). Chỉ làm khi cần chốt lại, ví dụ sau khi đã xử lý chênh lệch.</p>
     <form asp-action="Reopen" asp-route-id="@key" method="post" data-confirm="Mở lại sổ tháng @label? Bản chốt hiện tại sẽ bị xóa.">
         <label for="reopen-reason" class="form-label">Lý do mở lại (bắt buộc)</label>
-        <textarea id="reopen-reason" name="reason" class="form-control" rows="2" maxlength="500" required></textarea>
+        <textarea id="reopen-reason" name="reason" class="form-control@(reopenError is null ? null : " is-invalid")" rows="2" maxlength="500" required aria-describedby="@(reopenError is null ? null : "reopen-error")" aria-invalid="@(reopenError is null ? null : "true")">@(ViewData["ReopenReason"] as string)</textarea>
+        @if (reopenError is not null) { <div id="reopen-error" class="invalid-feedback">@reopenError</div> }
         <button class="btn btn-outline-danger mt-2" type="submit">Mở lại sổ tháng @label</button>
     </form>
 </section>

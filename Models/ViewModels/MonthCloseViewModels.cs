@@ -30,6 +30,8 @@ public sealed class MonthCloseList
 {
     public IReadOnlyList<MonthCloseItem> Months { get; init; } = [];
     public DateOnly ThisMonth { get; init; }
+    /// <summary>Tháng có biến động kho đầu tiên (giờ Việt Nam); null khi chưa có lịch sử kho nào.</summary>
+    public DateOnly? FirstActivity { get; init; }
 }
 
 /// <summary>Bản đã chốt của một tháng, kèm kết quả đối chiếu với số liệu hiện tại.</summary>

@@ -58,9 +58,18 @@ public sealed class MonthClosesController(MonthCloseService service) : CatalogCo
     {
         var result = await service.ReopenAsync(id, reason, ct);
         if (result.NotFound) return NotFound();
-        if (result.Succeeded) TempData["Success"] = $"Đã mở lại sổ tháng {MonthLabel(id)}. Có thể chốt lại khi cần.";
-        else TempData["Error"] = string.Join(" ", result.Errors);
-        return result.Succeeded ? RedirectToAction(nameof(Index)) : RedirectToAction(nameof(Details), new { id });
+        if (result.Succeeded)
+        {
+            TempData["Success"] = $"Đã mở lại sổ tháng {MonthLabel(id)}. Có thể chốt lại khi cần.";
+            return RedirectToAction(nameof(Index));
+        }
+        // Hiện lỗi ngay dưới ô lý do và giữ nguyên chữ đã gõ.
+        MonthCloseService.TryMonth(id, out var month);
+        var model = await service.DetailsAsync(month, ct);
+        if (model is null) return NotFound();
+        ViewData["ReopenReason"] = reason;
+        ViewData["ReopenError"] = string.Join(" ", result.Errors);
+        return View(nameof(Details), model);
     }
 
     private static string MonthLabel(string? text) => MonthCloseService.TryMonth(text, out var month) ? MonthCloseService.Label(month) : text ?? "";

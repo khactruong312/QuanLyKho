@@ -35,21 +35,19 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
         await operations.DemandAsync(AppPolicies.CloseMonths, ct);
         var thisMonth = ThisMonth();
         var closes = await Closes().ToListAsync(ct);
+        // Một lần quét lịch sử cho mọi tháng đã chốt, thay vì quét lại toàn bộ cho từng tháng.
+        var current = await ComputeAsync(closes.Select(row => row.Month).ToList(), ct);
+        var first = await db.LichSuKhos.AsNoTracking().MinAsync(row => (DateTimeOffset?)row.NgayTao, ct);
         // 12 tháng gần nhất (kể cả tháng đang diễn ra), cộng mọi tháng đã chốt cũ hơn.
         var months = Enumerable.Range(0, ListMonths).Select(back => thisMonth.AddMonths(-back)).Union(closes.Select(row => row.Month)).OrderByDescending(month => month).ToList();
-        var items = new List<MonthCloseItem>();
-        foreach (var month in months)
-        {
-            var closed = closes.FirstOrDefault(row => row.Month == month);
-            items.Add(closed is null
-                ? new() { Month = month, Ended = month < thisMonth }
-                : new()
-                {
-                    Month = month, Ended = true, Closed = true, ClosedBy = closed.ClosedBy, ClosedAt = closed.ClosedAt, Rows = closed.Rows,
-                    Received = closed.Received, Issued = closed.Issued, Closing = closed.Closing, Check = Compare(Read(closed.Data), await ComputeAsync(month, ct))
-                });
-        }
-        return new() { Months = items, ThisMonth = thisMonth };
+        var items = months.Select(month => closes.FirstOrDefault(row => row.Month == month) is { } closed
+            ? new MonthCloseItem
+            {
+                Month = month, Ended = true, Closed = true, ClosedBy = closed.ClosedBy, ClosedAt = closed.ClosedAt, Rows = closed.Rows,
+                Received = closed.Received, Issued = closed.Issued, Closing = closed.Closing, Check = Compare(Read(closed.Data), current[month])
+            }
+            : new MonthCloseItem { Month = month, Ended = month < thisMonth }).ToList();
+        return new() { Months = items, ThisMonth = thisMonth, FirstActivity = first is { } at ? MonthOf(at) : null };
     }
 
     public async Task<MonthCloseDetails?> DetailsAsync(DateOnly month, CancellationToken ct)
@@ -99,10 +97,15 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
         return close.Id;
     }, ct);
 
-    private DateOnly ThisMonth()
+    /// <summary>Múi giờ Windows của Việt Nam (UTC+7, không đổi giờ mùa hè), dùng cho AT TIME ZONE của SQL Server.</summary>
+    private const string VietnamTimeZone = "SE Asia Standard Time";
+
+    private DateOnly ThisMonth() => MonthOf(clock.GetUtcNow());
+
+    private static DateOnly MonthOf(DateTimeOffset at)
     {
-        var now = clock.GetUtcNow().ToOffset(TimeSpan.FromHours(7));
-        return new(now.Year, now.Month, 1);
+        var local = at.ToOffset(TimeSpan.FromHours(7));
+        return new(local.Year, local.Month, 1);
     }
 
     private sealed record Closed(DateOnly Month, string ClosedBy, DateTimeOffset ClosedAt, int Rows, decimal Received, decimal Issued, decimal Closing, string Data);
@@ -115,39 +118,57 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
 
     private static List<MonthCloseRow> Read(string data) => JsonSerializer.Deserialize<List<MonthCloseRow>>(data) ?? [];
 
-    /// <summary>Số liệu tháng tính lại từ lịch sử kho, cùng cách tính với báo cáo nhập–xuất–tồn, mỗi sản phẩm × kho một dòng.</summary>
-    private async Task<List<MonthCloseRow>> ComputeAsync(DateOnly month, CancellationToken ct)
+    private async Task<List<MonthCloseRow>> ComputeAsync(DateOnly month, CancellationToken ct) => (await ComputeAsync([month], ct))[month];
+
+    /// <summary>
+    /// Số liệu từng tháng tính lại từ lịch sử kho, cùng cách tính với báo cáo nhập–xuất–tồn, mỗi sản phẩm × kho một dòng.
+    /// Một truy vấn gộp phát sinh theo sản phẩm × kho × tháng (giờ Việt Nam) đến hết tháng muộn nhất; tồn cuối là tổng các tháng đến tháng đó.
+    /// </summary>
+    private async Task<Dictionary<DateOnly, List<MonthCloseRow>>> ComputeAsync(IReadOnlyCollection<DateOnly> months, CancellationToken ct)
     {
-        var (start, end) = (CatalogOperations.VietnamStart(month), CatalogOperations.VietnamStart(month.AddMonths(1)));
-        var sums = await db.LichSuKhos.AsNoTracking().Where(row => row.NgayTao < end).GroupBy(row => new { row.SanPhamId, row.ViTriKho.KhoId }).Select(group => new
-        {
-            group.Key.SanPhamId, group.Key.KhoId,
-            ClosingQuantity = group.Sum(row => row.SoLuongBienDong), ClosingValue = group.Sum(row => row.GiaTriBienDong),
-            ReceivedQuantity = group.Sum(row => row.NgayTao >= start && (row.LoaiBienDong == LoaiBienDongKho.NhapKho || row.LoaiBienDong == LoaiBienDongKho.HuyNhapKho) ? row.SoLuongBienDong : 0m),
-            ReceivedValue = group.Sum(row => row.NgayTao >= start && (row.LoaiBienDong == LoaiBienDongKho.NhapKho || row.LoaiBienDong == LoaiBienDongKho.HuyNhapKho) ? row.GiaTriBienDong : 0m),
-            IssuedQuantity = group.Sum(row => row.NgayTao >= start && (row.LoaiBienDong == LoaiBienDongKho.XuatKho || row.LoaiBienDong == LoaiBienDongKho.HuyXuatKho) ? -row.SoLuongBienDong : 0m),
-            IssuedValue = group.Sum(row => row.NgayTao >= start && (row.LoaiBienDong == LoaiBienDongKho.XuatKho || row.LoaiBienDong == LoaiBienDongKho.HuyXuatKho) ? -row.GiaTriBienDong : 0m),
-            AdjustedQuantity = group.Sum(row => row.NgayTao >= start && row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.SoLuongBienDong : 0m),
-            AdjustedValue = group.Sum(row => row.NgayTao >= start && row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.GiaTriBienDong : 0m),
-            TransferredQuantity = group.Sum(row => row.NgayTao >= start && (row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen) ? row.SoLuongBienDong : 0m),
-            TransferredValue = group.Sum(row => row.NgayTao >= start && (row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen) ? row.GiaTriBienDong : 0m)
-        }).ToListAsync(ct);
-        sums = sums.Where(row => row.ClosingQuantity != 0 || row.ClosingValue != 0 || row.ReceivedQuantity != 0 || row.ReceivedValue != 0 || row.IssuedQuantity != 0
-            || row.IssuedValue != 0 || row.AdjustedQuantity != 0 || row.AdjustedValue != 0 || row.TransferredQuantity != 0 || row.TransferredValue != 0).ToList();
-        var productIds = sums.Select(row => row.SanPhamId).Distinct().ToList();
-        var warehouseIds = sums.Select(row => row.KhoId).Distinct().ToList();
+        var result = months.Distinct().ToDictionary(month => month, _ => new List<MonthCloseRow>());
+        if (result.Count == 0) return result;
+        var end = CatalogOperations.VietnamStart(result.Keys.Max().AddMonths(1));
+        var buckets = await db.LichSuKhos.AsNoTracking().Where(row => row.NgayTao < end)
+            .Select(row => new { row.SanPhamId, row.ViTriKho.KhoId, Local = EF.Functions.AtTimeZone(row.NgayTao, VietnamTimeZone), row.LoaiBienDong, row.SoLuongBienDong, row.GiaTriBienDong })
+            .GroupBy(row => new { row.SanPhamId, row.KhoId, row.Local.Year, row.Local.Month }).Select(group => new
+            {
+                group.Key.SanPhamId, group.Key.KhoId, group.Key.Year, group.Key.Month,
+                Quantity = group.Sum(row => row.SoLuongBienDong), Value = group.Sum(row => row.GiaTriBienDong),
+                ReceivedQuantity = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.NhapKho || row.LoaiBienDong == LoaiBienDongKho.HuyNhapKho ? row.SoLuongBienDong : 0m),
+                ReceivedValue = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.NhapKho || row.LoaiBienDong == LoaiBienDongKho.HuyNhapKho ? row.GiaTriBienDong : 0m),
+                IssuedQuantity = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.XuatKho || row.LoaiBienDong == LoaiBienDongKho.HuyXuatKho ? -row.SoLuongBienDong : 0m),
+                IssuedValue = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.XuatKho || row.LoaiBienDong == LoaiBienDongKho.HuyXuatKho ? -row.GiaTriBienDong : 0m),
+                AdjustedQuantity = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.SoLuongBienDong : 0m),
+                AdjustedValue = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.GiaTriBienDong : 0m),
+                TransferredQuantity = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen ? row.SoLuongBienDong : 0m),
+                TransferredValue = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen ? row.GiaTriBienDong : 0m)
+            }).ToListAsync(ct);
+        var productIds = buckets.Select(row => row.SanPhamId).Distinct().ToList();
+        var warehouseIds = buckets.Select(row => row.KhoId).Distinct().ToList();
         var products = await db.SanPhams.AsNoTracking().Where(row => productIds.Contains(row.Id))
             .Select(row => new { row.Id, row.MaSanPham, row.TenSanPham, Unit = row.DonViTinh.TenDonViTinh }).ToDictionaryAsync(row => row.Id, ct);
         var warehouses = await db.Khos.AsNoTracking().Where(row => warehouseIds.Contains(row.Id)).ToDictionaryAsync(row => row.Id, row => row.MaKho, ct);
-        return sums.Select(row =>
+        foreach (var series in buckets.GroupBy(row => (row.SanPhamId, row.KhoId)))
         {
-            var product = products[row.SanPhamId];
-            return new MonthCloseRow(row.SanPhamId, product.MaSanPham, product.TenSanPham, product.Unit, row.KhoId, warehouses[row.KhoId],
-                row.ClosingQuantity - row.ReceivedQuantity + row.IssuedQuantity - row.AdjustedQuantity - row.TransferredQuantity,
-                row.ClosingValue - row.ReceivedValue + row.IssuedValue - row.AdjustedValue - row.TransferredValue,
-                row.ReceivedQuantity, row.ReceivedValue, row.IssuedQuantity, row.IssuedValue, row.AdjustedQuantity, row.AdjustedValue,
-                row.TransferredQuantity, row.TransferredValue, row.ClosingQuantity, row.ClosingValue);
-        }).OrderBy(row => row.Code, StringComparer.Ordinal).ThenBy(row => row.Warehouse, StringComparer.Ordinal).ToList();
+            var product = products[series.Key.SanPhamId];
+            foreach (var (month, rows) in result)
+            {
+                decimal closingQuantity = 0, closingValue = 0;
+                foreach (var bucket in series.Where(bucket => new DateOnly(bucket.Year, bucket.Month, 1) <= month)) { closingQuantity += bucket.Quantity; closingValue += bucket.Value; }
+                var moved = series.FirstOrDefault(bucket => bucket.Year == month.Year && bucket.Month == month.Month);
+                var (receivedQuantity, receivedValue, issuedQuantity, issuedValue) = moved is null ? (0m, 0m, 0m, 0m) : (moved.ReceivedQuantity, moved.ReceivedValue, moved.IssuedQuantity, moved.IssuedValue);
+                var (adjustedQuantity, adjustedValue, transferredQuantity, transferredValue) = moved is null ? (0m, 0m, 0m, 0m) : (moved.AdjustedQuantity, moved.AdjustedValue, moved.TransferredQuantity, moved.TransferredValue);
+                if (closingQuantity == 0 && closingValue == 0 && receivedQuantity == 0 && receivedValue == 0 && issuedQuantity == 0 && issuedValue == 0
+                    && adjustedQuantity == 0 && adjustedValue == 0 && transferredQuantity == 0 && transferredValue == 0) continue;
+                rows.Add(new MonthCloseRow(series.Key.SanPhamId, product.MaSanPham, product.TenSanPham, product.Unit, series.Key.KhoId, warehouses[series.Key.KhoId],
+                    closingQuantity - receivedQuantity + issuedQuantity - adjustedQuantity - transferredQuantity,
+                    closingValue - receivedValue + issuedValue - adjustedValue - transferredValue,
+                    receivedQuantity, receivedValue, issuedQuantity, issuedValue, adjustedQuantity, adjustedValue,
+                    transferredQuantity, transferredValue, closingQuantity, closingValue));
+            }
+        }
+        return result.ToDictionary(pair => pair.Key, pair => pair.Value.OrderBy(row => row.Code, StringComparer.Ordinal).ThenBy(row => row.Warehouse, StringComparer.Ordinal).ToList());
     }
 
     /// <summary>So từng sản phẩm × kho: phát sinh trong tháng và tồn cuối (tồn đầu suy ra từ hai số này). Thiếu hoặc thừa dòng cũng là lệch.</summary>

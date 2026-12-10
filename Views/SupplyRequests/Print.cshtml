@@ -8,7 +8,7 @@
     string Number(decimal value) => value.ToString("#,##0.###", vi);
     string Time(DateTimeOffset? value) => value?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture) ?? "";
 }
-<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Phiếu yêu cầu cấp phát · @header.Code</title><partial name="_ThemeFonts" /><link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" /><link rel="stylesheet" href="~/css/theme-tokens.generated.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/warehouse-print.css" asp-append-version="true" /></head><body>
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Phiếu yêu cầu cấp phát · @header.Code</title><partial name="_ThemeFonts" /><link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" /><link rel="stylesheet" href="~/css/theme-tokens.generated.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/warehouse-print.css" asp-append-version="true" /></head><body class="print-portrait">
 <nav class="print-controls"><button type="button" id="print-document" class="btn btn-primary">In phiếu</button><a asp-controller="SupplyRequests" asp-action="Details" asp-route-id="@header.Id" class="btn btn-light">Quay lại yêu cầu</a></nav>
 <main class="print-sheet"><p>HỆ THỐNG QUẢN LÝ KHO KCN</p><h1>PHIẾU YÊU CẦU CẤP PHÁT</h1><p class="document-code">@header.Code</p>
 <p><strong>Trạng thái: @SupplyLabels.Status(header.Status)</strong>@if (!decided) { <span> — CHƯA ĐƯỢC DUYỆT, KHÔNG DÙNG ĐỂ NHẬN HÀNG</span> }</p>
