@@ -10,7 +10,8 @@ namespace QuanLyKhoKCN.Services;
 /// <summary>
 /// Tiêu hao theo bộ phận: giá trị vật tư mỗi bộ phận nhận qua phiếu xuất, theo tháng (giờ Việt Nam).
 /// Tính từ lịch sử kho giống cột Xuất của báo cáo nhập–xuất–tồn: phiếu xuất tính vào tháng xác nhận; phiếu bị hủy sau xác nhận
-/// được trừ lại ở tháng hủy, nên số của tháng đã qua không đổi. Giá trị là giá vốn lúc xuất. Chỉ đọc.
+/// được trừ lại ở tháng hủy, nên số của tháng đã qua không đổi. Giá trị là giá vốn lúc xuất. Hàng bộ phận trả lại được trừ ở tháng trả,
+/// theo đúng giá đã xuất. Chỉ đọc.
 /// </summary>
 public sealed class ConsumptionService(ApplicationDbContext db, CatalogOperations operations, TimeProvider clock)
 {
@@ -31,11 +32,23 @@ public sealed class ConsumptionService(ApplicationDbContext db, CatalogOperation
         if (filter.WarehouseId is { } warehouse) history = history.Where(row => row.ViTriKho.KhoId == warehouse);
         if (filter.CategoryId is { } category) history = history.Where(row => row.SanPham.DanhMucId == category);
         if (filter.DepartmentId is { } department) history = history.Where(row => row.ChiTietPhieuXuat!.PhieuXuat.BoPhanId == department);
-        var moves = (await history.Select(row => new
+        var issued = await history.Select(row => new
         {
             DepartmentId = row.ChiTietPhieuXuat!.PhieuXuat.BoPhanId, IssueId = row.ChiTietPhieuXuat.PhieuXuatId, Posted = row.ChiTietPhieuXuat.PhieuXuat.TrangThai == TrangThaiChungTu.DaXacNhan, row.LoaiBienDong, row.SanPhamId, row.NgayTao,
             Quantity = -row.SoLuongBienDong, Value = -row.GiaTriBienDong
-        }).ToListAsync(ct)).Select(row =>
+        }).ToListAsync(ct);
+        // Bộ phận trả lại vật tư thừa: trừ vào tiêu hao của bộ phận trên phiếu xuất gốc, ở tháng trả (hủy phiếu trả thì cộng lại ở tháng hủy).
+        var returns = db.LichSuKhos.AsNoTracking().Where(row => (row.LoaiBienDong == LoaiBienDongKho.TraLaiTuBoPhan || row.LoaiBienDong == LoaiBienDongKho.HuyTraLaiTuBoPhan)
+            && row.ChiTietPhieuTra!.ChiTietPhieuXuatId != null && row.NgayTao >= start && row.NgayTao < end);
+        if (filter.WarehouseId is { } returnWarehouse) returns = returns.Where(row => row.ViTriKho.KhoId == returnWarehouse);
+        if (filter.CategoryId is { } returnCategory) returns = returns.Where(row => row.SanPham.DanhMucId == returnCategory);
+        if (filter.DepartmentId is { } returnDepartment) returns = returns.Where(row => row.ChiTietPhieuTra!.ChiTietPhieuXuat!.PhieuXuat.BoPhanId == returnDepartment);
+        issued.AddRange(await returns.Select(row => new
+        {
+            DepartmentId = row.ChiTietPhieuTra!.ChiTietPhieuXuat!.PhieuXuat.BoPhanId, IssueId = row.ChiTietPhieuTra.ChiTietPhieuXuat.PhieuXuatId, Posted = false, row.LoaiBienDong, row.SanPhamId, row.NgayTao,
+            Quantity = -row.SoLuongBienDong, Value = -row.GiaTriBienDong
+        }).ToListAsync(ct));
+        var moves = issued.Select(row =>
         {
             var day = row.NgayTao.ToOffset(TimeSpan.FromHours(7));
             return new { row.DepartmentId, row.IssueId, row.Posted, row.LoaiBienDong, row.SanPhamId, row.Quantity, row.Value, Index = months.IndexOf(new DateOnly(day.Year, day.Month, 1)) };

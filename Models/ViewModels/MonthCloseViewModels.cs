@@ -3,7 +3,9 @@ namespace QuanLyKhoKCN.Models.ViewModels;
 /// <summary>Số liệu một sản phẩm tại một kho trong tháng. Xuất là số dương (đã đổi dấu), giống báo cáo nhập–xuất–tồn.</summary>
 public sealed record MonthCloseRow(int ProductId, string Code, string Name, string Unit, int WarehouseId, string Warehouse,
     decimal OpeningQuantity, decimal OpeningValue, decimal ReceivedQuantity, decimal ReceivedValue, decimal IssuedQuantity, decimal IssuedValue,
-    decimal AdjustedQuantity, decimal AdjustedValue, decimal TransferredQuantity, decimal TransferredValue, decimal ClosingQuantity, decimal ClosingValue);
+    decimal AdjustedQuantity, decimal AdjustedValue, decimal TransferredQuantity, decimal TransferredValue, decimal ClosingQuantity, decimal ClosingValue,
+    // Thêm sau: bản chốt lưu trước khi có trả hàng không có các số này và đọc ra là 0.
+    decimal DepartmentReturnedQuantity = 0, decimal DepartmentReturnedValue = 0, decimal SupplierReturnedQuantity = 0, decimal SupplierReturnedValue = 0);
 
 /// <summary>Kết quả đối chiếu số liệu hiện tại với bản đã chốt. <see cref="Examples"/>: vài dòng lệch đầu tiên (mã sản phẩm, kho).</summary>
 public sealed record MonthCloseCheck(int Mismatches, IReadOnlyList<string> Examples)

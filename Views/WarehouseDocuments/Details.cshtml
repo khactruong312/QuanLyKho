@@ -8,9 +8,15 @@
 <partial name="~/Views/WarehouseDocuments/_Lines.cshtml" model="Model" />
 @if (Model.CanEdit) { <div class="p-4 d-flex gap-2 flex-wrap"><a asp-action="Edit" asp-route-id="@Model.Header.Id" class="btn btn-outline-primary">Sửa phiếu nháp</a><form asp-action="Confirm" asp-route-id="@Model.Header.Id" method="post" data-confirm="Xác nhận phiếu và cập nhật tồn kho? Sau xác nhận không thể sửa nội dung phiếu."><input type="hidden" name="rowVersion" value="@Model.RowVersion" /><button class="btn btn-primary" type="submit">Xác nhận @(Model.Kind == WarehouseDocumentKind.Receipt ? "nhập kho" : "xuất kho")</button></form><form asp-action="Cancel" asp-route-id="@Model.Header.Id" method="post" data-confirm="Hủy phiếu nháp này? Phiếu đã hủy không thể xác nhận."><input type="hidden" name="rowVersion" value="@Model.RowVersion" /><button class="btn btn-outline-danger" type="submit">Hủy phiếu nháp</button></form></div> }
 @if (Model.Header.Status == TrangThaiChungTu.DaHuySauXacNhan) { <div class="alert alert-warning mx-4 mb-0">Phiếu đã bị hủy sau khi xác nhận. Tồn kho đã trở về như trước khi xác nhận phiếu này; số liệu trên phiếu chỉ để tra cứu.</div> }
-@if (Model.CanCopy || Model.CanCancelConfirmed)
+@if (Model.CanCopy || Model.CanCancelConfirmed || Model.CanReturn)
 {
+    var activeReturns = Model.Returns.Count(row => row.Status == TrangThaiChungTu.DaXacNhan);
     <div class="p-4 d-flex gap-3 flex-wrap align-items-start">
+        @if (Model.CanReturn)
+        {
+            if (Model.Kind == WarehouseDocumentKind.Issue) { <a asp-controller="Returns" asp-action="FromIssue" asp-route-id="@Model.Header.Id" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">assignment_return</span> Nhận trả lại</a> }
+            else { <a asp-controller="Returns" asp-action="FromReceipt" asp-route-id="@Model.Header.Id" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">assignment_return</span> Trả nhà cung cấp</a> }
+        }
         @if (Model.CanCopy) { <a asp-action="Create" asp-route-copyFrom="@Model.Header.Id" class="btn btn-outline-primary">Tạo lại phiếu</a> }
         @if (Model.CanCancelConfirmed)
         {
@@ -19,10 +25,16 @@
                 <label for="cancel-reason" class="form-label">Lý do hủy phiếu (bắt buộc)</label>
                 <textarea id="cancel-reason" name="reason" class="form-control" rows="2" maxlength="@QuanLyKhoKCN.Services.InventoryDocumentService.CancelReasonLength" required placeholder="Ví dụ: nhập sai số lượng, đúng là 150"></textarea>
                 <button class="btn btn-outline-danger mt-2" type="submit">Hủy phiếu đã xác nhận</button>
-                <small class="text-muted d-block mt-1">Chỉ Quản trị viên thấy nút này. Phiếu cũ được giữ lại để tra cứu.@(Model.RequestId.HasValue ? " Số đã cấp của yêu cầu cấp phát sẽ được trả lại để Thủ kho xuất lại." : "")</small>
+                <small class="text-muted d-block mt-1">Chỉ Quản trị viên thấy nút này. Phiếu cũ được giữ lại để tra cứu.@(Model.RequestId.HasValue ? " Số đã cấp của yêu cầu cấp phát sẽ được trả lại để Thủ kho xuất lại." : "")@(activeReturns > 0 ? " Phiếu đang có phiếu trả hàng: hãy hủy phiếu trả hàng trước." : "")</small>
             </form>
         }
     </div>
 }
 </section>
+@if (Model.Returns.Count > 0)
+{
+    <section class="surface-card mb-4"><div class="card-section-heading"><h2>@(Model.Kind == WarehouseDocumentKind.Issue ? "Bộ phận đã trả lại" : "Đã trả nhà cung cấp")</h2></div><div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Mã phiếu trả</th><th>Ngày lập</th><th>Trạng thái</th><th class="text-end">Giá trị (₫)</th></tr></thead><tbody>
+    @foreach (var row in Model.Returns) { <tr><td class="document-code"><a asp-controller="Returns" asp-action="Details" asp-route-id="@row.Id">@row.Code</a></td><td>@row.CreatedAt.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm")</td><td><span class="status-badge @(row.Status == TrangThaiChungTu.DaXacNhan ? "status-active" : "status-inactive")">@ReturnLabels.Status(row.Status)</span></td><td class="text-end">@row.Total.ToString("#,##0.####")</td></tr> }
+    </tbody></table></div></section>
+}
 <section class="surface-card"><div class="card-section-heading"><h2>Lịch sử xử lý phiếu</h2></div><div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Thao tác</th></tr></thead><tbody>@foreach (var entry in Model.Events) { <tr><td>@entry.At.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm:ss")</td><td>@entry.Actor</td><td>@entry.Action</td></tr> }</tbody></table></div></section>

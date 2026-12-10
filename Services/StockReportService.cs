@@ -47,6 +47,11 @@ public sealed class StockReportService(ApplicationDbContext db, CatalogOperation
             TransferredValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen) ? row.GiaTriBienDong : 0m),
             AdjustedQuantity = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.SoLuongBienDong : 0m),
             AdjustedValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.GiaTriBienDong : 0m),
+            // Trả hàng có cột riêng; hủy phiếu trả tính vào đúng cột đó (số âm), giống hủy phiếu nhập/xuất.
+            DepartmentReturnedQuantity = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.TraLaiTuBoPhan || row.LoaiBienDong == LoaiBienDongKho.HuyTraLaiTuBoPhan) ? row.SoLuongBienDong : 0m),
+            DepartmentReturnedValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.TraLaiTuBoPhan || row.LoaiBienDong == LoaiBienDongKho.HuyTraLaiTuBoPhan) ? row.GiaTriBienDong : 0m),
+            SupplierReturnedQuantity = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.TraNhaCungCap || row.LoaiBienDong == LoaiBienDongKho.HuyTraNhaCungCap) ? -row.SoLuongBienDong : 0m),
+            SupplierReturnedValue = group.Sum(row => row.NgayTao >= start && row.NgayTao < end && (row.LoaiBienDong == LoaiBienDongKho.TraNhaCungCap || row.LoaiBienDong == LoaiBienDongKho.HuyTraNhaCungCap) ? -row.GiaTriBienDong : 0m),
             // Đếm riêng: thừa 2 rồi thiếu 2 có tổng bằng 0 nhưng vẫn là có thay đổi.
             Movements = group.Sum(row => row.NgayTao >= start && row.NgayTao < end ? 1 : 0),
             HistoryQuantity = group.Sum(row => row.SoLuongBienDong)
@@ -68,7 +73,9 @@ public sealed class StockReportService(ApplicationDbContext db, CatalogOperation
                 ProductId = item.Id, Code = item.MaSanPham, Name = item.TenSanPham, Category = item.Category, Unit = item.Unit,
                 Opening = new(sum?.OpeningQuantity ?? 0, sum?.OpeningValue ?? 0), Received = new(sum?.ReceivedQuantity ?? 0, sum?.ReceivedValue ?? 0),
                 Issued = new(sum?.IssuedQuantity ?? 0, sum?.IssuedValue ?? 0), Adjusted = new(sum?.AdjustedQuantity ?? 0, sum?.AdjustedValue ?? 0),
-                Transferred = new(sum?.TransferredQuantity ?? 0, sum?.TransferredValue ?? 0)
+                Transferred = new(sum?.TransferredQuantity ?? 0, sum?.TransferredValue ?? 0),
+                DepartmentReturned = new(sum?.DepartmentReturnedQuantity ?? 0, sum?.DepartmentReturnedValue ?? 0),
+                SupplierReturned = new(sum?.SupplierReturnedQuantity ?? 0, sum?.SupplierReturnedValue ?? 0)
             });
         }
         var warehouses = await db.Khos.AsNoTracking().OrderBy(row => row.MaKho).Select(row => new ChoiceItem(row.Id, row.TenKho)).ToListAsync(ct);
@@ -79,7 +86,8 @@ public sealed class StockReportService(ApplicationDbContext db, CatalogOperation
             Filter = filter, From = from, To = to, Today = today, Rows = rows, Mismatches = mismatches, Warehouses = warehouses, Categories = categories,
             Warehouse = warehouses.FirstOrDefault(row => row.Id == warehouse)?.Name, Category = categories.FirstOrDefault(row => row.Id == category)?.Name,
             Totals = new(rows.Sum(row => row.Opening.Value), rows.Sum(row => row.Received.Value), rows.Sum(row => row.Issued.Value),
-                rows.Sum(row => row.Adjusted.Value), rows.Sum(row => row.Transferred.Value), rows.Sum(row => row.Closing.Value)),
+                rows.Sum(row => row.Adjusted.Value), rows.Sum(row => row.Transferred.Value), rows.Sum(row => row.Closing.Value),
+                rows.Sum(row => row.DepartmentReturned.Value), rows.Sum(row => row.SupplierReturned.Value)),
             Results = new() { Page = page, PageSize = PageSize, TotalCount = rows.Count, Items = rows.Skip((page - 1) * PageSize).Take(PageSize).ToList() }
         };
     }

@@ -318,7 +318,7 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
                 DocumentCode = entry.Code, Description = entry.Description, Timestamp = entry.At,
                 ActorName = entry.ActorId is null ? "Không xác định" : actors.GetValueOrDefault(entry.ActorId, "Không xác định"),
                 Status = entry.Status, Succeeded = entry.Succeeded,
-                Link = entry.Key is { } target && (includeAccounts || entry.Type is "PhieuNhap" or "PhieuXuat" or "PhieuChuyenKho" or "KiemKe" or "YeuCauCapPhat" or "SanPham")
+                Link = entry.Key is { } target && (includeAccounts || entry.Type is "PhieuNhap" or "PhieuXuat" or "PhieuChuyenKho" or ReturnService.AuditType or "KiemKe" or "YeuCauCapPhat" or "SanPham")
                     && AuditCatalog.Link(entry.Type) is { } link ? (link.Controller, link.Action, link.Kind, target) : null
             };
         }).ToList();

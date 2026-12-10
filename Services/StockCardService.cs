@@ -104,7 +104,9 @@ public sealed class StockCardService(ApplicationDbContext db, CatalogOperations 
             Opening = opening, Received = Get(LoaiBienDongKho.NhapKho, true), Issued = Get(LoaiBienDongKho.XuatKho, false),
             CountUp = Get(LoaiBienDongKho.KiemKe, true), CountDown = Get(LoaiBienDongKho.KiemKe, false),
             TransferIn = Get(LoaiBienDongKho.ChuyenDen, true), TransferOut = Get(LoaiBienDongKho.ChuyenDi, false),
-            CancelledIssues = Get(LoaiBienDongKho.HuyXuatKho, true), CancelledReceipts = Get(LoaiBienDongKho.HuyNhapKho, false)
+            CancelledIssues = Get(LoaiBienDongKho.HuyXuatKho, true), CancelledReceipts = Get(LoaiBienDongKho.HuyNhapKho, false),
+            DepartmentReturns = Get(LoaiBienDongKho.TraLaiTuBoPhan, true), CancelledDepartmentReturns = Get(LoaiBienDongKho.HuyTraLaiTuBoPhan, false),
+            SupplierReturns = Get(LoaiBienDongKho.TraNhaCungCap, false), CancelledSupplierReturns = Get(LoaiBienDongKho.HuyTraNhaCungCap, true)
         };
     }
 
@@ -146,10 +148,12 @@ public sealed class StockCardService(ApplicationDbContext db, CatalogOperations 
                 // Ràng buộc database bảo đảm mỗi dòng có đúng một chứng từ nguồn.
                 DocumentId = row.ChiTietPhieuNhap != null ? row.ChiTietPhieuNhap.PhieuNhapId
                     : row.ChiTietPhieuXuat != null ? row.ChiTietPhieuXuat.PhieuXuatId
-                    : row.ChiTietPhieuChuyen != null ? row.ChiTietPhieuChuyen.PhieuChuyenKhoId : row.ChiTietKiemKe!.KiemKeId,
+                    : row.ChiTietPhieuChuyen != null ? row.ChiTietPhieuChuyen.PhieuChuyenKhoId
+                    : row.ChiTietPhieuTra != null ? row.ChiTietPhieuTra.PhieuTraHangId : row.ChiTietKiemKe!.KiemKeId,
                 Code = row.ChiTietPhieuNhap != null ? row.ChiTietPhieuNhap.PhieuNhap.MaPhieuNhap
                     : row.ChiTietPhieuXuat != null ? row.ChiTietPhieuXuat.PhieuXuat.MaPhieuXuat
-                    : row.ChiTietPhieuChuyen != null ? row.ChiTietPhieuChuyen.PhieuChuyenKho.MaPhieuChuyen : row.ChiTietKiemKe!.KiemKe.MaKiemKe
+                    : row.ChiTietPhieuChuyen != null ? row.ChiTietPhieuChuyen.PhieuChuyenKho.MaPhieuChuyen
+                    : row.ChiTietPhieuTra != null ? row.ChiTietPhieuTra.PhieuTraHang.MaPhieuTra : row.ChiTietKiemKe!.KiemKe.MaKiemKe
             };
 
     private async Task<StockCardProduct?> ProductAsync(int id, CancellationToken ct)

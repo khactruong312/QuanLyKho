@@ -25,6 +25,7 @@ public static class AppMenu
             new("Receipts", "Nhập kho", "move_to_inbox", MenuAudience.Manager),
             new("Issues", "Xuất kho", "outbox", MenuAudience.Manager),
             new("Transfers", "Chuyển kho", "sync_alt", MenuAudience.Manager),
+            new("Returns", "Trả hàng", "assignment_return", MenuAudience.Manager),
             new("Stocks", "Tồn kho", "shelves", MenuAudience.Manager,
             [
                 new("StockCounts", "Kiểm kê kho", "checklist", MenuAudience.Manager),

@@ -1,0 +1,25 @@
+@model ReturnDetails
+@using QuanLyKhoKCN.Models.Entities
+@{ var fromIssue = Model.Header.Kind == LoaiPhieuTra.BoPhanTraLai; ViewData["Title"] = "Phiếu trả hàng"; }
+<div class="page-heading"><div><span class="eyebrow">TRẢ HÀNG</span><h1>@ViewData["Title"]</h1><p class="document-code">@Model.Header.Code</p></div><div class="d-flex gap-2"><a asp-action="Index" class="btn btn-light">← Danh sách</a></div></div>
+<div asp-validation-summary="All" class="validation-summary" role="alert"></div>
+@if (ViewData["Conflict"] is true) { <p><a asp-action="Details" asp-route-id="@Model.Header.Id">Tải lại và kiểm tra phiếu mới nhất</a></p> }
+<section class="surface-card mb-4"><dl class="catalog-details"><div><dt>Loại</dt><dd><strong>@ReturnLabels.Kind(Model.Header.Kind)</strong></dd></div><div><dt>Trạng thái</dt><dd><strong>@ReturnLabels.Status(Model.Header.Status)</strong></dd></div>@if (Model.CancelledAt.HasValue) { <div><dt>Người hủy / Thời điểm</dt><dd>@Model.CancelledBy · @Model.CancelledAt.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm")</dd></div><div><dt>Lý do hủy</dt><dd class="document-notes">@Model.CancelReason</dd></div> }<div><dt>@(fromIssue ? "Phiếu xuất gốc" : "Phiếu nhập gốc")</dt><dd class="document-code"><a asp-controller="@ReturnLabels.SourceController(Model.Header.Kind)" asp-action="Details" asp-route-id="@Model.Header.SourceId">@Model.Header.SourceCode</a></dd></div><div><dt>Kho</dt><dd>@Model.Header.Warehouse</dd></div><div><dt>@(fromIssue ? "Bộ phận trả" : "Nhà cung cấp nhận lại")</dt><dd>@Model.Header.Partner</dd></div><div><dt>Người lập / Thời điểm</dt><dd>@Model.Creator · @Model.Header.CreatedAt.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm")</dd></div><div><dt>Lý do trả</dt><dd class="document-notes">@Model.Reason</dd></div></dl>
+<div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Sản phẩm</th><th>Đơn vị</th><th>@(fromIssue ? "Đưa vào vị trí" : "Lấy ra từ vị trí")</th><th class="text-end">Số lượng</th><th class="text-end">Đơn giá (₫)</th><th class="text-end">Thành tiền (₫)</th></tr></thead><tbody>
+@foreach (var row in Model.Lines) { <tr><td>@row.Name<small class="table-subtext">@row.Code</small></td><td>@row.Unit</td><td>@row.Location</td><td class="text-end">@row.Quantity.ToString("#,##0.###")</td><td class="text-end">@row.Price.ToString("#,##0.####")</td><td class="text-end">@row.Total.ToString("#,##0.####")</td></tr> }
+</tbody><tfoot><tr><td colspan="5"><strong>Tổng giá trị</strong></td><td class="text-end"><strong>@Model.Header.Total.ToString("#,##0.####")</strong></td></tr></tfoot></table></div>
+@if (Model.Header.Status == TrangThaiChungTu.DaHuySauXacNhan) { <div class="alert alert-warning mx-4 my-3">Phiếu trả đã bị hủy. Tồn kho đã trở về như trước khi trả; số liệu trên phiếu chỉ để tra cứu.</div> }
+@if (Model.CanCancel)
+{
+    <div class="p-4">
+        <form asp-action="Cancel" asp-route-id="@Model.Header.Id" method="post" class="document-cancel-form" data-confirm="Hủy phiếu trả hàng? Tồn kho của mọi dòng sẽ trở về như trước khi trả. Không thể hoàn tác.">
+            <input type="hidden" name="rowVersion" value="@Model.RowVersion" />
+            <label for="cancel-reason" class="form-label">Lý do hủy phiếu (bắt buộc)</label>
+            <textarea id="cancel-reason" name="reason" class="form-control" rows="2" maxlength="@QuanLyKhoKCN.Services.ReturnService.CancelReasonLength" required placeholder="Ví dụ: ghi nhầm số lượng trả"></textarea>
+            <button class="btn btn-outline-danger mt-2" type="submit">Hủy phiếu trả hàng</button>
+            <small class="text-muted d-block mt-1">Chỉ Quản trị viên thấy nút này. Phiếu được giữ lại để tra cứu.</small>
+        </form>
+    </div>
+}
+</section>
+<section class="surface-card"><div class="card-section-heading"><h2>Lịch sử xử lý phiếu</h2></div><div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Thao tác</th></tr></thead><tbody>@foreach (var entry in Model.Events) { <tr><td>@entry.At.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm:ss")</td><td>@entry.Actor</td><td>@entry.Action</td></tr> }</tbody></table></div></section>

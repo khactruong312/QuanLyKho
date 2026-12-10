@@ -222,6 +222,30 @@
         </ul>
         break;
 
+    case "tra-hang":
+        await Where("Returns");
+        <p>Phiếu trả hàng luôn lập từ phiếu gốc đã xác nhận, nên giá trị trả đúng bằng giá trên phiếu gốc. Không lập phiếu nhập hay phiếu xuất mới thay cho việc trả hàng: báo cáo sẽ tính sai tiêu hao và giá vốn.</p>
+        <p><b>Bộ phận mang vật tư dùng không hết trả lại kho:</b></p>
+        <ol class="guide-steps">
+            <li>Vào <b>Xuất kho</b>, mở phiếu xuất đã giao cho bộ phận đó (đang @Document(TrangThaiChungTu.DaXacNhan)).</li>
+            <li>Bấm <b>Nhận trả lại</b>. Bảng hiện từng dòng của phiếu: số trên phiếu gốc, số đã trả, số còn trả được.</li>
+            <li>Ghi <b>Số trả</b> ở dòng có hàng trả lại (để trống dòng không trả), chọn vị trí cất hàng, ghi <b>Lý do trả lại (bắt buộc)</b>.</li>
+            <li>Bấm <b>Lưu và nhận trả lại</b> rồi <b>OK</b>. Phiếu xác nhận ngay: hàng cộng vào tồn theo giá đã xuất cho bộ phận, và tiêu hao của bộ phận giảm trong tháng trả.</li>
+        </ol>
+        <p><b>Trả hàng lỗi cho nhà cung cấp:</b></p>
+        <ol class="guide-steps">
+            <li>Vào <b>Nhập kho</b>, mở phiếu nhập của lô hàng đó (đang @Document(TrangThaiChungTu.DaXacNhan)).</li>
+            <li>Bấm <b>Trả nhà cung cấp</b>, ghi <b>Số trả</b>, chọn vị trí đang chứa hàng và ghi lý do (ví dụ: hàng lỗi, sai quy cách).</li>
+            <li>Bấm <b>Lưu và trả nhà cung cấp</b> rồi <b>OK</b>. Hàng bị trừ khỏi tồn theo giá mua trên phiếu nhập.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Không trả quá số còn trả được. Vị trí chọn khi trả nhà cung cấp phải đang có đủ hàng.</li>
+            <li>Số đã cấp của yêu cầu cấp phát không đổi khi bộ phận trả lại: hàng đã được cấp, bộ phận chỉ dùng không hết.</li>
+            <li>Báo cáo nhập – xuất – tồn có hai cột riêng <b>Bộ phận trả</b> và <b>Trả NCC</b>; cột Nhập, Xuất giữ nguyên số của phiếu gốc.</li>
+            <li>Ghi nhầm thì báo Quản trị viên hủy phiếu trả (mở phiếu ở <b>Trả hàng</b>, ghi lý do, bấm <b>Hủy phiếu trả hàng</b>). Tồn kho trở về như trước khi trả, rồi lập lại phiếu đúng.</li>
+        </ul>
+        break;
+
     case "ton-kho":
         await Where("Stocks");
         <ul class="guide-list">
@@ -429,6 +453,7 @@
         </ol>
         <ul class="guide-list">
             <li>Không hủy được phiếu nhập khi hàng của phiếu đó đã xuất đi một phần (vị trí không còn đủ hàng). Hủy các phiếu xuất sau trước, hoặc dùng phiếu kiểm kê.</li>
+            <li>Phiếu đã có phiếu trả hàng (bộ phận trả lại hoặc trả nhà cung cấp) thì chưa hủy được. Hủy các phiếu trả hàng đó trước; danh sách nằm ngay dưới phiếu.</li>
             <li>Phiếu xuất theo yêu cầu cấp phát: hủy phiếu thì số đã cấp của yêu cầu được trả lại; yêu cầu chưa đóng thì Thủ kho xuất lại được. Phiếu này không có nút <b>Tạo lại phiếu</b>; lập phiếu mới từ yêu cầu.</li>
             <li>Phiếu cũ không bị xóa. Lý do hủy, người hủy và thời điểm hủy hiện trên phiếu và trong <b>Nhật ký hoạt động</b>.</li>
         </ul>

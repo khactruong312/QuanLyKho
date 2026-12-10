@@ -334,6 +334,10 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
                 if (doc.Status == TrangThaiChungTu.DaHuySauXacNhan) return id; // Bấm lặp không trả tồn lần nữa.
                 if (doc.Status != TrangThaiChungTu.DaXacNhan) throw new CatalogInputException("Chỉ hủy theo cách này với phiếu đã xác nhận. Phiếu nháp dùng nút “Hủy phiếu nháp”.");
                 if (!doc.RequestLinkValid) throw new CatalogInputException("Liên kết giữa phiếu và yêu cầu cấp phát không hợp lệ. Hãy liên hệ quản trị viên.");
+                // Lập phiếu trả cũng khóa "Document:{loại}:{id}", nên danh sách này không đổi cho tới khi hủy xong.
+                var activeReturns = await ReturnsOf(kind, id).Where(row => row.TrangThai == TrangThaiChungTu.DaXacNhan).OrderBy(row => row.Id).Select(row => row.MaPhieuTra).ToListAsync(ct);
+                if (activeReturns.Count > 0)
+                    throw new CatalogInputException($"Phiếu này có phiếu trả hàng {string.Join(", ", activeReturns)}. Hãy hủy phiếu trả hàng trước rồi mới hủy phiếu này.");
                 CatalogOperations.Version(doc.Entity, version);
                 var lines = doc.Lines.OrderBy(line => line.ProductId).ThenBy(line => line.LocationId).ToList();
                 foreach (var line in lines) await operations.LockAsync($"Stock:{line.ProductId}:{line.LocationId}", ct);
@@ -418,10 +422,21 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
             CanCancelConfirmed = doc.Status == TrangThaiChungTu.DaXacNhan && actor.Role == AppRoles.Admin,
             CanCopy = doc.Status is TrangThaiChungTu.DaHuySauXacNhan or TrangThaiChungTu.DaXacNhan && doc.RequestId is null,
             CancelledBy = await db.Users.Where(row => row.Id == doc.CancelledBy).Select(row => row.HoTen).SingleOrDefaultAsync(ct),
-            CancelledAt = doc.CancelledAt, CancelReason = doc.CancelReason };
+            CancelledAt = doc.CancelledAt, CancelReason = doc.CancelReason,
+            Returns = await ReturnsOf(kind, id).OrderBy(row => row.Id)
+                .Select(row => new ReturnSummary(row.Id, row.MaPhieuTra, row.TrangThai, row.NgayTao, row.ChiTiets.Sum(line => line.ThanhTien))).ToListAsync(ct),
+            CanReturn = doc.Status == TrangThaiChungTu.DaXacNhan && (kind == WarehouseDocumentKind.Receipt
+                ? await db.ChiTietPhieuNhaps.AnyAsync(row => row.PhieuNhapId == id
+                    && row.SoLuong > (db.ChiTietPhieuTras.Where(back => back.ChiTietPhieuNhapId == row.Id && back.PhieuTraHang.TrangThai == TrangThaiChungTu.DaXacNhan).Sum(back => (decimal?)back.SoLuong) ?? 0m), ct)
+                : await db.ChiTietPhieuXuats.AnyAsync(row => row.PhieuXuatId == id
+                    && row.SoLuong > (db.ChiTietPhieuTras.Where(back => back.ChiTietPhieuXuatId == row.Id && back.PhieuTraHang.TrangThai == TrangThaiChungTu.DaXacNhan).Sum(back => (decimal?)back.SoLuong) ?? 0m), ct)) };
         await readTransaction.CommitAsync(ct);
         return details;
     }
+
+    private IQueryable<PhieuTraHang> ReturnsOf(WarehouseDocumentKind kind, int id) => kind == WarehouseDocumentKind.Receipt
+        ? db.PhieuTraHangs.AsNoTracking().Where(row => row.PhieuNhapId == id)
+        : db.PhieuTraHangs.AsNoTracking().Where(row => row.PhieuXuatId == id);
 
     private async Task ValidateAsync(WarehouseDocumentKind kind, WarehouseDocumentEdit model, CancellationToken ct)
     {

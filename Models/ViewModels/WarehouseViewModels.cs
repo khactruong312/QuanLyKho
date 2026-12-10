@@ -95,6 +95,10 @@ public sealed class WarehouseDocumentDetails
     public bool CanEdit { get; init; }
     public bool CanCancelConfirmed { get; init; }
     public bool CanCopy { get; init; }
+    /// <summary>Phiếu đã xác nhận và còn dòng chưa trả hết: hiện nút "Nhận trả lại" (phiếu xuất) hoặc "Trả nhà cung cấp" (phiếu nhập).</summary>
+    public bool CanReturn { get; init; }
+    /// <summary>Các phiếu trả hàng lập từ phiếu này, kể cả phiếu đã hủy.</summary>
+    public IReadOnlyList<ReturnSummary> Returns { get; init; } = [];
     public string? CancelledBy { get; init; }
     public DateTimeOffset? CancelledAt { get; init; }
     public string? CancelReason { get; init; }

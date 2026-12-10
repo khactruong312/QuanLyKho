@@ -13,7 +13,8 @@
     {
         LoaiBienDongKho.NhapKho => "done", LoaiBienDongKho.XuatKho => "pending",
         LoaiBienDongKho.ChuyenDi or LoaiBienDongKho.ChuyenDen => "issuing",
-        LoaiBienDongKho.HuyNhapKho or LoaiBienDongKho.HuyXuatKho => "rejected", _ => "approved"
+        LoaiBienDongKho.HuyNhapKho or LoaiBienDongKho.HuyXuatKho or LoaiBienDongKho.HuyTraLaiTuBoPhan or LoaiBienDongKho.HuyTraNhaCungCap => "rejected",
+        LoaiBienDongKho.TraLaiTuBoPhan => "done", LoaiBienDongKho.TraNhaCungCap => "pending", _ => "approved"
     };
     // Ghi chú dưới ô tổng: chỉ kể các loại có phát sinh, để ô không quá dài.
     string Parts(params (string Name, decimal Quantity)[] parts)
@@ -48,8 +49,8 @@ else
 {
     <section class="supply-cards" aria-label="Tổng hợp trong kỳ">
         <div class="supply-card supply-issuing"><span><span class="supply-card-label">Tồn đầu kỳ</span><span class="supply-card-value">@Number(summary.Opening.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Money(summary.Opening.Value) ₫</span></div>
-        <div class="supply-card supply-done"><span><span class="supply-card-label">Tổng tăng</span><span class="supply-card-value">@(summary.Increase.Quantity == 0 ? "" : "+")@Number(summary.Increase.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Parts(("Nhập", summary.Received.Quantity), ("Chuyển đến", summary.TransferIn.Quantity), ("Kiểm kê thừa", summary.CountUp.Quantity), ("Hủy phiếu xuất", summary.CancelledIssues.Quantity))</span></div>
-        <div class="supply-card supply-pending"><span><span class="supply-card-label">Tổng giảm</span><span class="supply-card-value">@(summary.Decrease.Quantity == 0 ? "" : "−")@Number(-summary.Decrease.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Parts(("Xuất", summary.Issued.Quantity), ("Chuyển đi", summary.TransferOut.Quantity), ("Kiểm kê thiếu", summary.CountDown.Quantity), ("Hủy phiếu nhập", summary.CancelledReceipts.Quantity))</span></div>
+        <div class="supply-card supply-done"><span><span class="supply-card-label">Tổng tăng</span><span class="supply-card-value">@(summary.Increase.Quantity == 0 ? "" : "+")@Number(summary.Increase.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Parts(("Nhập", summary.Received.Quantity), ("Chuyển đến", summary.TransferIn.Quantity), ("Kiểm kê thừa", summary.CountUp.Quantity), ("Hủy phiếu xuất", summary.CancelledIssues.Quantity), ("Bộ phận trả", summary.DepartmentReturns.Quantity), ("Hủy trả NCC", summary.CancelledSupplierReturns.Quantity))</span></div>
+        <div class="supply-card supply-pending"><span><span class="supply-card-label">Tổng giảm</span><span class="supply-card-value">@(summary.Decrease.Quantity == 0 ? "" : "−")@Number(-summary.Decrease.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Parts(("Xuất", summary.Issued.Quantity), ("Chuyển đi", summary.TransferOut.Quantity), ("Kiểm kê thiếu", summary.CountDown.Quantity), ("Hủy phiếu nhập", summary.CancelledReceipts.Quantity), ("Trả NCC", summary.SupplierReturns.Quantity), ("Hủy bộ phận trả", summary.CancelledDepartmentReturns.Quantity))</span></div>
         <div class="supply-card supply-approved"><span><span class="supply-card-label">Tồn cuối kỳ</span><span class="supply-card-value">@Number(summary.Closing.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Money(summary.Closing.Value) ₫</span></div>
     </section>
     @if (Model.CurrentStock == Model.HistoryStock)

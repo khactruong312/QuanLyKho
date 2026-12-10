@@ -26,16 +26,16 @@ else
 
 <section class="surface-card" aria-labelledby="warehouse-title">
     <div class="supply-list-heading"><h2 id="warehouse-title">Tổng theo kho (giá trị, ₫)</h2></div>
-    <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Kho</th><th class="text-end">Tồn đầu</th><th class="text-end">Nhập</th><th class="text-end">Xuất</th><th class="text-end">Điều chỉnh</th><th class="text-end">Chuyển kho</th><th class="text-end">Tồn cuối</th></tr></thead><tbody>
+    <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Kho</th><th class="text-end">Tồn đầu</th><th class="text-end">Nhập</th><th class="text-end">Xuất</th><th class="text-end">Bộ phận trả</th><th class="text-end">Trả NCC</th><th class="text-end">Điều chỉnh</th><th class="text-end">Chuyển kho</th><th class="text-end">Tồn cuối</th></tr></thead><tbody>
     @if (byWarehouse.Count == 0)
     {
-        <tr><td colspan="7" class="text-muted">Tháng này không có biến động kho và không còn tồn: bản chốt không có dòng nào.</td></tr>
+        <tr><td colspan="9" class="text-muted">Tháng này không có biến động kho và không còn tồn: bản chốt không có dòng nào.</td></tr>
     }
     @foreach (var group in byWarehouse)
     {
-        <tr><td>@group.Key</td><td class="text-end">@Money(group.Sum(row => row.OpeningValue))</td><td class="text-end">@Money(group.Sum(row => row.ReceivedValue))</td><td class="text-end">@Money(group.Sum(row => row.IssuedValue))</td><td class="text-end">@Money(group.Sum(row => row.AdjustedValue))</td><td class="text-end">@Money(group.Sum(row => row.TransferredValue))</td><td class="text-end">@Money(group.Sum(row => row.ClosingValue))</td></tr>
+        <tr><td>@group.Key</td><td class="text-end">@Money(group.Sum(row => row.OpeningValue))</td><td class="text-end">@Money(group.Sum(row => row.ReceivedValue))</td><td class="text-end">@Money(group.Sum(row => row.IssuedValue))</td><td class="text-end">@Money(group.Sum(row => row.DepartmentReturnedValue))</td><td class="text-end">@Money(group.Sum(row => row.SupplierReturnedValue))</td><td class="text-end">@Money(group.Sum(row => row.AdjustedValue))</td><td class="text-end">@Money(group.Sum(row => row.TransferredValue))</td><td class="text-end">@Money(group.Sum(row => row.ClosingValue))</td></tr>
     }
-    </tbody><tfoot><tr><td>Tổng cộng</td><td class="text-end">@Money(Model.Rows.Sum(row => row.OpeningValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.ReceivedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.IssuedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.AdjustedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.TransferredValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.ClosingValue))</td></tr></tfoot></table></div>
+    </tbody><tfoot><tr><td>Tổng cộng</td><td class="text-end">@Money(Model.Rows.Sum(row => row.OpeningValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.ReceivedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.IssuedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.DepartmentReturnedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.SupplierReturnedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.AdjustedValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.TransferredValue))</td><td class="text-end">@Money(Model.Rows.Sum(row => row.ClosingValue))</td></tr></tfoot></table></div>
     <p class="small text-muted px-4 py-3 mb-0">Chi tiết từng sản phẩm ở từng kho nằm trong tệp Excel của bản đã chốt.</p>
 </section>
 

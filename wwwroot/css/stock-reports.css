@@ -1,6 +1,9 @@
 /* Báo cáo dùng chung thẻ, bộ lọc và bảng với trang cấp phát và thẻ kho. */
 .report-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@media (min-width: 1280px) { .report-cards.report-cards-transfer { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 1280px) {
+    .report-cards.report-cards-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .report-cards.report-cards-7 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .report-cards .supply-card { gap: 4px; }
 .report-cards .supply-card-value { font-size: 22px; line-height: 30px; }
 .report-check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; cursor: pointer; }
@@ -8,7 +11,7 @@
 .report-periods { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
 .report-periods a { text-decoration: none; }
 .report-periods .report-period-current { color: var(--on-primary); background: var(--primary-container); }
-.report-table { min-width: 980px; }
+.report-table { min-width: 1180px; }
 .report-table .report-total > td { background: var(--surface-container-high); }
 .report-note { margin: 0; padding: 12px 16px; color: var(--on-surface-variant); font-size: 12px; }
 

@@ -31,16 +31,19 @@ public sealed class ReportsController(StockReportService service, MonthCloseServ
     private FileContentResult Excel(StockReport report)
     {
         string[] headers = ["Mã sản phẩm", "Tên sản phẩm", "Danh mục", "Đơn vị", "Tồn đầu kỳ - SL", "Tồn đầu kỳ - Giá trị (đ)", "Nhập - SL", "Nhập - Giá trị (đ)",
-            "Xuất - SL", "Xuất - Giá trị (đ)", "Điều chỉnh - SL", "Điều chỉnh - Giá trị (đ)", "Chuyển kho - SL", "Chuyển kho - Giá trị (đ)",
+            "Xuất - SL", "Xuất - Giá trị (đ)", "Bộ phận trả - SL", "Bộ phận trả - Giá trị (đ)", "Trả NCC - SL", "Trả NCC - Giá trị (đ)",
+            "Điều chỉnh - SL", "Điều chỉnh - Giá trị (đ)", "Chuyển kho - SL", "Chuyển kho - Giá trị (đ)",
             "Tồn cuối kỳ - SL", "Tồn cuối kỳ - Giá trị (đ)"];
         var rows = report.Rows.Select(row => (IReadOnlyList<object?>)
         [
             row.Code, row.Name, row.Category, row.Unit, row.Opening.Quantity, row.Opening.Value, row.Received.Quantity, row.Received.Value,
-            row.Issued.Quantity, row.Issued.Value, row.Adjusted.Quantity, row.Adjusted.Value, row.Transferred.Quantity, row.Transferred.Value,
+            row.Issued.Quantity, row.Issued.Value, row.DepartmentReturned.Quantity, row.DepartmentReturned.Value, row.SupplierReturned.Quantity, row.SupplierReturned.Value,
+            row.Adjusted.Quantity, row.Adjusted.Value, row.Transferred.Quantity, row.Transferred.Value,
             row.Closing.Quantity, row.Closing.Value
         ]).ToList();
         var totals = report.Totals;
-        rows.Add(["Tổng giá trị", null, null, null, null, totals.Opening, null, totals.Received, null, totals.Issued, null, totals.Adjusted, null, totals.Transferred, null, totals.Closing]);
+        rows.Add(["Tổng giá trị", null, null, null, null, totals.Opening, null, totals.Received, null, totals.Issued, null, totals.DepartmentReturned, null, totals.SupplierReturned,
+            null, totals.Adjusted, null, totals.Transferred, null, totals.Closing]);
         // Ghi lại bộ lọc trong tệp để người nhận biết số liệu thuộc phạm vi nào.
         void Note(string label, string value) => rows.Add([label, value, .. new object?[headers.Length - 2]]);
         Note("Kỳ báo cáo", $"{report.From.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} - {report.To.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}");

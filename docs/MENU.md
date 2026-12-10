@@ -8,7 +8,7 @@ Menu không còn đánh số. Các mục chia ba nhóm; ai không có quyền th
 
 | Nhóm | Mục (mục con thụt vào trong) |
 |---|---|
-| Nghiệp vụ kho | Tổng quan, Quản lý sản phẩm, Nhập kho, Xuất kho, Chuyển kho, Tồn kho (Kiểm kê kho, Thẻ kho, Cần đặt hàng), Yêu cầu cấp phát, In & Quét Barcode/QR |
+| Nghiệp vụ kho | Tổng quan, Quản lý sản phẩm, Nhập kho, Xuất kho, Chuyển kho, Trả hàng, Tồn kho (Kiểm kê kho, Thẻ kho, Cần đặt hàng), Yêu cầu cấp phát, In & Quét Barcode/QR |
 | Báo cáo & đối tác | Nhà cung cấp, Báo cáo & Thống kê (Tiêu hao theo bộ phận, Chốt sổ tháng) |
 | Quản trị & hệ thống | Danh mục, đơn vị & kho; Nhập dữ liệu từ Excel; Nhật ký hoạt động; Quản lý người dùng |
 

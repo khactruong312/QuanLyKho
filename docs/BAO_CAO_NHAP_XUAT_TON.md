@@ -14,11 +14,12 @@ Báo cáo tổng hợp **tất cả sản phẩm** trong một kỳ. Admin và T
 ## Cách tính
 
 ```text
-Tồn cuối kỳ = Tồn đầu kỳ + Nhập − Xuất + Điều chỉnh + Chuyển kho
+Tồn cuối kỳ = Tồn đầu kỳ + Nhập − Xuất + Bộ phận trả − Trả NCC + Điều chỉnh + Chuyển kho
 ```
 
 - **Xuất** gồm xuất trực tiếp và xuất theo yêu cầu cấp phát.
 - **Điều chỉnh** là kiểm kê thừa trừ kiểm kê thiếu, nên có thể âm.
+- **Bộ phận trả** là hàng bộ phận trả lại kho (theo giá đã xuất); **Trả NCC** là hàng trả nhà cung cấp (theo giá mua). Cột **Nhập** và **Xuất** giữ nguyên số của phiếu gốc. Hủy phiếu trả được trừ vào đúng cột đó. Thẻ tổng **Trả lại (bộ phận trả − trả NCC)** chỉ hiện khi kỳ có trả hàng. Xem [trả hàng](TRA_HANG.md).
 - **Nhập** và **Xuất** đã trừ phiếu bị hủy sau xác nhận trong kỳ.
 - **Chuyển kho** là hàng chuyển đến trừ hàng chuyển đi, nên có thể âm. Xem toàn công ty thì số lượng chuyển bằng 0. Thẻ tổng **Chuyển kho (đến − đi)** chỉ hiện khi lọc theo kho hoặc khi tổng khác 0. Xem [chuyển kho](CHUYEN_KHO_VA_HUY_PHIEU.md).
 - Mỗi ô có số lượng ở trên và giá trị (đ) ở dưới. Dòng tổng **chỉ cộng giá trị**, vì số lượng có đơn vị tính khác nhau.

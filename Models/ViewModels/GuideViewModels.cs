@@ -37,6 +37,7 @@ public sealed record GuidePage(string Audience, IReadOnlyList<string> Audiences)
         "Việc hằng ngày của Thủ kho. Đọc kỹ mục đầu tiên trước khi lập phiếu.",
         [new("can-nho", "Cần nhớ trước khi lập phiếu"), new("nhap-kho", "Nhập kho"), new("xuat-kho", "Xuất kho cho bộ phận"),
          new("xuat-theo-yeu-cau", "Xuất kho theo yêu cầu cấp phát"), new("chuyen-kho", "Chuyển kho"),
+         new("tra-hang", "Bộ phận trả lại, trả nhà cung cấp"),
          new("ton-kho", "Xem tồn kho và thẻ kho"), new("dat-hang", "Hàng cần đặt mua"),
          new("phieu-sai", "Phiếu đã xác nhận bị sai")]);
 

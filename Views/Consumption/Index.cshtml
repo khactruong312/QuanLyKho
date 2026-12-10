@@ -85,7 +85,7 @@
             <tr><td>@line.Department</td><td><a asp-controller="Products" asp-action="Details" asp-route-id="@line.ProductId"><strong>@line.Name</strong></a><small class="table-subtext">@line.Code · @line.Category</small></td><td class="text-end">@Number(line.Quantity) <small>@line.Unit</small></td><td class="text-end">@Money(line.Value)</td><td class="text-end">@Number(line.PreviousQuantity) <small>@line.Unit</small></td><td class="text-end">@Money(line.PreviousValue)</td></tr>
         }
         </tbody></table></div>
-        <p class="report-note">Chỉ tính phiếu xuất đã xác nhận, theo giá vốn lúc xuất (giống cột Xuất của báo cáo nhập–xuất–tồn). Phiếu xuất bị hủy sau khi xác nhận được trừ lại ở tháng hủy, nên số của tháng đã qua không đổi; vì vậy một tháng có thể có số âm. Chuyển kho và kiểm kê không tính là tiêu hao.</p>
+        <p class="report-note">Chỉ tính phiếu xuất đã xác nhận, theo giá vốn lúc xuất (giống cột Xuất của báo cáo nhập–xuất–tồn). Phiếu xuất bị hủy sau khi xác nhận được trừ lại ở tháng hủy, nên số của tháng đã qua không đổi; vì vậy một tháng có thể có số âm. Hàng bộ phận trả lại được trừ ở tháng trả, theo giá đã xuất. Chuyển kho và kiểm kê không tính là tiêu hao.</p>
     </section>
 }
 </div>

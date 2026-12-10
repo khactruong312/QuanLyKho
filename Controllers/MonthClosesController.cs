@@ -29,12 +29,14 @@ public sealed class MonthClosesController(MonthCloseService service) : CatalogCo
         var model = await service.DetailsAsync(month, ct);
         if (model is null) return NotFound();
         string[] headers = ["Mã sản phẩm", "Tên sản phẩm", "Đơn vị", "Kho", "Tồn đầu - SL", "Tồn đầu - Giá trị (đ)", "Nhập - SL", "Nhập - Giá trị (đ)",
-            "Xuất - SL", "Xuất - Giá trị (đ)", "Điều chỉnh - SL", "Điều chỉnh - Giá trị (đ)", "Chuyển kho - SL", "Chuyển kho - Giá trị (đ)", "Tồn cuối - SL", "Tồn cuối - Giá trị (đ)"];
+            "Xuất - SL", "Xuất - Giá trị (đ)", "Bộ phận trả - SL", "Bộ phận trả - Giá trị (đ)", "Trả NCC - SL", "Trả NCC - Giá trị (đ)", "Điều chỉnh - SL", "Điều chỉnh - Giá trị (đ)", "Chuyển kho - SL", "Chuyển kho - Giá trị (đ)", "Tồn cuối - SL", "Tồn cuối - Giá trị (đ)"];
         var rows = model.Rows.Select(row => (IReadOnlyList<object?>)[row.Code, row.Name, row.Unit, row.Warehouse, row.OpeningQuantity, row.OpeningValue,
-            row.ReceivedQuantity, row.ReceivedValue, row.IssuedQuantity, row.IssuedValue, row.AdjustedQuantity, row.AdjustedValue,
+            row.ReceivedQuantity, row.ReceivedValue, row.IssuedQuantity, row.IssuedValue,
+            row.DepartmentReturnedQuantity, row.DepartmentReturnedValue, row.SupplierReturnedQuantity, row.SupplierReturnedValue, row.AdjustedQuantity, row.AdjustedValue,
             row.TransferredQuantity, row.TransferredValue, row.ClosingQuantity, row.ClosingValue]).ToList();
         var blank = new object?[headers.Length];
         rows.Add(["Tổng giá trị", null, null, null, null, model.Rows.Sum(row => row.OpeningValue), null, model.Rows.Sum(row => row.ReceivedValue), null, model.Rows.Sum(row => row.IssuedValue),
+            null, model.Rows.Sum(row => row.DepartmentReturnedValue), null, model.Rows.Sum(row => row.SupplierReturnedValue),
             null, model.Rows.Sum(row => row.AdjustedValue), null, model.Rows.Sum(row => row.TransferredValue), null, model.Rows.Sum(row => row.ClosingValue)]);
         void Note(string label, string value) => rows.Add([label, value, .. blank[2..]]);
         rows.Add(blank);

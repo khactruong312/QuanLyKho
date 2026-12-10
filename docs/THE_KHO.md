@@ -18,13 +18,15 @@ Thẻ kho cho biết tồn của **một sản phẩm** đã thay đổi qua phi
 | Kiểm kê thừa / thiếu | Điều chỉnh khi phiếu kiểm kê được duyệt |
 | Chuyển đi / Chuyển đến | Phiếu chuyển kho đã xác nhận: trừ ở vị trí đi, cộng ở vị trí đến |
 | Hủy phiếu nhập / Hủy phiếu xuất | Quản trị viên hủy phiếu đã xác nhận; tồn trở về như trước khi xác nhận |
+| Bộ phận trả lại / Trả nhà cung cấp | Phiếu trả hàng: bộ phận trả vật tư thừa (tăng), trả hàng lỗi cho nhà cung cấp (giảm). Xem [trả hàng](TRA_HANG.md) |
+| Hủy phiếu bộ phận trả / Hủy phiếu trả NCC | Quản trị viên hủy phiếu trả hàng; tồn trở về như trước khi trả |
 
 ## Cách tính
 
 ```text
 Tồn cuối kỳ = Tồn đầu kỳ + Tổng tăng − Tổng giảm
-Tổng tăng  = Nhập + Kiểm kê thừa + Chuyển đến + Hủy phiếu xuất
-Tổng giảm  = Xuất + Kiểm kê thiếu + Chuyển đi + Hủy phiếu nhập
+Tổng tăng  = Nhập + Kiểm kê thừa + Chuyển đến + Hủy phiếu xuất + Bộ phận trả + Hủy trả NCC
+Tổng giảm  = Xuất + Kiểm kê thiếu + Chuyển đi + Hủy phiếu nhập + Trả NCC + Hủy bộ phận trả
 ```
 
 - Nếu không chọn **Từ ngày**, tồn đầu kỳ bằng 0 và thẻ kho tính từ thay đổi đầu tiên.

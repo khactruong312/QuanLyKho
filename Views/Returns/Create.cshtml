@@ -1,0 +1,37 @@
+@model ReturnEdit
+@using QuanLyKhoKCN.Models.Entities
+@{
+    var fromIssue = Model.Kind == LoaiPhieuTra.BoPhanTraLai;
+    ViewData["Title"] = fromIssue ? "Nhận hàng bộ phận trả lại" : "Trả hàng cho nhà cung cấp";
+    var action = fromIssue ? "FromIssue" : "FromReceipt";
+    var posted = 0;
+}
+<div class="page-heading"><div><span class="eyebrow">TRẢ HÀNG</span><h1>@ViewData["Title"]</h1><p>@(fromIssue
+    ? "Ghi số bộ phận mang trả cho từng dòng của phiếu xuất. Hàng được cộng lại vào tồn theo đúng giá đã xuất cho bộ phận, nên tiêu hao của bộ phận giảm trong tháng trả."
+    : "Ghi số trả nhà cung cấp cho từng dòng của phiếu nhập. Hàng bị trừ khỏi tồn theo đúng giá mua trên phiếu nhập.")</p></div><a asp-controller="@ReturnLabels.SourceController(Model.Kind)" asp-action="Details" asp-route-id="@Model.SourceId" class="btn btn-light">← Phiếu gốc</a></div>
+<section class="surface-card"><form asp-action="@action" asp-route-id="@Model.SourceId" method="post" class="card-form" data-confirm="Lập và xác nhận phiếu trả hàng? Tồn kho thay đổi ngay khi lưu. Chỉ Quản trị viên hủy được phiếu này.">
+<div asp-validation-summary="All" class="validation-summary" role="alert"></div>
+<dl class="catalog-details mb-4"><div><dt>@(fromIssue ? "Phiếu xuất" : "Phiếu nhập")</dt><dd class="document-code"><a asp-controller="@ReturnLabels.SourceController(Model.Kind)" asp-action="Details" asp-route-id="@Model.SourceId">@Model.SourceCode</a></dd></div><div><dt>Kho</dt><dd>@Model.Warehouse</dd></div><div><dt>@(fromIssue ? "Bộ phận trả" : "Nhà cung cấp nhận lại")</dt><dd>@Model.Partner</dd></div></dl>
+<p class="text-muted small">Để trống dòng không trả. Không trả quá số còn lại (số trên phiếu gốc trừ số đã trả bằng các phiếu trước). Gõ số liền, không có dấu chấm ngăn hàng nghìn (gõ 1500, không gõ 1.500); số lẻ dùng dấu phẩy (2,5).@(fromIssue ? "" : " Vị trí chọn phải đang có đủ hàng để trừ.")</p>
+<div class="table-responsive"><table class="table document-editor"><thead><tr><th>Sản phẩm</th><th class="text-end">Trên phiếu gốc</th><th class="text-end">Đã trả</th><th class="text-end">Còn trả được</th><th class="text-end">Đơn giá (₫)</th><th>@(fromIssue ? "Đưa vào vị trí" : "Lấy ra từ vị trí")</th><th>Số trả</th></tr></thead><tbody>
+@foreach (var line in Model.Sources)
+{
+    if (line.Returnable <= 0)
+    {
+        <tr class="text-muted"><td>@line.ProductName<small class="table-subtext">@line.ProductCode · @line.Unit</small></td><td class="text-end">@line.Original.ToString("#,##0.###")</td><td class="text-end">@line.Returned.ToString("#,##0.###")</td><td class="text-end">0</td><td class="text-end">@line.Price.ToString("#,##0.####")</td><td colspan="2">Đã trả hết</td></tr>
+        continue;
+    }
+    var i = posted++;
+    var input = Model.Lines.FirstOrDefault(row => row.SourceLineId == line.SourceLineId);
+    var location = input?.LocationId > 0 ? input.LocationId : line.SourceLocationId;
+    var quantity = ViewData.ModelState[$"Lines[{i}].Quantity"]?.AttemptedValue ?? input?.Quantity?.ToString("0.###");
+    Model.Stock.TryGetValue((line.ProductId, line.SourceLocationId), out var stockHere);
+    <tr><td>@line.ProductName<small class="table-subtext">@line.ProductCode · @line.Unit</small><input type="hidden" name="Lines[@i].SourceLineId" value="@line.SourceLineId" /></td>
+    <td class="text-end">@line.Original.ToString("#,##0.###")</td><td class="text-end">@line.Returned.ToString("#,##0.###")</td><td class="text-end"><strong>@line.Returnable.ToString("#,##0.###")</strong></td><td class="text-end">@line.Price.ToString("#,##0.####")</td>
+    <td><label class="visually-hidden" for="line-location-@i">Vị trí dòng @line.ProductCode</label><select id="line-location-@i" name="Lines[@i].LocationId" class="form-select" required>@foreach (var choice in Model.Locations) { <option value="@choice.Id" selected="@(choice.Id == location)">@choice.Name</option> }</select>@if (!fromIssue) { <small class="table-subtext">Vị trí nhập (@line.SourceLocation) đang có @stockHere.ToString("#,##0.###")</small> }</td>
+    <td><label class="visually-hidden" for="line-quantity-@i">Số trả dòng @line.ProductCode</label><input id="line-quantity-@i" name="Lines[@i].Quantity" value="@quantity" type="text" inputmode="decimal" data-scale="3" class="form-control" placeholder="0" autocomplete="off" /><small class="table-subtext">Tối đa @line.Returnable.ToString("#,##0.###")</small></td></tr>
+}
+</tbody></table></div>
+<div class="mb-4"><label asp-for="Reason" class="form-label">@(fromIssue ? "Lý do trả lại (bắt buộc)" : "Lý do trả nhà cung cấp (bắt buộc)")</label><textarea asp-for="Reason" class="form-control" rows="2" maxlength="@ReturnLabels.ReasonLength" required placeholder="@(fromIssue ? "Ví dụ: lĩnh thừa, công việc đã xong" : "Ví dụ: hàng lỗi, sai quy cách")"></textarea></div>
+<div class="form-actions"><button class="btn btn-primary" type="submit">@(fromIssue ? "Lưu và nhận trả lại" : "Lưu và trả nhà cung cấp")</button><a asp-controller="@ReturnLabels.SourceController(Model.Kind)" asp-action="Details" asp-route-id="@Model.SourceId" class="btn btn-light">Quay lại</a></div>
+</form></section>

@@ -538,13 +538,13 @@ try
             """);
     }
     tool = await DatabaseTool(webStyle, "--pending-migrations");
-    Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && tool.Output.Contains("20261209083204_DocumentCancelAndTransfer") && tool.Output.Contains("20261209112502_NotificationSeen") && tool.Output.Contains("20261209125627_MonthClose") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
+    Assert(tool.ExitCode == 2 && tool.Output.Contains("20261206041649_SupplyRequestClose") && tool.Output.Contains("20261209083204_DocumentCancelAndTransfer") && tool.Output.Contains("20261209112502_NotificationSeen") && tool.Output.Contains("20261209125627_MonthClose") && tool.Output.Contains("20261210054048_ReturnDocuments") && !tool.Output.Contains("MatKhauGia"), "Không báo migration cần áp dụng: " + tool.Output);
     tool = await DatabaseTool(webStyle, "--clear-trial-data", "XOA DU LIEU THU");
     Assert(tool.ExitCode == 1 && tool.Output.Contains("chưa được cập nhật cấu trúc"), "Lệnh xóa dữ liệu thử chạy trên database chưa cập nhật: " + tool.Output);
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
         Assert(await legacyDb.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.__EFMigrationsHistory").SingleAsync() == 2, "Lệnh chỉ xem lại thay đổi database.");
     tool = await DatabaseTool(webStyle, "--update-database");
-    Assert(tool.ExitCode == 0 && tool.Output.Contains("Đã cập nhật cấu trúc database (4 migration)"), "Cập nhật cấu trúc thất bại: " + tool.Output);
+    Assert(tool.ExitCode == 0 && tool.Output.Contains("Đã cập nhật cấu trúc database (5 migration)"), "Cập nhật cấu trúc thất bại: " + tool.Output);
     tool = await DatabaseTool(webStyle, "--pending-migrations");
     Assert(tool.ExitCode == 0 && tool.Output.Contains("đã đúng với bản web này"), "Sau khi cập nhật vẫn còn migration: " + tool.Output);
     await using (var legacyDb = new ApplicationDbContext(legacyOptions))
@@ -823,7 +823,7 @@ try
     await Forbidden(() => Card(s => s.ExportAsync(new() { ProductId = cardId }, default), employee.Id, AppRoles.Admin));
     Assert((await a.GetAsync("/StockCards")).StatusCode == HttpStatusCode.OK && (await a.GetAsync($"/StockCards?productId={emptyProduct.Id}")).StatusCode == HttpStatusCode.OK
         && (await a.GetAsync("/StockCards?productId=2147483647")).StatusCode == HttpStatusCode.NotFound && (await a.GetAsync("/StockCards/Export")).StatusCode == HttpStatusCode.NotFound, "Trang chưa chọn/không có sản phẩm sai.");
-    foreach (var query in new[] { "type=9", "type=0", "from=2026-11-12&to=2026-11-11", "from=abc", "productId=abc" })
+    foreach (var query in new[] { "type=12", "type=0", "from=2026-11-12&to=2026-11-11", "from=abc", "productId=abc" })
         Assert((await a.GetAsync("/StockCards?" + query)).StatusCode == HttpStatusCode.BadRequest && (await a.GetAsync("/StockCards/Export?" + query)).StatusCode == HttpStatusCode.BadRequest, "Bộ lọc thẻ kho sai vẫn hợp lệ: " + query);
     foreach (var query in new[] { "from=0001-01-01&to=9999-12-31", "page=0", "page=999999" })
         Assert((await a.GetAsync($"/StockCards?productId={cardId}&{query}")).StatusCode == HttpStatusCode.OK, "Giá trị biên làm lỗi thẻ kho: " + query);
@@ -999,7 +999,7 @@ try
         using var reader = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()); var sheet = System.Xml.Linq.XDocument.Parse(await reader.ReadToEndAsync());
         var sheetRows = sheet.Descendants().Where(node => node.Name.LocalName == "row").ToList();
         // 1 tiêu đề + 60 sản phẩm + 1 tổng + kỳ, kho, danh mục, tìm kiếm, cảnh báo.
-        Assert(sheetRows.Count == 67 && sheetRows.All(row => row.Elements().Count() == 16) && !sheet.Descendants().Any(node => node.Name.LocalName == "f")
+        Assert(sheetRows.Count == 67 && sheetRows.All(row => row.Elements().Count() == 20) && !sheet.Descendants().Any(node => node.Name.LocalName == "f")
             && sheetRows[61].Value.StartsWith("Tổng giá trị") && sheetRows[62].Value.Contains("01/11/2026 - 31/12/2027") && sheetRows[66].Value.Contains("CẢNH BÁO"), "Excel thiếu dòng (hoặc chỉ xuất một trang), lệch cột, thiếu bộ lọc/cảnh báo hoặc có công thức.");
     }
     Assert((await Report(new())).Mismatches.Count == 0, "Chưa trả lại tồn sau khi thử cảnh báo.");
@@ -1731,7 +1731,7 @@ try
     {
         using var reader = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()); var sheet = System.Xml.Linq.XDocument.Parse(await reader.ReadToEndAsync());
         var sheetRows = sheet.Descendants().Where(node => node.Name.LocalName == "row").ToList();
-        Assert(sheetRows[0].Value.Contains("Chuyển kho - SL") && sheetRows[0].Value.Contains("Chuyển kho - Giá trị (đ)") && sheetRows.All(row => row.Elements().Count() == 16), "Excel báo cáo thiếu cột chuyển kho.");
+        Assert(sheetRows[0].Value.Contains("Chuyển kho - SL") && sheetRows[0].Value.Contains("Chuyển kho - Giá trị (đ)") && sheetRows.All(row => row.Elements().Count() == 20), "Excel báo cáo thiếu cột chuyển kho.");
     }
     var reportHtml = WebUtility.HtmlDecode((await w.PageAsync($"/Reports?from={ckFilter.From:yyyy-MM-dd}&to={ckFilter.To:yyyy-MM-dd}&warehouseId={ckTo.Id}&search=VT-CK")).Html);
     Assert(reportHtml.Contains("Chuyển kho (đến") && reportHtml.Contains(">Chuyển kho</th>"), "Trang báo cáo thiếu cột/thẻ chuyển kho.");
@@ -1748,7 +1748,7 @@ try
         && ckCard.Results.Items.Any(row => row.Type == LoaiBienDongKho.ChuyenDen && row.Code == moveDoc.MaPhieuChuyen) && ckCard.Results.Items.Any(row => row.Type == LoaiBienDongKho.HuyNhapKho && row.DocumentId == wrongReceipt), "Thẻ kho sai loại chuyển kho/hủy phiếu.");
     var ckCardHtml = (await w.PageAsync($"/StockCards?productId={ckItem.Id}&from={ckFilter.From:yyyy-MM-dd}&to={ckFilter.To:yyyy-MM-dd}")).Html;
     Assert(ckCardHtml.Contains($"/Transfers/Details/{moveId}") && ckCardHtml.Contains($"/Receipts/Details/{wrongReceipt}"), "Thẻ kho không mở được phiếu chuyển/phiếu đã hủy.");
-    Pass("Chuyển kho và hủy phiếu trên báo cáo (cột riêng, đến − đi, toàn công ty bằng 0, Excel 16 cột) và thẻ kho (loại riêng, tổng hợp, liên kết phiếu)");
+    Pass("Chuyển kho và hủy phiếu trên báo cáo (cột riêng, đến − đi, toàn công ty bằng 0, Excel 20 cột) và thẻ kho (loại riêng, tổng hợp, liên kết phiếu)");
 
     var listHtml = WebUtility.HtmlDecode((await w.PageAsync($"/Transfers?status=1&warehouseId={ckTo.Id}")).Html);
     var printHtml = WebUtility.HtmlDecode((await w.PageAsync($"/Transfers/Print/{moveId}")).Html);
@@ -1762,6 +1762,185 @@ try
     var sidebar = WebUtility.HtmlDecode((await w.PageAsync("/")).Html);
     Assert(sidebar.Contains(">Chuyển kho</span>") && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains(">Chuyển kho</span>"), "Menu chuyển kho hiện sai vai trò.");
     Pass("Chuyển kho: danh sách lọc theo kho/trạng thái, bản in, nhật ký có liên kết; menu chỉ cho Admin/Thủ kho; phiếu nháp chặn ngừng sử dụng sản phẩm");
+
+    // ----- Trả hàng: bộ phận trả lại (từ phiếu xuất) và trả nhà cung cấp (từ phiếu nhập). Dùng kho/sản phẩm riêng (mã TRH-). -----
+    var trCategory = new DanhMuc { MaDanhMuc = "TRH", TenDanhMuc = "Trả hàng thử" };
+    var trUnit = new DonViTinh { MaDonViTinh = "TRHDV", TenDonViTinh = "Cái" };
+    var trKho = new Kho { MaKho = "TRH", TenKho = "Kho trả hàng thử" };
+    var trShelf = new ViTriKho { MaViTri = "TR1", TenViTri = "Kệ TR1", Kho = trKho }; var trShelf2 = new ViTriKho { MaViTri = "TR2", TenViTri = "Kệ TR2", Kho = trKho };
+    var trSupplier = new NhaCungCap { MaNhaCungCap = "NCC-TRH", TenNhaCungCap = "Nhà cung cấp trả hàng" };
+    var trDepartment = new BoPhan { MaBoPhan = "BP-TRH", TenBoPhan = "Bộ phận trả hàng" };
+    var trItem = new SanPham { MaSanPham = "TRH-1", TenSanPham = "Vật tư trả hàng", DanhMuc = trCategory, DonViTinh = trUnit };
+    await Db(async db => { db.AddRange(trCategory, trUnit, trKho, trShelf, trShelf2, trSupplier, trDepartment, trItem); await db.SaveChangesAsync(); });
+    async Task<T> Back<T>(Func<ReturnService, Task<T>> action, string? userId = null, string role = AppRoles.ThuKho)
+    {
+        await using var scope = host!.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(userId ?? keeperId, role);
+        return await action(scope.ServiceProvider.GetRequiredService<ReturnService>());
+    }
+    async Task<int> TrPosted(Kind kind, int shelf, decimal quantity, decimal price)
+    {
+        var id = await Save(kind, new WarehouseDocumentEdit { WarehouseId = trKho.Id, PartnerId = kind == Kind.Receipt ? trSupplier.Id : trDepartment.Id,
+            Lines = [new() { ProductId = trItem.Id, LocationId = shelf, Quantity = quantity, Price = price }] });
+        await Confirm(kind, id); return id;
+    }
+    Task<int> TrLine(Kind kind, int id) => kind == Kind.Receipt
+        ? Query(db => db.ChiTietPhieuNhaps.Where(row => row.PhieuNhapId == id).Select(row => row.Id).SingleAsync())
+        : Query(db => db.ChiTietPhieuXuats.Where(row => row.PhieuXuatId == id).Select(row => row.Id).SingleAsync());
+    ReturnEdit TrReturn(string? reason, params (int Line, int Location, decimal? Quantity)[] lines)
+        => new() { Reason = reason, Lines = lines.Select(line => new ReturnLineInput { SourceLineId = line.Line, LocationId = line.Location, Quantity = line.Quantity }).ToList() };
+    Task<TonKho> TrStock(int shelf) => Query(db => db.TonKhos.AsNoTracking().SingleAsync(row => row.SanPhamId == trItem.Id && row.ViTriKhoId == shelf));
+    Task<int> TrHistory() => Query(db => db.LichSuKhos.CountAsync(row => row.SanPhamId == trItem.Id));
+    async Task<string> TrVersion(int id) => Convert.ToBase64String(await Query(db => db.PhieuTraHangs.Where(row => row.Id == id).Select(row => row.RowVersion).SingleAsync()));
+    async Task<ConsumptionReport> TrUsage()
+    {
+        await using var scope = host!.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(keeperId, AppRoles.ThuKho);
+        return await scope.ServiceProvider.GetRequiredService<ConsumptionService>().GetAsync(new() { CategoryId = trCategory.Id }, default);
+    }
+
+    var trReceipt = await TrPosted(Kind.Receipt, trShelf.Id, 10, 100);
+    var trIssue = await TrPosted(Kind.Issue, trShelf.Id, 6, 0);
+    var trReceipt2 = await TrPosted(Kind.Receipt, trShelf.Id, 4, 200);
+    var (trIssueLine, trReceipt2Line) = (await TrLine(Kind.Issue, trIssue), await TrLine(Kind.Receipt, trReceipt2));
+    var trState = await TrStock(trShelf.Id);
+    Assert(trState.SoLuong == 8 && trState.DonGiaBinhQuan == 150, "Fixture trả hàng sai.");
+    var trDraft = await Save(Kind.Issue, new WarehouseDocumentEdit { WarehouseId = trKho.Id, PartnerId = trDepartment.Id, Lines = [new() { ProductId = trItem.Id, LocationId = trShelf.Id, Quantity = 1 }] });
+    foreach (var path in new[] { "/Returns", $"/Returns/FromIssue/{trIssue}", $"/Returns/FromReceipt/{trReceipt2}" })
+    {
+        Assert(Redirect(await anonymous.GetAsync(path)), "Khách vào được " + path); Denied(await e.GetAsync(path));
+        Assert((await w.GetAsync(path)).StatusCode == HttpStatusCode.OK && (await a.GetAsync(path)).StatusCode == HttpStatusCode.OK, "Admin/Thủ kho không mở được " + path);
+    }
+    var trDraftOpen = await w.GetAsync($"/Returns/FromIssue/{trDraft}");
+    Assert(Redirect(trDraftOpen) && trDraftOpen.Headers.Location!.OriginalString.Contains($"/Issues/Details/{trDraft}") && (await w.GetAsync($"/Returns/FromReceipt/{int.MaxValue}")).StatusCode == HttpStatusCode.Found
+        && (await w.GetAsync("/Returns?status=9")).StatusCode == HttpStatusCode.BadRequest && (await w.GetAsync("/Returns?kind=7")).StatusCode == HttpStatusCode.BadRequest
+        && (await w.GetAsync($"/Returns/Details/{int.MaxValue}")).StatusCode == HttpStatusCode.NotFound, "Trả hàng từ phiếu nháp/không tồn tại hoặc bộ lọc sai vẫn mở được.");
+    await Forbidden(() => Back(s => s.CreateAsync(LoaiPhieuTra.BoPhanTraLai, trIssue, TrReturn("Nhân viên thử", (trIssueLine, trShelf.Id, 1)), default), employee.Id, AppRoles.NhanVien));
+    var trHistoryBefore = await TrHistory();
+    foreach (var (bad, why) in new[]
+    {
+        (TrReturn("Lĩnh thừa", (trIssueLine, trShelf.Id, 6.5m)), "trả quá số đã xuất"), (TrReturn("Lĩnh thừa", (trIssueLine, trShelf.Id, null)), "không có dòng nào"),
+        (TrReturn("Lĩnh thừa", (trIssueLine, trShelf.Id, 0)), "số 0"), (TrReturn("   ", (trIssueLine, trShelf.Id, 1)), "thiếu lý do"),
+        (TrReturn(new string('x', 501), (trIssueLine, trShelf.Id, 1)), "lý do quá dài"), (TrReturn("Lĩnh thừa", (trIssueLine, trShelf.Id, 1), (trIssueLine, trShelf2.Id, 1)), "dòng trùng"),
+        (TrReturn("Lĩnh thừa", (trIssueLine, ckTarget.Id, 1)), "vị trí kho khác"), (TrReturn("Lĩnh thừa", (trReceipt2Line, trShelf.Id, 1)), "dòng của phiếu khác")
+    })
+        Assert(!(await Back(s => s.CreateAsync(LoaiPhieuTra.BoPhanTraLai, trIssue, bad, default))).Succeeded, "Chấp nhận phiếu trả sai: " + why);
+    Assert(!(await Back(s => s.CreateAsync(LoaiPhieuTra.BoPhanTraLai, trDraft, TrReturn("Lĩnh thừa", (trIssueLine, trShelf.Id, 1)), default))).Succeeded
+        && await TrHistory() == trHistoryBefore && await Query(db => db.PhieuTraHangs.CountAsync()) == 0, "Phiếu trả sai vẫn đổi dữ liệu hoặc trả được từ phiếu nháp.");
+    Pass("Trả hàng: chỉ Admin/Thủ kho; chỉ từ phiếu đã xác nhận; từ chối trả quá số, số 0/trống, thiếu hoặc quá dài lý do, dòng trùng, vị trí kho khác, dòng của phiếu khác");
+
+    var trForm = HttpSession.Form((await w.PageAsync($"/Returns/FromIssue/{trIssue}")).Html);
+    Assert(trForm["Lines[0].SourceLineId"] == trIssueLine.ToString() && trForm["Lines[0].LocationId"] == trShelf.Id.ToString(), "Form trả hàng không điền sẵn dòng/vị trí của phiếu xuất.");
+    trForm["Lines[0].Quantity"] = "2"; trForm["Reason"] = "Lĩnh thừa, công việc đã xong"; trForm["NguoiTaoId"] = employee.Id; trForm["TrangThai"] = "3";
+    var trSaved = await w.PostAsync($"/Returns/FromIssue/{trIssue}", trForm, formPath: $"/Returns/FromIssue/{trIssue}");
+    Assert(Redirect(trSaved), "Thủ kho không nhận trả lại được: " + string.Join(" | ", Regex.Matches(WebUtility.HtmlDecode(await trSaved.Content.ReadAsStringAsync()), "<li>([^<]*)</li>").Select(match => match.Groups[1].Value).Take(5)));
+    var trBackA = await Query(db => db.PhieuTraHangs.AsNoTracking().Include(row => row.ChiTiets).SingleAsync());
+    trState = await TrStock(trShelf.Id);
+    var trHistoryA = await Query(db => db.LichSuKhos.AsNoTracking().Where(row => row.SanPhamId == trItem.Id).OrderByDescending(row => row.Id).FirstAsync());
+    Assert(trBackA.Loai == LoaiPhieuTra.BoPhanTraLai && trBackA.TrangThai == TrangThaiChungTu.DaXacNhan && trBackA.PhieuXuatId == trIssue && trBackA.NguoiTaoId == keeperId && trBackA.NguoiXacNhanId == keeperId
+        && trBackA.GhiChu == "Lĩnh thừa, công việc đã xong" && trBackA.ChiTiets.Single() is { SoLuong: 2, DonGia: 100, ThanhTien: 200 }
+        && trState.SoLuong == 10 && trState.DonGiaBinhQuan == 140 && trState.GiaTriTon == 1400
+        && trHistoryA.LoaiBienDong == LoaiBienDongKho.TraLaiTuBoPhan && trHistoryA.SoLuongBienDong == 2 && trHistoryA.GiaTriBienDong == 200 && trHistoryA.ChiTietPhieuTraId == trBackA.ChiTiets.Single().Id
+        && trHistoryA.LyDo!.Contains(trBackA.MaPhieuTra), "Bộ phận trả lại sai phiếu, tồn, giá vốn hoặc lịch sử.");
+    Assert(await Query(db => db.YeuCauCapPhats.CountAsync(row => row.ChiTiets.Any(line => line.SanPhamId == trItem.Id))) == 0
+        && await Query(db => db.NhatKyHoatDongs.CountAsync(row => row.LoaiDoiTuong == ReturnService.AuditType && row.KhoaDoiTuong == trBackA.Id.ToString() && row.LoaiThaoTac == "Lập và xác nhận phiếu trả hàng" && row.DiaChiIp != null)) == 1,
+        "Nhật ký phiếu trả hàng thiếu.");
+    var trAgain = await Back(s => s.StarterAsync(LoaiPhieuTra.BoPhanTraLai, trIssue, default));
+    Assert(trAgain!.Sources.Single() is { Original: 6, Returned: 2, Returnable: 4 } && !(await Back(s => s.CreateAsync(LoaiPhieuTra.BoPhanTraLai, trIssue, TrReturn("Trả thêm", (trIssueLine, trShelf.Id, 4.5m)), default))).Succeeded,
+        "Không trừ số đã trả khi tính số còn trả được.");
+    Pass("Bộ phận trả lại: form điền sẵn từ phiếu xuất, bỏ qua trường giả mạo; tồn cộng theo giá đã xuất, giá vốn bình quân đúng; lịch sử loại riêng; nhật ký có IP; lần sau chỉ trả phần còn lại");
+
+    var trShort = await Back(s => s.CreateAsync(LoaiPhieuTra.TraNhaCungCap, trReceipt2, TrReturn("Hàng lỗi", (trReceipt2Line, trShelf2.Id, 3)), default));
+    Assert(!trShort.Succeeded && trShort.Errors.Any(error => error.Contains("Không đủ tồn") && error.Contains("TR2")) && await Query(db => db.PhieuTraHangs.CountAsync()) == 1, "Trả nhà cung cấp được khi vị trí không đủ hàng.");
+    Assert(!(await Back(s => s.CreateAsync(LoaiPhieuTra.TraNhaCungCap, trReceipt2, TrReturn("Hàng lỗi", (trReceipt2Line, trShelf.Id, 5)), default))).Succeeded, "Trả nhà cung cấp quá số đã nhập.");
+    var trSupplierBack = await Back(s => s.CreateAsync(LoaiPhieuTra.TraNhaCungCap, trReceipt2, TrReturn("Hàng lỗi, sai quy cách", (trReceipt2Line, trShelf.Id, 3)), default));
+    Assert(trSupplierBack.Succeeded, "Không trả nhà cung cấp được: " + string.Join("; ", trSupplierBack.Errors));
+    trState = await TrStock(trShelf.Id);
+    var trBackB = await Query(db => db.PhieuTraHangs.AsNoTracking().Include(row => row.ChiTiets).SingleAsync(row => row.Id == trSupplierBack.Id));
+    var trHistoryB = await Query(db => db.LichSuKhos.AsNoTracking().Where(row => row.SanPhamId == trItem.Id).OrderByDescending(row => row.Id).FirstAsync());
+    Assert(trBackB.Loai == LoaiPhieuTra.TraNhaCungCap && trBackB.PhieuNhapId == trReceipt2 && trBackB.ChiTiets.Single() is { SoLuong: 3, DonGia: 200, ThanhTien: 600 }
+        && trState.SoLuong == 7 && trState.DonGiaBinhQuan == InventoryValuation.Average(800, 0, 7) && trHistoryB.LoaiBienDong == LoaiBienDongKho.TraNhaCungCap && trHistoryB.SoLuongBienDong == -3
+        && trHistoryB.GiaTriTonTruoc == 1400, "Trả nhà cung cấp sai giá mua, tồn hoặc lịch sử.");
+    Pass("Trả nhà cung cấp: theo giá mua của dòng nhập; vị trí không đủ hàng thì báo rõ và không đổi gì; không trả quá số đã nhập");
+
+    var trBlockedIssue = await Run(async s => await s.CancelConfirmedAsync(Kind.Issue, trIssue, await Version(Kind.Issue, trIssue), "Muốn hủy", default));
+    var trBlockedReceipt = await Run(async s => await s.CancelConfirmedAsync(Kind.Receipt, trReceipt2, await Version(Kind.Receipt, trReceipt2), "Muốn hủy", default));
+    Assert(!trBlockedIssue.Succeeded && trBlockedIssue.Errors.Any(error => error.Contains(trBackA.MaPhieuTra)) && !trBlockedReceipt.Succeeded && trBlockedReceipt.Errors.Any(error => error.Contains(trBackB.MaPhieuTra))
+        && await Query(db => db.PhieuXuats.Where(row => row.Id == trIssue).Select(row => row.TrangThai).SingleAsync()) == TrangThaiChungTu.DaXacNhan, "Hủy được phiếu gốc khi còn phiếu trả hàng.");
+    var trIssuePage = WebUtility.HtmlDecode((await w.PageAsync($"/Issues/Details/{trIssue}")).Html);
+    var trReceiptPage = WebUtility.HtmlDecode((await w.PageAsync($"/Receipts/Details/{trReceipt}")).Html);
+    var trDraftPage = WebUtility.HtmlDecode((await w.PageAsync($"/Issues/Details/{trDraft}")).Html);
+    Assert(trIssuePage.Contains($"/Returns/FromIssue/{trIssue}") && trIssuePage.Contains("Bộ phận đã trả lại") && trIssuePage.Contains($"/Returns/Details/{trBackA.Id}") && trReceiptPage.Contains($"/Returns/FromReceipt/{trReceipt}")
+        && !trDraftPage.Contains("/Returns/FromIssue/"), "Trang phiếu gốc thiếu nút trả hàng hoặc danh sách phiếu trả.");
+    var trList = WebUtility.HtmlDecode((await w.PageAsync($"/Returns?kind=1&warehouseId={trKho.Id}")).Html);
+    var trDetails = WebUtility.HtmlDecode((await w.PageAsync($"/Returns/Details/{trBackA.Id}")).Html);
+    var trExport = await Xlsx(await w.GetAsync($"/Returns/Export?warehouseId={trKho.Id}"), "tra-hang");
+    Assert(trList.Contains(trBackA.MaPhieuTra) && !trList.Contains(trBackB.MaPhieuTra) && trDetails.Contains("Lĩnh thừa, công việc đã xong") && trDetails.Contains($"/Issues/Details/{trIssue}") && !trDetails.Contains("/Returns/Cancel/")
+        && trExport.Count == 3 && trExport.Skip(1).All(row => row[11].Number && row[13].Number) && trExport.Any(row => row[0].Text == trBackB.MaPhieuTra && Num(row[13], 600)), "Danh sách, chi tiết hoặc Excel phiếu trả sai.");
+    Pass("Trả hàng: không hủy được phiếu gốc khi còn phiếu trả; phiếu gốc có nút trả và danh sách phiếu trả; danh sách lọc loại/kho; Excel số là ô số; Thủ kho không thấy nút hủy");
+
+    var trToday = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+    var trFilter = new StockReportFilter { From = trToday.AddDays(-1), To = trToday.AddDays(1), Search = "TRH-1" };
+    var trRow = (await Report(trFilter)).Rows.Single(row => row.ProductId == trItem.Id);
+    // Trả 3 × 200 khỏi tồn 1.400: giá trị còn lại 800 chia 7 làm tròn 4 chữ số, nên giá trị trả là 1.400 trừ giá trị tồn sau khi trả (lệch vài phần chục nghìn đồng).
+    var trSupplierValue = 1400 - InventoryValuation.Money(7, InventoryValuation.Average(800, 0, 7));
+    Assert(Math.Abs(trSupplierValue - 600) < 0.01m, "Giá trị trả nhà cung cấp lệch quá mức làm tròn.");
+    Assert(trRow.Received == new StockCardAmount(14, 1800) && trRow.Issued == new StockCardAmount(6, 600) && trRow.DepartmentReturned == new StockCardAmount(2, 200)
+        && trRow.SupplierReturned == new StockCardAmount(3, trSupplierValue) && trRow.Closing.Quantity == 7 && trRow.Closing.Quantity == await Quantity(trItem.Id)
+        && trRow.Closing.Value == await Query(db => db.TonKhos.Where(row => row.SanPhamId == trItem.Id).SumAsync(row => row.GiaTriTon)),
+        $"Báo cáo nhập–xuất–tồn tính sai trả hàng: nhập {trRow.Received}, xuất {trRow.Issued}, bộ phận trả {trRow.DepartmentReturned}, trả NCC {trRow.SupplierReturned}, cuối {trRow.Closing}.");
+    var trCard = (await Card(s => s.PageAsync(new StockCardFilter { ProductId = trItem.Id, From = trFilter.From, To = trFilter.To }, default)))!;
+    Assert(trCard.Summary.DepartmentReturns == new StockCardAmount(2, 200) && trCard.Summary.SupplierReturns.Quantity == -3 && trCard.Summary.Closing == trRow.Closing
+        && trCard.Results.Items.Any(row => row.Type == LoaiBienDongKho.TraLaiTuBoPhan && row.DocumentId == trBackA.Id && row.Code == trBackA.MaPhieuTra && row.Controller == "Returns" && row.Label == "Bộ phận trả lại"),
+        "Thẻ kho sai loại trả hàng.");
+    var trCardHtml = (await w.PageAsync($"/StockCards?productId={trItem.Id}&from={trFilter.From:yyyy-MM-dd}&to={trFilter.To:yyyy-MM-dd}")).Html;
+    var trReportHtml = WebUtility.HtmlDecode((await w.PageAsync($"/Reports?from={trFilter.From:yyyy-MM-dd}&to={trFilter.To:yyyy-MM-dd}&search=TRH-1")).Html);
+    Assert(trCardHtml.Contains($"/Returns/Details/{trBackB.Id}") && trReportHtml.Contains(">Bộ phận trả</th>") && trReportHtml.Contains(">Trả NCC</th>") && trReportHtml.Contains("Trả lại (bộ phận trả"), "Thẻ kho/báo cáo thiếu liên kết hoặc cột trả hàng.");
+    var trReportExport = await w.GetAsync($"/Reports/Export?from={trFilter.From:yyyy-MM-dd}&to={trFilter.To:yyyy-MM-dd}&search=TRH-1");
+    var trReportSheet = await Xlsx(trReportExport, "nhap-xuat-ton");
+    Assert(trReportSheet[0].Count == 20 && trReportSheet[0][10].Text == "Bộ phận trả - SL" && Num(trReportSheet[1][11], 200) && Num(trReportSheet[1][13], trSupplierValue), "Excel báo cáo thiếu cột trả hàng.");
+    var trUsage = await TrUsage();
+    Assert(trUsage.Departments.Single() is { Value: 400, Documents: 1 } && trUsage.Lines.Single() is { Quantity: 4, Value: 400 }, "Tiêu hao không trừ phần bộ phận trả lại.");
+    Pass("Trả hàng trên báo cáo (cột Bộ phận trả, Trả NCC; Nhập/Xuất giữ số gốc; tồn cuối khớp; Excel 20 cột), thẻ kho (loại riêng, liên kết) và tiêu hao (trừ phần trả lại)");
+
+    var trRace = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Back(s => s.CreateAsync(LoaiPhieuTra.BoPhanTraLai, trIssue, TrReturn("Trả đồng thời", (trIssueLine, trShelf.Id, 3)), default))));
+    Assert(trRace.Count(result => result.Succeeded) == 1 && (await TrStock(trShelf.Id)).SoLuong == 10, "Hai phiếu trả đồng thời trả quá số đã xuất: " + string.Join("; ", trRace.SelectMany(result => result.Errors)));
+    var trBackC = trRace.Single(result => result.Succeeded).Id;
+    Pass("Trả hàng: hai phiếu trả đồng thời cùng một dòng chỉ một phiếu thành công");
+
+    Denied(await w.PostAsync($"/Returns/Cancel/{trBackB.Id}", new() { ["rowVersion"] = await TrVersion(trBackB.Id), ["reason"] = "Thủ kho thử" }, formPath: $"/Returns/Details/{trBackB.Id}"));
+    await Forbidden(async () => await Back(async s => await s.CancelAsync(trBackB.Id, await TrVersion(trBackB.Id), "Thủ kho thử", default)));
+    Assert(!(await Back(async s => await s.CancelAsync(trBackB.Id, await TrVersion(trBackB.Id), "  ", default), actor, AppRoles.Admin)).Succeeded
+        && (await Back(s => s.CancelAsync(trBackB.Id, "AAAAAAAAAAA=", "Bản cũ", default), actor, AppRoles.Admin)).Conflict, "Hủy phiếu trả khi thiếu lý do hoặc bằng bản cũ.");
+    Assert(WebUtility.HtmlDecode((await a.PageAsync($"/Returns/Details/{trBackB.Id}")).Html).Contains($"/Returns/Cancel/{trBackB.Id}"), "Admin không thấy nút hủy phiếu trả.");
+    Assert(Redirect(await a.PostAsync($"/Returns/Cancel/{trBackB.Id}", new() { ["rowVersion"] = await TrVersion(trBackB.Id), ["reason"] = "Nhà cung cấp không nhận lại" }, formPath: $"/Returns/Details/{trBackB.Id}")),
+        "Admin không hủy được phiếu trả nhà cung cấp.");
+    var trHistoryCancel = await TrHistory();
+    Assert((await Back(s => s.CancelAsync(trBackB.Id, null, "Bấm lặp", default), actor, AppRoles.Admin)).Succeeded && await TrHistory() == trHistoryCancel, "Hủy lặp đổi tồn lần nữa.");
+    trBackB = await Query(db => db.PhieuTraHangs.AsNoTracking().Include(row => row.ChiTiets).SingleAsync(row => row.Id == trSupplierBack.Id));
+    var trHistoryUndo = await Query(db => db.LichSuKhos.AsNoTracking().Where(row => row.SanPhamId == trItem.Id).OrderByDescending(row => row.Id).FirstAsync());
+    Assert(trBackB.TrangThai == TrangThaiChungTu.DaHuySauXacNhan && trBackB.NguoiHuyId == actor && trBackB.LyDoHuy == "Nhà cung cấp không nhận lại" && (await TrStock(trShelf.Id)).SoLuong == 13
+        && trHistoryUndo.LoaiBienDong == LoaiBienDongKho.HuyTraNhaCungCap && trHistoryUndo.SoLuongBienDong == 3 && trHistoryUndo.LyDo!.Contains("Nhà cung cấp không nhận lại"), "Hủy phiếu trả nhà cung cấp sai.");
+    foreach (var id in new[] { trBackA.Id, trBackC })
+        Assert((await Back(async s => await s.CancelAsync(id, await TrVersion(id), "Ghi nhầm", default), actor, AppRoles.Admin)).Succeeded, "Không hủy được phiếu bộ phận trả lại.");
+    Assert((await TrStock(trShelf.Id)).SoLuong == 8 && await Query(db => db.LichSuKhos.CountAsync(row => row.SanPhamId == trItem.Id && row.LoaiBienDong == LoaiBienDongKho.HuyTraLaiTuBoPhan)) == 2
+        && (await Back(s => s.StarterAsync(LoaiPhieuTra.BoPhanTraLai, trIssue, default)))!.Sources.Single().Returnable == 6, "Hủy phiếu bộ phận trả lại không trừ lại tồn hoặc không trả lại số được trả.");
+    var trCancelledPage = WebUtility.HtmlDecode((await a.PageAsync($"/Returns/Details/{trBackB.Id}")).Html);
+    Assert(trCancelledPage.Contains("Đã hủy") && trCancelledPage.Contains("Nhà cung cấp không nhận lại") && !trCancelledPage.Contains("/Returns/Cancel/"), "Trang phiếu trả đã hủy sai.");
+    Assert((await Run(async s => await s.CancelConfirmedAsync(Kind.Issue, trIssue, await Version(Kind.Issue, trIssue), "Xuất nhầm", default))).Succeeded && (await TrStock(trShelf.Id)).SoLuong == 14,
+        "Hủy hết phiếu trả rồi vẫn không hủy được phiếu xuất gốc.");
+    trRow = (await Report(trFilter)).Rows.Single(row => row.ProductId == trItem.Id);
+    // Giá trị về 0 trong mức làm tròn giá vốn 4 chữ số (hủy trừ theo giá bình quân đã làm tròn); tiêu hao luôn bằng Xuất − Bộ phận trả của báo cáo.
+    var trUsageAfter = (await TrUsage()).Total;
+    Assert(trRow.DepartmentReturned.Quantity == 0 && trRow.SupplierReturned.Quantity == 0 && trRow.Issued.Quantity == 0 && trRow.Closing.Quantity == await Quantity(trItem.Id)
+        && Math.Abs(trUsageAfter) < 0.01m && Math.Abs(trRow.DepartmentReturned.Value) < 0.01m && Math.Abs(trRow.SupplierReturned.Value) < 0.01m
+        && trUsageAfter == trRow.Issued.Value - trRow.DepartmentReturned.Value,
+        $"Sau khi hủy, báo cáo/tiêu hao vẫn còn phần trả hàng: xuất {trRow.Issued}, bộ phận trả {trRow.DepartmentReturned}, trả NCC {trRow.SupplierReturned}, tiêu hao {trUsageAfter}.");
+    var trAudit = WebUtility.HtmlDecode((await a.PageAsync("/AuditLogs?type=PhieuTraHang")).Html);
+    var trSidebar = WebUtility.HtmlDecode((await w.PageAsync("/")).Html);
+    Assert(trAudit.Contains(trBackB.MaPhieuTra) && trAudit.Contains("href=\"/Returns/Details/") && trAudit.Contains("Hủy phiếu trả hàng")
+        && trSidebar.Contains(">Trả hàng</span>") && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains(">Trả hàng</span>"), "Nhật ký hoặc menu trả hàng sai.");
+    Pass("Hủy phiếu trả: chỉ Admin, bắt buộc lý do, chống bản cũ, bấm lặp không tác động; tồn trở về như trước; phiếu gốc hủy được sau đó; nhật ký có liên kết; menu đúng vai trò");
 
     // ----- Xuất Excel các danh sách và trang Cần đặt hàng. Dùng kho/sản phẩm riêng (mã DHX-) để không phụ thuộc các phần trên. -----
     var dhCategory = new DanhMuc { MaDanhMuc = "DHX1", TenDanhMuc = "Đặt hàng thử" }; var dhCategory2 = new DanhMuc { MaDanhMuc = "DHX2", TenDanhMuc = "Đặt hàng thử 2" };
@@ -2063,7 +2242,7 @@ try
         Assert((await a.GetAsync(bad)).StatusCode == HttpStatusCode.NotFound, "Mở được tháng chưa chốt hoặc sai: " + bad);
     var closeSheet = await Xlsx(await a.GetAsync($"/MonthCloses/Export/{lastKey}"), $"chot-so-{lastMonth:yyyyMM}");
     var th1Cells = closeSheet.Single(row => row[0].Text == "TH-1");
-    Assert(closeSheet[0].Count == 16 && th1Cells.Count == 16 && Num(th1Cells[4], -2) && Num(th1Cells[8], 4) && Num(th1Cells[9], 40) && Num(th1Cells[14], -6)
+    Assert(closeSheet[0].Count == 20 && th1Cells.Count == 20 && Num(th1Cells[4], -2) && Num(th1Cells[8], 4) && Num(th1Cells[9], 40) && Num(th1Cells[10], 0) && Num(th1Cells[12], 0) && Num(th1Cells[18], -6)
         && closeSheet.Any(row => row[0].Text == "Tổng giá trị" && Num(row[9], monthRow.GiaTriXuat)) && closeSheet.Any(row => row[0].Text == "Đối chiếu hiện tại" && row[1].Text == "Khớp bản đã chốt"),
         "Excel bản chốt sai cột, số hoặc ghi chú.");
     var monthQuery = $"/Reports?from={lastMonth:yyyy-MM-dd}&to={thisMonth.AddDays(-1):yyyy-MM-dd}";

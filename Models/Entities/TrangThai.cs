@@ -11,5 +11,7 @@ public enum TrangThaiKiemKe { Nhap = 0, DangKiemKe = 1, ChoDuyet = 2, DaDuyet = 
 /// <summary>
 /// HuyNhapKho (giảm) và HuyXuatKho (tăng): trả tồn khi hủy phiếu đã xác nhận, gắn với đúng dòng phiếu cũ.
 /// ChuyenDi (giảm ở vị trí đi) và ChuyenDen (tăng ở vị trí đến): hai dòng của một dòng phiếu chuyển kho.
+/// TraLaiTuBoPhan (tăng), TraNhaCungCap (giảm) và hai loại hủy tương ứng (ngược dấu): dòng của phiếu trả hàng.
 /// </summary>
-public enum LoaiBienDongKho { NhapKho = 1, XuatKho = 2, KiemKe = 3, HuyNhapKho = 4, HuyXuatKho = 5, ChuyenDi = 6, ChuyenDen = 7 }
+public enum LoaiBienDongKho { NhapKho = 1, XuatKho = 2, KiemKe = 3, HuyNhapKho = 4, HuyXuatKho = 5, ChuyenDi = 6, ChuyenDen = 7,
+    TraLaiTuBoPhan = 8, TraNhaCungCap = 9, HuyTraLaiTuBoPhan = 10, HuyTraNhaCungCap = 11 }

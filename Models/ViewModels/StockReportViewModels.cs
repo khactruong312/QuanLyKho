@@ -30,11 +30,16 @@ public sealed class StockReportRow
     public StockCardAmount Adjusted { get; init; } = StockCardAmount.Zero;
     /// <summary>Chuyển đến trừ chuyển đi (trong phạm vi kho đang xem); xem mọi kho thì thường bằng 0.</summary>
     public StockCardAmount Transferred { get; init; } = StockCardAmount.Zero;
-    public StockCardAmount Closing => new(Opening.Quantity + Received.Quantity - Issued.Quantity + Adjusted.Quantity + Transferred.Quantity,
-        Opening.Value + Received.Value - Issued.Value + Adjusted.Value + Transferred.Value);
+    /// <summary>Bộ phận trả lại vật tư thừa (vào kho) trừ phần của phiếu trả bị hủy; tính theo giá đã xuất cho bộ phận.</summary>
+    public StockCardAmount DepartmentReturned { get; init; } = StockCardAmount.Zero;
+    /// <summary>Số dương: hàng trả nhà cung cấp (ra khỏi kho) trừ phần của phiếu trả bị hủy; tính theo giá mua.</summary>
+    public StockCardAmount SupplierReturned { get; init; } = StockCardAmount.Zero;
+    public StockCardAmount Closing => new(Opening.Quantity + Received.Quantity - Issued.Quantity + Adjusted.Quantity + Transferred.Quantity + DepartmentReturned.Quantity - SupplierReturned.Quantity,
+        Opening.Value + Received.Value - Issued.Value + Adjusted.Value + Transferred.Value + DepartmentReturned.Value - SupplierReturned.Value);
 }
 /// <summary>Chỉ cộng giá trị; không cộng số lượng của các đơn vị tính khác nhau.</summary>
-public sealed record StockReportTotals(decimal Opening, decimal Received, decimal Issued, decimal Adjusted, decimal Transferred, decimal Closing);
+public sealed record StockReportTotals(decimal Opening, decimal Received, decimal Issued, decimal Adjusted, decimal Transferred, decimal Closing,
+    decimal DepartmentReturned = 0, decimal SupplierReturned = 0);
 public sealed class StockReport
 {
     public StockReportFilter Filter { get; init; } = new();

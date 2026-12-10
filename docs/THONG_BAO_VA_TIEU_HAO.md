@@ -55,7 +55,8 @@ Menu **Tiêu hao theo bộ phận** (đường dẫn `/Consumption`). Quản tr�
 - Lấy từ lịch sử kho, giống cột **Xuất** của báo cáo nhập–xuất–tồn: phiếu xuất đã xác nhận, theo **giá vốn lúc xuất**, tính vào tháng xác nhận (giờ Việt Nam).
 - Phiếu xuất bị hủy sau khi xác nhận được **trừ lại ở tháng hủy**. Số của tháng đã qua vì vậy không đổi; một tháng có thể có số âm nếu hủy phiếu của tháng trước.
 - Chuyển kho và kiểm kê không phải tiêu hao nên không tính.
-- Xem cùng tháng, cùng kho và danh mục thì tổng tiêu hao bằng giá trị cột Xuất của báo cáo nhập–xuất–tồn cho cả tháng đó.
+- Bộ phận trả lại vật tư thừa (từ 10/12/2026, xem [trả hàng](TRA_HANG.md)) được **trừ ở tháng trả**, cho bộ phận trên phiếu xuất gốc, theo giá đã xuất. Hủy phiếu trả thì cộng lại ở tháng hủy.
+- Xem cùng tháng, cùng kho và danh mục thì tổng tiêu hao bằng giá trị cột Xuất trừ cột Bộ phận trả của báo cáo nhập–xuất–tồn cho cả tháng đó.
 - **Số phiếu xuất**: phiếu xác nhận trong tháng và chưa bị hủy.
 
 ### Dùng trang

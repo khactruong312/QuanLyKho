@@ -139,7 +139,11 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
                 AdjustedQuantity = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.SoLuongBienDong : 0m),
                 AdjustedValue = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.KiemKe ? row.GiaTriBienDong : 0m),
                 TransferredQuantity = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen ? row.SoLuongBienDong : 0m),
-                TransferredValue = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen ? row.GiaTriBienDong : 0m)
+                TransferredValue = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.ChuyenDi || row.LoaiBienDong == LoaiBienDongKho.ChuyenDen ? row.GiaTriBienDong : 0m),
+                DepartmentReturnedQuantity = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.TraLaiTuBoPhan || row.LoaiBienDong == LoaiBienDongKho.HuyTraLaiTuBoPhan ? row.SoLuongBienDong : 0m),
+                DepartmentReturnedValue = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.TraLaiTuBoPhan || row.LoaiBienDong == LoaiBienDongKho.HuyTraLaiTuBoPhan ? row.GiaTriBienDong : 0m),
+                SupplierReturnedQuantity = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.TraNhaCungCap || row.LoaiBienDong == LoaiBienDongKho.HuyTraNhaCungCap ? -row.SoLuongBienDong : 0m),
+                SupplierReturnedValue = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.TraNhaCungCap || row.LoaiBienDong == LoaiBienDongKho.HuyTraNhaCungCap ? -row.GiaTriBienDong : 0m)
             }).ToListAsync(ct);
         var productIds = buckets.Select(row => row.SanPhamId).Distinct().ToList();
         var warehouseIds = buckets.Select(row => row.KhoId).Distinct().ToList();
@@ -156,13 +160,17 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
                 var moved = series.FirstOrDefault(bucket => bucket.Year == month.Year && bucket.Month == month.Month);
                 var (receivedQuantity, receivedValue, issuedQuantity, issuedValue) = moved is null ? (0m, 0m, 0m, 0m) : (moved.ReceivedQuantity, moved.ReceivedValue, moved.IssuedQuantity, moved.IssuedValue);
                 var (adjustedQuantity, adjustedValue, transferredQuantity, transferredValue) = moved is null ? (0m, 0m, 0m, 0m) : (moved.AdjustedQuantity, moved.AdjustedValue, moved.TransferredQuantity, moved.TransferredValue);
+                var (departmentQuantity, departmentValue, supplierQuantity, supplierValue) = moved is null ? (0m, 0m, 0m, 0m)
+                    : (moved.DepartmentReturnedQuantity, moved.DepartmentReturnedValue, moved.SupplierReturnedQuantity, moved.SupplierReturnedValue);
                 if (closingQuantity == 0 && closingValue == 0 && receivedQuantity == 0 && receivedValue == 0 && issuedQuantity == 0 && issuedValue == 0
-                    && adjustedQuantity == 0 && adjustedValue == 0 && transferredQuantity == 0 && transferredValue == 0) continue;
+                    && adjustedQuantity == 0 && adjustedValue == 0 && transferredQuantity == 0 && transferredValue == 0
+                    && departmentQuantity == 0 && departmentValue == 0 && supplierQuantity == 0 && supplierValue == 0) continue;
                 rows.Add(new MonthCloseRow(series.Key.SanPhamId, product.MaSanPham, product.TenSanPham, product.Unit, series.Key.KhoId, warehouses[series.Key.KhoId],
-                    closingQuantity - receivedQuantity + issuedQuantity - adjustedQuantity - transferredQuantity,
-                    closingValue - receivedValue + issuedValue - adjustedValue - transferredValue,
+                    closingQuantity - receivedQuantity + issuedQuantity - adjustedQuantity - transferredQuantity - departmentQuantity + supplierQuantity,
+                    closingValue - receivedValue + issuedValue - adjustedValue - transferredValue - departmentValue + supplierValue,
                     receivedQuantity, receivedValue, issuedQuantity, issuedValue, adjustedQuantity, adjustedValue,
-                    transferredQuantity, transferredValue, closingQuantity, closingValue));
+                    transferredQuantity, transferredValue, closingQuantity, closingValue,
+                    departmentQuantity, departmentValue, supplierQuantity, supplierValue));
             }
         }
         return result.ToDictionary(pair => pair.Key, pair => pair.Value.OrderBy(row => row.Code, StringComparer.Ordinal).ThenBy(row => row.Warehouse, StringComparer.Ordinal).ToList());
@@ -171,9 +179,10 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
     /// <summary>So từng sản phẩm × kho: phát sinh trong tháng và tồn cuối (tồn đầu suy ra từ hai số này). Thiếu hoặc thừa dòng cũng là lệch.</summary>
     private static MonthCloseCheck Compare(IReadOnlyList<MonthCloseRow> saved, IReadOnlyList<MonthCloseRow> current)
     {
-        static (decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal) Numbers(MonthCloseRow row)
+        static (decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, (decimal, decimal, decimal, decimal)) Numbers(MonthCloseRow row)
             => (row.ReceivedQuantity, row.ReceivedValue, row.IssuedQuantity, row.IssuedValue, row.AdjustedQuantity, row.AdjustedValue,
-                row.TransferredQuantity, row.TransferredValue, row.ClosingQuantity, row.ClosingValue);
+                row.TransferredQuantity, row.TransferredValue, row.ClosingQuantity, row.ClosingValue,
+                (row.DepartmentReturnedQuantity, row.DepartmentReturnedValue, row.SupplierReturnedQuantity, row.SupplierReturnedValue));
         var before = saved.ToDictionary(row => (row.ProductId, row.WarehouseId));
         var now = current.ToDictionary(row => (row.ProductId, row.WarehouseId));
         var different = before.Keys.Union(now.Keys)

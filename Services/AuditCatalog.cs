@@ -20,7 +20,7 @@ public static class AuditCatalog
 
     public static readonly string[] Types =
     [
-        "PhieuNhap", "PhieuXuat", "PhieuChuyenKho", "KiemKe", "YeuCauCapPhat", MonthCloseService.AuditType, "SanPham", "NhaCungCap", Account,
+        "PhieuNhap", "PhieuXuat", "PhieuChuyenKho", ReturnService.AuditType, "KiemKe", "YeuCauCapPhat", MonthCloseService.AuditType, "SanPham", "NhaCungCap", Account,
         nameof(CatalogKind.Categories), nameof(CatalogKind.Units), nameof(CatalogKind.Warehouses),
         nameof(CatalogKind.Locations), nameof(CatalogKind.Departments), Import, Log, Maintenance
     ];
@@ -44,6 +44,7 @@ public static class AuditCatalog
         "PhieuNhap" => ("Nhập kho", "receipt", "move_to_inbox", "success"),
         "PhieuXuat" => ("Xuất kho", "issue", "outbox", "warning"),
         "PhieuChuyenKho" => ("Chuyển kho", "transfer", "swap_horiz", "info"),
+        ReturnService.AuditType => ("Trả hàng", "return", "assignment_return", "warning"),
         MonthCloseService.AuditType => ("Chốt sổ tháng", "close", "lock", "secondary"),
         "KiemKe" => ("Kiểm kê", "audit", "checklist", "info"),
         "YeuCauCapPhat" => ("Cấp phát vật tư", "allocation", "assignment_turned_in", "primary"),
@@ -67,6 +68,7 @@ public static class AuditCatalog
         "PhieuNhap" => ("Receipts", "Details", null),
         "PhieuXuat" => ("Issues", "Details", null),
         "PhieuChuyenKho" => ("Transfers", "Details", null),
+        ReturnService.AuditType => ("Returns", "Details", null),
         MonthCloseService.AuditType => ("MonthCloses", "Details", null),
         "KiemKe" => ("StockCounts", "Details", null),
         "YeuCauCapPhat" => ("SupplyRequests", "Details", null),
@@ -98,6 +100,7 @@ public static class AuditCatalog
             "PhieuNhap" => db.PhieuNhaps.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuNhap }),
             "PhieuXuat" => db.PhieuXuats.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuXuat }),
             "PhieuChuyenKho" => db.PhieuChuyenKhos.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuChuyen }),
+            ReturnService.AuditType => db.PhieuTraHangs.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuTra }),
             "KiemKe" => db.KiemKes.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaKiemKe }),
             "YeuCauCapPhat" => db.YeuCauCapPhats.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaYeuCau }),
             "SanPham" => db.SanPhams.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaSanPham }),

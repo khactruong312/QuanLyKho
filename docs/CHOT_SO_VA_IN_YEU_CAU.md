@@ -21,7 +21,7 @@ Menu **Chốt sổ tháng** (đường dẫn `/MonthCloses`). Chỉ Quản trị
 
 1. Trang liệt kê 12 tháng gần nhất và mọi tháng đã chốt. Mỗi tháng có trạng thái **Đã chốt**, **Chưa chốt** hoặc **Đang diễn ra**. Chỉ tháng gần nhất chưa chốt có nút màu chính; tháng trước khi có biến động kho ghi "Chưa có biến động kho". Giá trị của tháng đã chốt lấy từ bản chốt; cột **Đối chiếu** so với số tính lại lúc mở trang.
 2. Bấm **Chốt sổ tháng MM/yyyy** ở tháng đã kết thúc rồi bấm **OK**. Web lưu số liệu từng sản phẩm ở từng kho: tồn đầu, nhập, xuất, điều chỉnh kiểm kê, chuyển kho, tồn cuối (số lượng và giá trị), cùng người chốt và thời điểm chốt.
-3. Bấm **Xem bản chốt** để xem tổng theo kho và kết quả đối chiếu. Bấm **Tải bản đã chốt (Excel)** (`chot-so-yyyyMM.xlsx`) để lưu ra tệp: 16 cột, dòng tổng giá trị, tháng, người chốt và kết quả đối chiếu. Số là ô số, không có công thức.
+3. Bấm **Xem bản chốt** để xem tổng theo kho và kết quả đối chiếu. Bấm **Tải bản đã chốt (Excel)** (`chot-so-yyyyMM.xlsx`) để lưu ra tệp: 20 cột (có Bộ phận trả và Trả NCC từ 10/12/2026), dòng tổng giá trị, tháng, người chốt và kết quả đối chiếu. Số là ô số, không có công thức.
 4. Cần chốt lại: ghi **Lý do mở lại** (bắt buộc, tối đa 500 ký tự), bấm **Mở lại sổ tháng MM/yyyy**. Bản chốt bị xóa; lý do và số liệu tổng cũ được ghi vào nhật ký. Lý do không hợp lệ thì web báo ngay dưới ô và giữ nguyên chữ đã gõ.
 
 Quy tắc:
