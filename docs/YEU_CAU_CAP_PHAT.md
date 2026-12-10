@@ -1,6 +1,6 @@
 # Hướng dẫn yêu cầu cấp phát vật tư
 
-Ngày cập nhật: **06/12/2026** (Asia/Saigon). Menu **9. Yêu cầu cấp phát** — `/SupplyRequests`.
+Ngày cập nhật: **06/12/2026** (Asia/Saigon). Menu **Yêu cầu cấp phát** — `/SupplyRequests`.
 
 ## Quy trình
 
@@ -18,10 +18,10 @@ Tạo yêu cầu → Admin duyệt hoặc từ chối → Thủ kho xuất một
 | Lập, sửa, hủy, xác nhận phiếu xuất của yêu cầu | Không | Có | Không |
 | Đóng yêu cầu đã duyệt mà chưa xuất đủ | Không | Không | Có |
 
-- Nhân viên cần có bộ phận đang hoạt động mới tạo được yêu cầu. Admin gán bộ phận ở **11. Quản lý người dùng**.
+- Nhân viên cần có bộ phận đang hoạt động mới tạo được yêu cầu. Admin gán bộ phận ở **Quản lý người dùng**.
 - Nếu Admin tạo yêu cầu, cần một Admin khác duyệt.
 - Trang yêu cầu không hiển thị giá. Nhân viên không thấy tồn theo kho ở trang này.
-- Xuất trực tiếp tại **4. Xuất kho → Tạo phiếu** vẫn dùng được cho Admin và Thủ kho, không cần yêu cầu cấp phát.
+- Xuất trực tiếp tại **Xuất kho → Tạo phiếu** vẫn dùng được cho Admin và Thủ kho, không cần yêu cầu cấp phát.
 
 ## Trạng thái
 

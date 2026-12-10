@@ -1,6 +1,6 @@
 # Hướng dẫn báo cáo nhập–xuất–tồn
 
-Ngày cập nhật: **01/12/2026** (Asia/Saigon). Menu **7. Báo cáo & Thống kê** — `/Reports`.
+Ngày cập nhật: **01/12/2026** (Asia/Saigon). Menu **Báo cáo & Thống kê** — `/Reports`.
 
 Báo cáo tổng hợp **tất cả sản phẩm** trong một kỳ. Admin và Thủ kho được xem, in và xuất Excel. Nhân viên không được xem vì báo cáo có giá trị tồn. Trang chỉ đọc, không sửa dữ liệu.
 

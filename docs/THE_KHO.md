@@ -1,6 +1,6 @@
 # Hướng dẫn thẻ kho
 
-Ngày cập nhật: **01/12/2026** (Asia/Saigon). Menu **5.2. Thẻ kho** — `/StockCards`. Có thể mở nhanh từ trang **5. Tồn kho**.
+Ngày cập nhật: **01/12/2026** (Asia/Saigon). Menu **Thẻ kho** — `/StockCards`. Có thể mở nhanh từ trang **Tồn kho**.
 
 Thẻ kho cho biết tồn của **một sản phẩm** đã thay đổi qua phiếu nào, lúc nào và do ai thực hiện. Trang chỉ đọc, không sửa dữ liệu. Admin và Thủ kho được xem; Nhân viên không được xem vì trang có giá trị tồn.
 

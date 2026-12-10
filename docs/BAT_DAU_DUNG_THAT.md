@@ -41,10 +41,10 @@ Thư mục sao lưu lấy từ lịch sao lưu đã cài. Nếu chưa cài lịc
 
 Đăng nhập bằng tài khoản **Admin**:
 
-1. Mục **Danh mục, đơn vị & kho**: tạo **Kho**, **Vị trí kho** và **Bộ phận** thật. Nhà cung cấp tạo ở mục **6. Nhà cung cấp**.
-2. Mục **11. Quản lý người dùng**: gán bộ phận cho tài khoản cần (ví dụ nhân viên lập yêu cầu cấp phát).
+1. Mục **Danh mục, đơn vị & kho**: tạo **Kho**, **Vị trí kho** và **Bộ phận** thật. Nhà cung cấp tạo ở mục **Nhà cung cấp**.
+2. Mục **Quản lý người dùng**: gán bộ phận cho tài khoản cần (ví dụ nhân viên lập yêu cầu cấp phát).
 3. Mục **Nhập dữ liệu từ Excel**: tải tệp mẫu, điền sản phẩm và tồn đầu kỳ thật, bấm **Kiểm tra tệp** rồi **Xác nhận nhập** ([hướng dẫn](NHAP_EXCEL.md)).
-4. Mở **1. Tổng quan** và **5. Tồn kho** để xem số liệu đã đúng chưa.
+4. Mở **Tổng quan** và **Tồn kho** để xem số liệu đã đúng chưa.
 
 ## Lấy lại dữ liệu cũ
 

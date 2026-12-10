@@ -103,7 +103,7 @@ finally {
         Write-Host ''
         Write-Host 'XONG. Database chỉ còn tài khoản đăng nhập. Việc tiếp theo trên web, đăng nhập bằng tài khoản Admin:' -ForegroundColor Green
         Write-Host ' 1. Mục "Danh mục, đơn vị & kho": tạo Kho, Vị trí kho và Bộ phận thật.'
-        Write-Host ' 2. Mục "11. Quản lý người dùng": gán bộ phận cho tài khoản cần (ví dụ Nhân viên lập yêu cầu cấp phát).'
+        Write-Host ' 2. Mục "Quản lý người dùng": gán bộ phận cho tài khoản cần (ví dụ Nhân viên lập yêu cầu cấp phát).'
         Write-Host ' 3. Mục "Nhập dữ liệu từ Excel": tải tệp mẫu, điền sản phẩm và tồn đầu kỳ thật, bấm Kiểm tra rồi Xác nhận.'
     }
     Stop-Transcript | Out-Null

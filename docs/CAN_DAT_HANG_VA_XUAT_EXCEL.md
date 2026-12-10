@@ -9,7 +9,7 @@ Không có migration mới. Cài bản mới chỉ cần chạy lại script cà
 
 ## Cần đặt hàng
 
-Menu **5.3. Cần đặt hàng** (đường dẫn `/Reorders`). Quản trị viên và Thủ kho được xem; Nhân viên không thấy và không mở được vì trang có giá. Trang chỉ đọc, không ghi gì vào database.
+Menu **Cần đặt hàng** (đường dẫn `/Reorders`). Quản trị viên và Thủ kho được xem; Nhân viên không thấy và không mở được vì trang có giá. Trang chỉ đọc, không ghi gì vào database.
 
 ### Sản phẩm nào được kiểm tra
 
@@ -50,12 +50,12 @@ Sản phẩm thiếu nhiều nhất so với mức đặt hàng nằm trên cùn
 
 | Trang | Ai xuất được | Mỗi dòng Excel là | Tên tệp |
 |---|---|---|---|
-| 3. Nhập kho | Admin, Thủ kho | một dòng hàng của phiếu | `phieu-nhap-…xlsx` |
-| 4. Xuất kho | Admin, Thủ kho | một dòng hàng của phiếu (có cột Yêu cầu cấp phát) | `phieu-xuat-…xlsx` |
-| 4.1. Chuyển kho | Admin, Thủ kho | một dòng hàng của phiếu | `chuyen-kho-…xlsx` |
-| 5. Tồn kho | Admin, Thủ kho | một sản phẩm; cuối tệp ghi phạm vi kho/vị trí và tổng giá trị | `ton-kho-…xlsx` |
-| 5.3. Cần đặt hàng | Admin, Thủ kho | một sản phẩm cần đặt | `can-dat-hang-…xlsx` |
-| 9. Yêu cầu cấp phát | Mọi vai trò | một dòng vật tư của yêu cầu; Nhân viên chỉ nhận yêu cầu của mình; không có giá | `yeu-cau-cap-phat-…xlsx` |
+| Nhập kho | Admin, Thủ kho | một dòng hàng của phiếu | `phieu-nhap-…xlsx` |
+| Xuất kho | Admin, Thủ kho | một dòng hàng của phiếu (có cột Yêu cầu cấp phát) | `phieu-xuat-…xlsx` |
+| Chuyển kho | Admin, Thủ kho | một dòng hàng của phiếu | `chuyen-kho-…xlsx` |
+| Tồn kho | Admin, Thủ kho | một sản phẩm; cuối tệp ghi phạm vi kho/vị trí và tổng giá trị | `ton-kho-…xlsx` |
+| Cần đặt hàng | Admin, Thủ kho | một sản phẩm cần đặt | `can-dat-hang-…xlsx` |
+| Yêu cầu cấp phát | Mọi vai trò | một dòng vật tư của yêu cầu; Nhân viên chỉ nhận yêu cầu của mình; không có giá | `yeu-cau-cap-phat-…xlsx` |
 
 - Nút **Xuất Excel** dùng đúng bộ lọc đang xem và lấy **mọi trang**, không chỉ trang đang mở.
 - Số lượng và tiền là ô số trong Excel (cộng, lọc được); tệp không có công thức.

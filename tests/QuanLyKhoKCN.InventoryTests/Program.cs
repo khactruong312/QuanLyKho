@@ -1760,7 +1760,7 @@ try
     var sideDraft = await Move(s => s.SaveAsync(MoveDraft(ckFrom.Id, ckFrom.Id, (ckShelf.Id, ckShelf2.Id, 1)), default));
     Assert(sideDraft.Succeeded && !(await SetProductActive(ckItem.Id, false)).Succeeded, "Ngừng được sản phẩm còn phiếu chuyển nháp.");
     var sidebar = WebUtility.HtmlDecode((await w.PageAsync("/")).Html);
-    Assert(sidebar.Contains("4.1. Chuyển kho") && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains("4.1. Chuyển kho"), "Menu chuyển kho hiện sai vai trò.");
+    Assert(sidebar.Contains(">Chuyển kho</span>") && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains(">Chuyển kho</span>"), "Menu chuyển kho hiện sai vai trò.");
     Pass("Chuyển kho: danh sách lọc theo kho/trạng thái, bản in, nhật ký có liên kết; menu chỉ cho Admin/Thủ kho; phiếu nháp chặn ngừng sử dụng sản phẩm");
 
     // ----- Xuất Excel các danh sách và trang Cần đặt hàng. Dùng kho/sản phẩm riêng (mã DHX-) để không phụ thuộc các phần trên. -----
@@ -1832,7 +1832,7 @@ try
     Assert(new[] { "DHX-A", "DHX-B", "DHX-F", "DHX-H", "Chưa có giá", "Lập phiếu nhập", $"/Receipts/Create?productId={dhA.Id}", "/Reorders/Export?search=DHX-" }.All(dhPage.Contains)
         && !dhPage.Contains("DHX-C") && !dhPage.Contains("DHX-E") && (await a.GetAsync("/Reorders")).StatusCode == HttpStatusCode.OK
         && (await w.GetAsync($"/Receipts/Create?productId={dhA.Id}")).StatusCode == HttpStatusCode.OK, "Trang Cần đặt hàng sai hoặc thiếu nút.");
-    Assert(WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains("5.3. Cần đặt hàng") && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains("5.3. Cần đặt hàng"), "Menu Cần đặt hàng hiện sai vai trò.");
+    Assert(WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains(">Cần đặt hàng</span>") && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains(">Cần đặt hàng</span>"), "Menu Cần đặt hàng hiện sai vai trò.");
     var dhSheet = await Xlsx(await w.GetAsync("/Reorders/Export?search=DHX-"), "can-dat-hang");
     var sheetA = dhSheet.Single(row => row[0].Text == "DHX-A");
     Assert(dhSheet.Count == 8 && dhSheet.All(row => row.Count == 17) && dhSheet[1][0].Text == "DHX-B" && dhSheet[2][14].Text is null && dhSheet[2][16].Text is null
@@ -1999,8 +1999,8 @@ try
 
     var usageQuery = $"categoryId={thCategory.Id}";
     var usageHtml = WebUtility.HtmlDecode((await w.PageAsync("/Consumption?" + usageQuery)).Html);
-    Assert(usageHtml.Contains("Phân xưởng A") && usageHtml.Contains("Găng tay") && usageHtml.Contains("+10 (+16,7%)") && usageHtml.Contains($"/Consumption/Export?month={thisMonth:yyyy-MM}&categoryId={thCategory.Id}") && WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains("7.1. Tiêu hao theo bộ phận")
-        && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains("7.1. Tiêu hao theo bộ phận"), "Trang/menu tiêu hao sai.");
+    Assert(usageHtml.Contains("Phân xưởng A") && usageHtml.Contains("Găng tay") && usageHtml.Contains("+10 (+16,7%)") && usageHtml.Contains($"/Consumption/Export?month={thisMonth:yyyy-MM}&categoryId={thCategory.Id}") && WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains(">Tiêu hao theo bộ phận</span>")
+        && !WebUtility.HtmlDecode((await e.PageAsync("/")).Html).Contains(">Tiêu hao theo bộ phận</span>"), "Trang/menu tiêu hao sai.");
     foreach (var bad in new[] { "month=2026-13", "month=1999-01", "month=abc" }) Assert((await w.GetAsync("/Consumption?" + bad)).StatusCode == HttpStatusCode.BadRequest, "Nhận tháng không hợp lệ: " + bad);
     var usageSheet = await Xlsx(await w.GetAsync($"/Consumption/Export?{usageQuery}&month={thisMonth:yyyy-MM}"), $"tieu-hao-bo-phan-{thisMonth:yyyyMM}");
     var sumRows = usageSheet.SkipWhile(row => row[0].Text != "TỔNG THEO BỘ PHẬN").ToList();
@@ -2122,7 +2122,7 @@ try
     var closeAudit = await Query(db => db.NhatKyHoatDongs.AsNoTracking().Where(row => row.LoaiDoiTuong == MonthCloseService.AuditType && row.KhoaDoiTuong == lastKey).OrderBy(row => row.Id).ToListAsync());
     Assert(closeAudit.Select(row => row.LoaiThaoTac).SequenceEqual(["Chốt sổ tháng", "Mở lại sổ tháng"]) && closeAudit.All(row => row.NguoiThucHienId == admin.Id) && System.Text.Json.JsonDocument.Parse(closeAudit[1].DuLieuThayDoi!).RootElement.GetProperty("LyDo").GetString() == "Cần chốt lại",
         "Nhật ký chốt/mở lại sổ sai.");
-    Assert(WebUtility.HtmlDecode((await a.PageAsync("/")).Html).Contains("7.2. Chốt sổ tháng") && !WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains("7.2. Chốt sổ tháng"), "Menu chốt sổ sai vai trò.");
+    Assert(WebUtility.HtmlDecode((await a.PageAsync("/")).Html).Contains(">Chốt sổ tháng</span>") && !WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains(">Chốt sổ tháng</span>"), "Menu chốt sổ sai vai trò.");
     Pass("Chốt sổ tháng: mở lại cần lý do (≤ 500 ký tự), báo lỗi tại ô và giữ chữ đã gõ; chỉ Admin; nhật ký ghi chốt và mở lại; menu chỉ Admin thấy");
 
     // --- Trang tổng quan: việc cần làm, yêu cầu của nhân viên, nhãn dễ hiểu ---

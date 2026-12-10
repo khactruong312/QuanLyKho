@@ -1,6 +1,6 @@
 # Hướng dẫn nhật ký hoạt động
 
-Ngày cập nhật: **01/12/2026** (Asia/Saigon). Menu **10. Nhật ký hoạt động** — `/AuditLogs`.
+Ngày cập nhật: **01/12/2026** (Asia/Saigon). Menu **Nhật ký hoạt động** — `/AuditLogs`.
 
 Chỉ **Admin** được xem và xuất. Thủ kho vẫn xem được lịch sử trong từng phiếu và các hoạt động gần đây ở Tổng quan (không có hoạt động tài khoản). Trang này không có chức năng sửa hoặc xóa.
 

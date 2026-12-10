@@ -1,6 +1,6 @@
 # Hướng dẫn trang In & Quét Barcode/QR
 
-Ngày cập nhật: **06/12/2026** (Asia/Saigon). Menu **8. In & Quét Barcode/QR** — `/Barcodes`. Dành cho Admin và Thủ kho.
+Ngày cập nhật: **06/12/2026** (Asia/Saigon). Menu **In & Quét Barcode/QR** — `/Barcodes`. Dành cho Admin và Thủ kho.
 
 Trang **chỉ để xem**: không tự lưu phiếu và không thay đổi tồn. Trang có hai thẻ: **Quét mã** và **In tem hàng loạt**.
 
@@ -8,7 +8,7 @@ Trang **chỉ để xem**: không tự lưu phiếu và không thay đổi tồn
 
 Dùng khi cần biết nhanh một món hàng là gì, đang ở vị trí nào, rồi lập phiếu.
 
-1. Mở menu **8. In & Quét Barcode/QR**. Con trỏ đã nằm sẵn trong ô quét.
+1. Mở menu **In & Quét Barcode/QR**. Con trỏ đã nằm sẵn trong ô quét.
 2. Quét tem bằng đầu đọc mã. Khi không có máy quét, gõ barcode hoặc mã sản phẩm rồi nhấn Enter.
 3. Trang hiện:
    - mã, tên, danh mục, đơn vị tính và mã in trên tem;

@@ -17,7 +17,7 @@ Vì vậy chốt sổ dùng để **lưu bằng chứng** và **phát hiện s�
 
 ### Dùng trang
 
-Menu **7.2. Chốt sổ tháng** (đường dẫn `/MonthCloses`). Chỉ Quản trị viên thấy và mở được.
+Menu **Chốt sổ tháng** (đường dẫn `/MonthCloses`). Chỉ Quản trị viên thấy và mở được.
 
 1. Trang liệt kê 12 tháng gần nhất và mọi tháng đã chốt. Mỗi tháng có trạng thái **Đã chốt**, **Chưa chốt** hoặc **Đang diễn ra**. Chỉ tháng gần nhất chưa chốt có nút màu chính; tháng trước khi có biến động kho ghi "Chưa có biến động kho". Giá trị của tháng đã chốt lấy từ bản chốt; cột **Đối chiếu** so với số tính lại lúc mở trang.
 2. Bấm **Chốt sổ tháng MM/yyyy** ở tháng đã kết thúc rồi bấm **OK**. Web lưu số liệu từng sản phẩm ở từng kho: tồn đầu, nhập, xuất, điều chỉnh kiểm kê, chuyển kho, tồn cuối (số lượng và giá trị), cùng người chốt và thời điểm chốt.
@@ -44,7 +44,7 @@ Nếu đồng hồ máy chủ bị lùi về một tháng đã chốt, web từ 
 
 ### Nhật ký
 
-Mục **Chốt sổ tháng** trong **10. Nhật ký hoạt động** ghi hai thao tác: **Chốt sổ tháng** (số dòng, tổng nhập, tổng xuất, tồn cuối) và **Mở lại sổ tháng** (lý do, số liệu của bản chốt bị xóa, người chốt và lúc chốt cũ).
+Mục **Chốt sổ tháng** trong **Nhật ký hoạt động** ghi hai thao tác: **Chốt sổ tháng** (số dòng, tổng nhập, tổng xuất, tồn cuối) và **Mở lại sổ tháng** (lý do, số liệu của bản chốt bị xóa, người chốt và lúc chốt cũ).
 
 ### Database
 
@@ -63,7 +63,7 @@ Lệnh xóa dữ liệu thử cũng xóa bảng này ("Bản chốt sổ tháng"
 
 ## Bản in yêu cầu cấp phát
 
-Mở một yêu cầu ở **9. Yêu cầu cấp phát**, bấm **Bản in** (mở thẻ mới), rồi bấm **In phiếu**. Đường dẫn `/SupplyRequests/Print/{id}`.
+Mở một yêu cầu ở **Yêu cầu cấp phát**, bấm **Bản in** (mở thẻ mới), rồi bấm **In phiếu**. Đường dẫn `/SupplyRequests/Print/{id}`.
 
 - Ai xem được yêu cầu thì in được: Nhân viên chỉ in yêu cầu của mình; Thủ kho và Quản trị viên in mọi yêu cầu.
 - Bản in có mã yêu cầu, trạng thái, bộ phận, người đề nghị và lúc gửi, kho cấp, mục đích sử dụng, người duyệt; mỗi vật tư một dòng với số đề nghị, số duyệt, số đã xuất; danh sách phiếu xuất đã ghi nhận.

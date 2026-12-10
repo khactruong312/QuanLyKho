@@ -4,7 +4,7 @@ Ngày cập nhật: **01/12/2026** (Asia/Saigon). Dùng khi tạo hoặc sửa p
 
 Quét mã chỉ **chọn sản phẩm và số lượng trên màn hình**. Thao tác này không tự lưu hoặc xác nhận phiếu và không thay đổi tồn.
 
-Muốn tra nhanh một mã (tồn ở từng vị trí) hoặc in tem cho nhiều sản phẩm, dùng menu **8. In & Quét Barcode/QR** ([hướng dẫn](IN_VA_QUET_MA.md)).
+Muốn tra nhanh một mã (tồn ở từng vị trí) hoặc in tem cho nhiều sản phẩm, dùng menu **In & Quét Barcode/QR** ([hướng dẫn](IN_VA_QUET_MA.md)).
 
 ## Chuẩn bị
 
