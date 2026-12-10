@@ -6,10 +6,10 @@ Hệ thống quản lý kho vật tư – sản phẩm khu công nghiệp, phát
 
 ## Môi trường
 
-- .NET SDK 10; máy đã kiểm tra có SDK `10.0.403`, runtime `10.0.15`.
+- .NET SDK 10; máy đã kiểm tra có SDK `10.0.403`, runtime `10.0.15`. Máy chạy web cần **runtime ASP.NET Core `10.0.16` trở lên** (bản vá lỗi bảo mật CVE-2026-136581, phát hành 08/12/2026): cài .NET SDK `10.0.405` hoặc ASP.NET Core Runtime `10.0.16`; web tự dùng bản vá mới nhất đã cài khi khởi động lại.
 - SQL Server Express; instance cục bộ đã kiểm tra: `.\SQLEXPRESS` (SQL Server 2022).
-- Ba package trực tiếp cùng phiên bản `10.0.15`: `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.EntityFrameworkCore.Design`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore`.
-- EF CLI `10.0.15` được khai báo trong `.config/dotnet-tools.json`, không phụ thuộc bản công cụ global.
+- Ba package trực tiếp cùng phiên bản `10.0.16` (nâng từ `10.0.15` ngày 10/12/2026 để vá CVE-2026-136581): `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.EntityFrameworkCore.Design`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore`.
+- EF CLI `10.0.16` được khai báo trong `.config/dotnet-tools.json`, không phụ thuộc bản công cụ global.
 - Bootstrap `5.3.3`, jQuery `3.7.1` và thư viện validation có sẵn trong `wwwroot/lib`.
 
 ## Khôi phục và build
