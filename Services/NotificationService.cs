@@ -37,6 +37,19 @@ public sealed class NotificationService(ApplicationDbContext db, CatalogOperatio
         return page;
     }
 
+    /// <summary>Việc đang chờ cho trang Tổng quan: như chuông, cộng phiếu nhập/xuất nháp chưa xác nhận (Admin, Thủ kho). Không đánh dấu đã xem.</summary>
+    public async Task<IReadOnlyList<NotificationTask>> WorkAsync(CancellationToken ct)
+    {
+        var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+        var tasks = (await TasksAsync(actor, reorder: false, ct)).ToList();
+        if (actor.Role is (AppRoles.Admin or AppRoles.ThuKho))
+        {
+            tasks.Add(new(NotificationTaskKind.ConfirmReceipts, await db.PhieuNhaps.CountAsync(row => row.TrangThai == TrangThaiChungTu.Nhap, ct), false));
+            tasks.Add(new(NotificationTaskKind.ConfirmIssues, await db.PhieuXuats.CountAsync(row => row.TrangThai == TrangThaiChungTu.Nhap, ct), false));
+        }
+        return tasks.Where(task => task.Count > 0).ToList();
+    }
+
     private Task<DateTimeOffset?> SeenAsync(string userId, CancellationToken ct)
         => db.Users.AsNoTracking().Where(user => user.Id == userId).Select(user => user.ThongBaoDaXemLuc).SingleAsync(ct);
 

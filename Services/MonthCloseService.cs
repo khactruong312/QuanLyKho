@@ -97,9 +97,6 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
         return close.Id;
     }, ct);
 
-    /// <summary>Múi giờ Windows của Việt Nam (UTC+7, không đổi giờ mùa hè), dùng cho AT TIME ZONE của SQL Server.</summary>
-    private const string VietnamTimeZone = "SE Asia Standard Time";
-
     private DateOnly ThisMonth() => MonthOf(clock.GetUtcNow());
 
     private static DateOnly MonthOf(DateTimeOffset at)
@@ -130,7 +127,7 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
         if (result.Count == 0) return result;
         var end = CatalogOperations.VietnamStart(result.Keys.Max().AddMonths(1));
         var buckets = await db.LichSuKhos.AsNoTracking().Where(row => row.NgayTao < end)
-            .Select(row => new { row.SanPhamId, row.ViTriKho.KhoId, Local = EF.Functions.AtTimeZone(row.NgayTao, VietnamTimeZone), row.LoaiBienDong, row.SoLuongBienDong, row.GiaTriBienDong })
+            .Select(row => new { row.SanPhamId, row.ViTriKho.KhoId, Local = EF.Functions.AtTimeZone(row.NgayTao, CatalogOperations.VietnamTimeZone), row.LoaiBienDong, row.SoLuongBienDong, row.GiaTriBienDong })
             .GroupBy(row => new { row.SanPhamId, row.KhoId, row.Local.Year, row.Local.Month }).Select(group => new
             {
                 group.Key.SanPhamId, group.Key.KhoId, group.Key.Year, group.Key.Month,

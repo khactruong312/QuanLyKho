@@ -2125,6 +2125,33 @@ try
     Assert(WebUtility.HtmlDecode((await a.PageAsync("/")).Html).Contains("7.2. Chốt sổ tháng") && !WebUtility.HtmlDecode((await w.PageAsync("/")).Html).Contains("7.2. Chốt sổ tháng"), "Menu chốt sổ sai vai trò.");
     Pass("Chốt sổ tháng: mở lại cần lý do (≤ 500 ký tự), báo lỗi tại ô và giữ chữ đã gõ; chỉ Admin; nhật ký ghi chốt và mở lại; menu chỉ Admin thấy");
 
+    // --- Trang tổng quan: việc cần làm, yêu cầu của nhân viên, nhãn dễ hiểu ---
+    var homeRequest = await CreateRequest(employee.Id, AppRoles.NhanVien, (supplies[0].Id, 1));
+    var homeCode = await Query(db => db.YeuCauCapPhats.Where(row => row.Id == homeRequest).Select(row => row.MaYeuCau).SingleAsync());
+    var dashboardAdmin = (await a.PageAsync("/")).Html;
+    var dashboardAdminText = WebUtility.HtmlDecode(dashboardAdmin);
+    var waitingCount = await Query(db => db.YeuCauCapPhats.CountAsync(row => row.TrangThai == TrangThaiYeuCau.ChoDuyet));
+    Assert(dashboardAdminText.Contains("Việc cần làm") && dashboardAdminText.Contains($"{waitingCount} yêu cầu cấp phát chờ bạn duyệt") && dashboardAdminText.Contains($"/SupplyRequests?status={(int)TrangThaiYeuCau.ChoDuyet}"),
+        "Tổng quan của Admin thiếu việc chờ duyệt hoặc liên kết lọc.");
+    var draftReceipts = await Query(db => db.PhieuNhaps.CountAsync(row => row.TrangThai == TrangThaiChungTu.Nhap));
+    Assert(draftReceipts == 0 ? !dashboardAdminText.Contains("phiếu nhập nháp chưa xác nhận") : dashboardAdminText.Contains($"{draftReceipts} phiếu nhập nháp chưa xác nhận") && dashboardAdminText.Contains("/Receipts?status=0"),
+        "Việc cần làm đếm sai phiếu nhập nháp.");
+    Assert(dashboardAdminText.Contains($"/SupplyRequests/Details/{homeRequest}"), "Nhật ký trên tổng quan không dẫn tới yêu cầu vừa tạo.");
+    foreach (var label in new[] { "Tải 6 chỉ số (.csv)", "Dưới mức tối thiểu", "Số liệu lúc" })
+        Assert(dashboardAdminText.Contains(label), "Tổng quan thiếu nhãn: " + label);
+    foreach (var label in new[] { "Min-Stock", "Dashboard Tổng quan", "Trung bình Nhập - Xuất", "Xuất Excel (.csv)" })
+        Assert(!dashboardAdminText.Contains(label), "Tổng quan còn nhãn cũ: " + label);
+    Assert(Regex.Matches(dashboardAdmin, "class=\"ov-order\"").Count == Regex.Matches(dashboardAdminText, @"/Receipts/Create\?productId=\d+").Count,
+        "Nút Nhập hàng trên tổng quan không chọn sẵn sản phẩm.");
+    var dashboardStaff = WebUtility.HtmlDecode((await e.PageAsync("/")).Html);
+    Assert(dashboardStaff.Contains("Yêu cầu cấp phát của bạn") && dashboardStaff.Contains("/SupplyRequests/Create") && dashboardStaff.Contains($"/SupplyRequests/Details/{homeRequest}")
+        && dashboardStaff.Contains($"title=\"{homeCode}\"") && dashboardStaff.Contains("Chờ duyệt") && !dashboardStaff.Contains("Việc cần làm"),
+        "Tổng quan của Nhân viên thiếu yêu cầu của mình hoặc lộ việc của thủ kho.");
+    var dashboardOther = WebUtility.HtmlDecode((await e2.PageAsync("/")).Html);
+    Assert(!dashboardOther.Contains($"/SupplyRequests/Details/{homeRequest}"), "Nhân viên thấy yêu cầu của người khác trên tổng quan.");
+    Assert(Redirect(await e.PostAsync($"/SupplyRequests/Cancel/{homeRequest}", new() { ["rowVersion"] = await RequestVersion(homeRequest) }, formPath: $"/SupplyRequests/Details/{homeRequest}")), "Không hủy được yêu cầu thử của trang tổng quan.");
+    Pass("Tổng quan: việc cần làm dẫn tới danh sách đã lọc; nhân viên thấy yêu cầu của mình; nhật ký có liên kết; nhãn tiếng Việt dễ hiểu");
+
     await Db(async db =>
     {
         foreach (var stock in await db.TonKhos.AsNoTracking().ToListAsync())

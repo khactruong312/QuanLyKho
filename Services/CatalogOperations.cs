@@ -130,6 +130,9 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
             .GroupBy(row => row.SanPhamId).Select(group => new { group.Key, Quantity = group.Sum(row => row.SoLuong) })
             .ToDictionaryAsync(row => row.Key, row => row.Quantity, cancellationToken);
 
+    /// <summary>Múi giờ Windows của Việt Nam (UTC+7, không đổi giờ mùa hè), dùng cho AT TIME ZONE của SQL Server khi gộp theo tháng.</summary>
+    public const string VietnamTimeZone = "SE Asia Standard Time";
+
     public static DateTimeOffset VietnamStart(DateOnly day)
         => day == DateOnly.MinValue ? DateTimeOffset.MinValue : new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7));
 

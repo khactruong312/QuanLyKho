@@ -453,8 +453,12 @@ try
             var time = DateTimeOffset.Parse(at, System.Globalization.CultureInfo.InvariantCulture);
             var receipt = new PhieuNhap { MaPhieuNhap = "PN-" + at[..16], KhoId = kho, NhaCungCapId = supplier, NguoiTaoId = admin.Id, NgayTao = time,
                 NguoiXacNhanId = admin.Id, NgayXacNhan = time, TrangThai = TrangThaiChungTu.DaXacNhan };
-            receipt.ChiTiets.Add(new ChiTietPhieuNhap { KhoId = kho, SanPhamId = product.Id, ViTriKhoId = location, SoLuong = 1m, DonGia = price });
+            var line = new ChiTietPhieuNhap { KhoId = kho, SanPhamId = product.Id, ViTriKhoId = location, SoLuong = 1m, DonGia = price };
+            receipt.ChiTiets.Add(line);
             db.PhieuNhaps.Add(receipt);
+            // Giá trị trên tổng quan lấy từ lịch sử kho, như báo cáo nhập–xuất–tồn.
+            db.LichSuKhos.Add(new LichSuKho { SanPhamId = product.Id, ViTriKhoId = location, LoaiBienDong = LoaiBienDongKho.NhapKho, ChiTietPhieuNhap = line,
+                SoLuongTruoc = 0m, SoLuongBienDong = 1m, SoLuongSau = 1m, GiaTriTonTruoc = 0m, GiaTriTonSau = price, LyDo = "Kiểm thử tổng quan", NguoiThucHienId = admin.Id, NgayTao = time });
         }
         await db.SaveChangesAsync();
     });
@@ -463,6 +467,19 @@ try
     Assert(Month(april, "T3/2031") == 11m && Month(april, "T4/2031") == 100m, "Biểu đồ bỏ sót hoặc tính sai phiếu cuối tháng 3.");
     Assert(Month(november, "T10/2031") == 1000m && Month(november, "T11/2031") == 10000m && november.MonthlyTurnovers.Count == 6, "Biểu đồ bỏ sót hoặc tính sai phiếu ngày 31/10.");
     Assert(november.StockedProductCount == 1, "Số mã hàng còn tồn không đúng.");
+    await Db(async db =>
+    {
+        // Hủy phiếu 31/03 vào tháng 5: tháng 3 giữ nguyên, tháng 5 bị trừ, giống báo cáo nhập–xuất–tồn.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var march = await db.ChiTietPhieuNhaps.SingleAsync(row => row.PhieuNhap.MaPhieuNhap == "PN-2031-03-31T23:30");
+        db.LichSuKhos.Add(new LichSuKho { SanPhamId = product.Id, ViTriKhoId = location, LoaiBienDong = LoaiBienDongKho.HuyNhapKho, ChiTietPhieuNhapId = march.Id,
+            SoLuongTruoc = 1m, SoLuongBienDong = -1m, SoLuongSau = 0m, GiaTriTonTruoc = 10m, GiaTriTonSau = 0m, LyDo = "Kiểm thử hủy", NguoiThucHienId = admin.Id,
+            NgayTao = DateTimeOffset.Parse("2031-05-02T09:00:00+07:00", System.Globalization.CultureInfo.InvariantCulture) });
+        await db.SaveChangesAsync();
+        var may = await DashboardWith(db, admin.Id, "Admin", "2031-05-10T08:00:00+07:00");
+        Assert(Month(may, "T3/2031") == 11m && Month(may, "T5/2031") == -10m, "Hủy phiếu phải trừ ở tháng hủy, không sửa tháng cũ.");
+        await transaction.RollbackAsync();
+    });
     Pass("Biểu đồ tính đủ phiếu cuối tháng theo giờ Việt Nam; tổng quan đếm đúng số mã hàng còn tồn");
 
     using (var again = new HttpSession(server.Address))

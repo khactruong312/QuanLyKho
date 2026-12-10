@@ -4,14 +4,6 @@
     ViewData["Title"] = "Thông báo";
     var vi = CultureInfo.GetCultureInfo("vi-VN");
     string When(DateTimeOffset at) => at.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", vi);
-    (string Icon, string Text, string Controller, int? Status) TaskView(NotificationTask task) => task.Kind switch
-    {
-        NotificationTaskKind.ApproveRequests => ("pending_actions", $"{task.Count} yêu cầu cấp phát chờ bạn duyệt", "SupplyRequests", (int)TrangThaiYeuCau.ChoDuyet),
-        NotificationTaskKind.ApproveCounts => ("fact_check", $"{task.Count} phiếu kiểm kê chờ bạn duyệt", "StockCounts", (int)TrangThaiKiemKe.ChoDuyet),
-        NotificationTaskKind.IssueRequests => ("assignment_turned_in", $"{task.Count} yêu cầu đã duyệt, chờ xuất hàng", "SupplyRequests", (int)TrangThaiYeuCau.DaDuyet),
-        NotificationTaskKind.FinishRequests => ("forklift", $"{task.Count} yêu cầu mới xuất một phần, còn phải cấp tiếp", "SupplyRequests", (int)TrangThaiYeuCau.DangCapPhat),
-        _ => ("shopping_cart", $"{task.Count} sản phẩm sắp hết, cần đặt hàng", "Reorders", null)
-    };
     (string Icon, string Tone, string Text) EventView(NotificationEvent item) => item.Kind switch
     {
         NotificationEventKind.Approved => ("check_circle", "done", item.Partial ? $"Yêu cầu {item.RequestCode} đã được duyệt, nhưng ít hơn số bạn đề nghị." : $"Yêu cầu {item.RequestCode} đã được duyệt. Thủ kho sẽ xuất hàng."),
@@ -36,7 +28,7 @@
         <ul class="notice-list">
         @foreach (var task in Model.Tasks)
         {
-            var view = TaskView(task);
+            var view = NotificationTaskText.View(task);
             <li><a class="notice-item notice-task" asp-controller="@view.Controller" asp-action="Index" asp-route-status="@view.Status"><span class="material-symbols-outlined notice-icon" aria-hidden="true">@view.Icon</span><span class="notice-text">@view.Text</span>@if (!task.Counted) {<span class="notice-tag">Để biết</span>}<span class="material-symbols-outlined notice-go" aria-hidden="true">chevron_right</span></a></li>
         }
         </ul>

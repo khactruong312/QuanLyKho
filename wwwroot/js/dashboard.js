@@ -25,11 +25,7 @@
                 labels: JSON.parse(canvas.dataset.labels),
                 datasets: [
                     bar("Giá trị Nhập", canvas.dataset.imports, "#1e3a8a"),
-                    bar("Giá trị Xuất", canvas.dataset.exports, "#d97706"),
-                    {
-                        type: "line", label: "Trung bình Nhập - Xuất", data: JSON.parse(canvas.dataset.averages),
-                        borderColor: "#0051d5", borderWidth: 2, pointBackgroundColor: "#0051d5", pointRadius: 4, tension: 0.3, order: 1
-                    }
+                    bar("Giá trị Xuất", canvas.dataset.exports, "#d97706")
                 ]
             },
             options: {
