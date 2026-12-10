@@ -96,11 +96,13 @@ public sealed class MasterCatalogService(ApplicationDbContext db, CatalogOperati
             CatalogKind.Warehouses => await db.ViTriKhos.AnyAsync(row => row.KhoId == id && row.DangHoatDong, ct)
                 || await db.PhieuNhaps.AnyAsync(row => row.KhoId == id && row.TrangThai == TrangThaiChungTu.Nhap, ct)
                 || await db.PhieuXuats.AnyAsync(row => row.KhoId == id && row.TrangThai == TrangThaiChungTu.Nhap, ct)
+                || await db.PhieuChuyenKhos.AnyAsync(row => (row.KhoDiId == id || row.KhoDenId == id) && row.TrangThai == TrangThaiChungTu.Nhap, ct)
                 || await db.KiemKes.AnyAsync(row => row.KhoId == id && row.TrangThai != TrangThaiKiemKe.DaDuyet && row.TrangThai != TrangThaiKiemKe.DaHuy, ct)
                 || await db.YeuCauCapPhats.AnyAsync(row => row.KhoId == id && (row.TrangThai == TrangThaiYeuCau.ChoDuyet || row.TrangThai == TrangThaiYeuCau.DaDuyet || row.TrangThai == TrangThaiYeuCau.DangCapPhat), ct),
             CatalogKind.Locations => await db.TonKhos.AnyAsync(row => row.ViTriKhoId == id && row.SoLuong != 0, ct)
                 || await db.ChiTietPhieuNhaps.AnyAsync(row => row.ViTriKhoId == id && row.PhieuNhap.TrangThai == TrangThaiChungTu.Nhap, ct)
                 || await db.ChiTietPhieuXuats.AnyAsync(row => row.ViTriKhoId == id && row.PhieuXuat.TrangThai == TrangThaiChungTu.Nhap, ct)
+                || await db.ChiTietPhieuChuyens.AnyAsync(row => (row.ViTriDiId == id || row.ViTriDenId == id) && row.PhieuChuyenKho.TrangThai == TrangThaiChungTu.Nhap, ct)
                 || await db.ChiTietKiemKes.AnyAsync(row => row.ViTriKhoId == id && row.KiemKe.TrangThai != TrangThaiKiemKe.DaDuyet && row.KiemKe.TrangThai != TrangThaiKiemKe.DaHuy, ct),
             CatalogKind.Departments => await db.Users.AnyAsync(row => row.BoPhanId == id && row.DangHoatDong, ct)
                 || await db.YeuCauCapPhats.AnyAsync(row => row.BoPhanId == id && (row.TrangThai == TrangThaiYeuCau.ChoDuyet || row.TrangThai == TrangThaiYeuCau.DaDuyet || row.TrangThai == TrangThaiYeuCau.DangCapPhat), ct)

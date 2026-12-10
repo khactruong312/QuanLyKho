@@ -13,17 +13,22 @@ internal static class RequestAndCountConfiguration
         request.HasAlternateKey(e => new { e.Id, e.KhoId, e.BoPhanId });
         User(request, nameof(YeuCauCapPhat.NguoiYeuCauId));
         User(request, nameof(YeuCauCapPhat.NguoiDuyetId));
+        User(request, nameof(YeuCauCapPhat.NguoiDongId));
         request.Property(e => e.LyDoSuDung).HasMaxLength(2000).IsRequired();
         request.Property(e => e.LyDoTuChoi).HasMaxLength(1000);
+        request.Property(e => e.LyDoDong).HasMaxLength(1000);
         request.Property(e => e.NgayDuyet).HasPrecision(3);
+        request.Property(e => e.NgayDong).HasPrecision(3);
         request.HasIndex(e => new { e.TrangThai, e.NgayTao });
         request.HasIndex(e => new { e.NguoiYeuCauId, e.NgayTao });
         request.HasOne(e => e.Kho).WithMany().HasForeignKey(e => e.KhoId).OnDelete(DeleteBehavior.NoAction);
         request.HasOne(e => e.BoPhan).WithMany().HasForeignKey(e => e.BoPhanId).OnDelete(DeleteBehavior.NoAction);
-        Check(request, "TrangThai", "[TrangThai] IN (0, 1, 2, 3, 4, 5)");
+        Check(request, "TrangThai", "[TrangThai] IN (0, 1, 2, 3, 4, 5, 6)");
         Check(request, "LyDo", "LEN(LTRIM(RTRIM([LyDoSuDung]))) > 0");
-        Check(request, "Duyet", "([TrangThai] IN (0, 5) AND [NguoiDuyetId] IS NULL AND [NgayDuyet] IS NULL) OR ([TrangThai] IN (1, 2, 3, 4) AND [NguoiDuyetId] IS NOT NULL AND [NgayDuyet] IS NOT NULL AND [NgayDuyet] >= [NgayTao])");
+        Check(request, "Duyet", "([TrangThai] IN (0, 5) AND [NguoiDuyetId] IS NULL AND [NgayDuyet] IS NULL) OR ([TrangThai] IN (1, 2, 3, 4, 6) AND [NguoiDuyetId] IS NOT NULL AND [NgayDuyet] IS NOT NULL AND [NgayDuyet] >= [NgayTao])");
         Check(request, "TuChoi", "[TrangThai] <> 2 OR ([LyDoTuChoi] IS NOT NULL AND LEN(LTRIM(RTRIM([LyDoTuChoi]))) > 0)");
+        // Chỉ yêu cầu đã đóng mới có người, thời điểm và lý do đóng; đóng sau khi duyệt.
+        Check(request, "Dong", "([TrangThai] = 6 AND [NguoiDongId] IS NOT NULL AND [NgayDong] IS NOT NULL AND [NgayDong] >= [NgayDuyet] AND [LyDoDong] IS NOT NULL AND LEN(LTRIM(RTRIM([LyDoDong]))) > 0) OR ([TrangThai] <> 6 AND [NguoiDongId] IS NULL AND [NgayDong] IS NULL AND [LyDoDong] IS NULL)");
 
         var requestLine = Entity<ChiTietYeuCau>(model, "ChiTietYeuCau");
         requestLine.Property(e => e.SoLuongDeNghi).HasPrecision(18, 3);

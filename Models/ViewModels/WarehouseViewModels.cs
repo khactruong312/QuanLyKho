@@ -13,7 +13,10 @@ public static class WarehouseLabels
     public static string Name(WarehouseDocumentKind kind) => kind == WarehouseDocumentKind.Receipt ? "Nhập kho" : "Xuất kho";
     public static string Controller(WarehouseDocumentKind kind) => kind == WarehouseDocumentKind.Receipt ? "Receipts" : "Issues";
     public static string Status(TrangThaiChungTu status) => status switch
-    { TrangThaiChungTu.Nhap => "Nháp", TrangThaiChungTu.DaXacNhan => "Đã xác nhận", TrangThaiChungTu.DaHuy => "Đã hủy", _ => "Không hợp lệ" };
+    { TrangThaiChungTu.Nhap => "Nháp", TrangThaiChungTu.DaXacNhan => "Đã xác nhận", TrangThaiChungTu.DaHuy => "Đã hủy",
+      TrangThaiChungTu.DaHuySauXacNhan => "Đã hủy sau xác nhận", _ => "Không hợp lệ" };
+    /// <summary>Phiếu đã ghi vào tồn kho ít nhất một lần (có giá xuất, có lịch sử).</summary>
+    public static bool Posted(TrangThaiChungTu status) => status is TrangThaiChungTu.DaXacNhan or TrangThaiChungTu.DaHuySauXacNhan;
 }
 public sealed class WarehouseLineInput
 {
@@ -41,11 +44,19 @@ public sealed class WarehouseDocumentEdit
     public List<WarehouseLineInput> Lines { get; set; } = [];
     [BindNever, ValidateNever] public WarehouseDocumentKind Kind { get; set; }
     [BindNever, ValidateNever] public string? Code { get; set; }
+    /// <summary>Mã phiếu cũ khi tạo lại phiếu từ phiếu đã hủy; chỉ để hiện thông báo.</summary>
+    [BindNever, ValidateNever] public string? CopiedFrom { get; set; }
+    /// <summary>Yêu cầu nguồn của phiếu xuất. Lấy từ đường dẫn hoặc database, không lấy từ dữ liệu form.</summary>
+    [BindNever, ValidateNever] public int? RequestId { get; set; }
+    [BindNever, ValidateNever] public string? RequestCode { get; set; }
+    [BindNever, ValidateNever] public IReadOnlyList<SupplyRequestLine> RequestLines { get; set; } = [];
     [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Warehouses { get; set; } = [];
     [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Partners { get; set; } = [];
     [BindNever, ValidateNever] public IReadOnlyList<ChoiceItem> Products { get; set; } = [];
     [BindNever, ValidateNever] public IReadOnlyList<WarehouseLocationChoice> Locations { get; set; } = [];
 }
+/// <summary>Kết quả tra mã quét. Chỉ để chọn sản phẩm trên form; không ghi dữ liệu.</summary>
+public sealed record DocumentScanResult(bool Ok, int ProductId, string Name, string Message);
 public sealed class WarehouseDocumentRow
 {
     public int Id { get; init; }
@@ -82,6 +93,13 @@ public sealed class WarehouseDocumentDetails
     public IReadOnlyList<WarehouseDocumentLine> Lines { get; init; } = [];
     public IReadOnlyList<WarehouseDocumentEvent> Events { get; init; } = [];
     public bool CanEdit { get; init; }
+    public bool CanCancelConfirmed { get; init; }
+    public bool CanCopy { get; init; }
+    public string? CancelledBy { get; init; }
+    public DateTimeOffset? CancelledAt { get; init; }
+    public string? CancelReason { get; init; }
+    public int? RequestId { get; init; }
+    public string? RequestCode { get; init; }
 }
 public sealed class StockRow
 {
@@ -112,3 +130,8 @@ public sealed class StockDetails
     public StockRow Product { get; init; } = new();
     public IReadOnlyList<StockPositionRow> Positions { get; init; } = [];
 }
+/// <summary>Một dòng hàng khi xuất Excel danh sách phiếu nhập/xuất (mỗi dòng hàng một dòng Excel).</summary>
+public sealed record WarehouseExportLine(string Code, DateTimeOffset CreatedAt, DateTimeOffset? ConfirmedAt, string Warehouse, string Partner, string? Request,
+    TrangThaiChungTu Status, string ProductCode, string ProductName, string Unit, string Location, decimal Quantity, decimal Price, decimal Total);
+/// <summary>Tồn kho để xuất Excel; Rows null khi vượt giới hạn số dòng.</summary>
+public sealed record StockExport(IReadOnlyList<StockRow>? Rows, string? Warehouse, string? Location);

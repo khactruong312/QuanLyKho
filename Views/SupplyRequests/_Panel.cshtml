@@ -1,0 +1,138 @@
+@model SupplyRequestDetails
+@using QuanLyKhoKCN.Models.Entities
+@{
+    var header = Model.Header;
+    var status = header.Status;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var decided = status is TrangThaiYeuCau.DaDuyet or TrangThaiYeuCau.DangCapPhat or TrangThaiYeuCau.HoanThanh or TrangThaiYeuCau.DaDong;
+    var open = status is TrangThaiYeuCau.DaDuyet or TrangThaiYeuCau.DangCapPhat;
+    var closed = status == TrangThaiYeuCau.DaDong;
+    string Number(decimal value) => value.ToString("#,##0.###", vi);
+    string Time(DateTimeOffset? value) => value?.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "";
+    // Giữ lại số người duyệt vừa nhập nếu máy chủ báo lỗi.
+    string ApprovalValue(int index, SupplyRequestLine line)
+        => ViewContext.ModelState.TryGetValue($"Lines[{index}].Quantity", out var entry) && entry.AttemptedValue is { } attempted
+            ? attempted : line.Requested.ToString("0.###", vi);
+    var steps = new List<(string Title, string Note, string State, string Icon)>
+    {
+        ("1. Gửi yêu cầu", $"{header.Requester} · {Time(header.CreatedAt)}", "done", "check"),
+        status switch
+        {
+            TrangThaiYeuCau.ChoDuyet => ("2. Quản trị viên duyệt", "Đang chờ duyệt", "current", "pending_actions"),
+            TrangThaiYeuCau.TuChoi => ("2. Từ chối", $"{Model.Approver} · {Time(Model.ApprovedAt)}", "stopped", "close"),
+            TrangThaiYeuCau.DaHuy => ("2. Đã hủy", "Người yêu cầu đã hủy trước khi duyệt", "stopped", "close"),
+            _ => ("2. Quản trị viên duyệt", $"{Model.Approver} · {Time(Model.ApprovedAt)}", "done", "check")
+        }
+    };
+    if (status is not (TrangThaiYeuCau.TuChoi or TrangThaiYeuCau.DaHuy))
+    {
+        steps.Add(status switch
+        {
+            TrangThaiYeuCau.DaDuyet => ("3. Thủ kho xuất hàng", "Chờ xuất kho", "current", "warehouse"),
+            TrangThaiYeuCau.DangCapPhat => ("3. Thủ kho xuất hàng", "Đã xuất một phần", "current", "warehouse"),
+            TrangThaiYeuCau.HoanThanh => ("3. Thủ kho xuất hàng", "Đã xuất đủ", "done", "check"),
+            TrangThaiYeuCau.DaDong when Model.Lines.Any(line => line.Issued > 0) => ("3. Thủ kho xuất hàng", "Đã xuất một phần", "done", "check"),
+            TrangThaiYeuCau.DaDong => ("3. Thủ kho xuất hàng", "Chưa xuất lần nào", "waiting", "warehouse"),
+            _ => ("3. Thủ kho xuất hàng", "Chưa đến bước này", "waiting", "warehouse")
+        });
+        steps.Add(status switch
+        {
+            TrangThaiYeuCau.HoanThanh => ("4. Hoàn thành", "Đã cấp đủ số được duyệt", "done", "check"),
+            TrangThaiYeuCau.DaDong => ("4. Đã đóng, không cấp tiếp", $"{Model.Closer} · {Time(Model.ClosedAt)}", "stopped", "block"),
+            _ => ("4. Hoàn thành", "Chưa đến bước này", "waiting", "task_alt")
+        });
+    }
+}
+<section class="surface-card supply-panel" aria-label="Chi tiết yêu cầu">
+    <div class="supply-panel-head"><div><strong class="supply-code" title="@header.Code">@SupplyLabels.ShortCode(header.Code)</strong><span>@header.Warehouse · @header.Department</span></div><span class="supply-badge supply-@SupplyLabels.Css(status)">@SupplyLabels.Status(status)</span></div>
+    <div class="supply-section"><h3>Mục đích sử dụng</h3><p class="document-notes mb-0">@header.Reason</p></div>
+    @if (Model.RejectReason is not null) { <div class="supply-section supply-reject"><h3>Lý do từ chối</h3><p class="document-notes mb-0">@Model.RejectReason</p></div> }
+    @if (Model.CloseReason is not null) { <div class="supply-section supply-closed-reason"><h3>Lý do đóng yêu cầu</h3><p class="document-notes mb-0">@Model.CloseReason</p></div> }
+
+    <div class="supply-section"><h3>Tiến trình xử lý</h3><ol class="supply-steps">
+    @foreach (var step in steps) { <li class="supply-step-@step.State"><span class="supply-step-icon material-symbols-outlined" aria-hidden="true">@step.Icon</span><span><strong>@step.Title</strong><small>@step.Note</small></span></li> }
+    </ol></div>
+
+    <div class="supply-section"><h3>Vật tư yêu cầu (@Model.Lines.Count mục)</h3>
+    @if (Model.CanApprove)
+    {
+        <form asp-action="Approve" asp-route-id="@header.Id" method="post" id="supply-approve-form" data-confirm="Duyệt yêu cầu với số lượng đã nhập? Sau khi duyệt không sửa được.">
+            <input type="hidden" name="RowVersion" value="@Model.RowVersion" />
+        </form>
+    }
+    <ul class="supply-items">
+    @for (var i = 0; i < Model.Lines.Count; i++)
+    {
+        var line = Model.Lines[i];
+        var needed = open ? line.Approved - line.Issued : status == TrangThaiYeuCau.ChoDuyet ? line.Requested : 0m;
+        <li>
+            <div class="supply-item-head"><div><span class="supply-item-code">@line.Code</span><strong>@line.Name</strong></div>
+            @if (line.Stock is { } stock && needed > 0) { <span class="supply-stock @(stock >= needed ? "supply-stock-ok" : "supply-stock-low")">@(stock >= needed ? "Đủ hàng" : stock > 0 ? "Thiếu hàng" : "Hết hàng")</span> }</div>
+            <dl class="supply-numbers">
+                <div><dt>Đề nghị</dt><dd>@Number(line.Requested) @line.Unit</dd></div>
+                @if (decided) { <div><dt>Đã duyệt</dt><dd>@Number(line.Approved)</dd></div><div><dt>Đã cấp</dt><dd>@Number(line.Issued)</dd></div> }
+                @if (closed) { <div><dt>Không cấp</dt><dd>@Number(line.Approved - line.Issued)</dd></div> }
+                else if (decided) { <div><dt>Phiếu nháp</dt><dd>@Number(line.Draft)</dd></div> }
+                @if (line.Stock.HasValue) { <div><dt>Tồn tại kho</dt><dd>@Number(line.Stock.Value)</dd></div> }
+            </dl>
+            @if (Model.CanApprove)
+            {
+                <input type="hidden" form="supply-approve-form" name="Lines[@i].LineId" value="@line.Id" />
+                <div class="supply-approve-input"><label for="approve-@line.Id">Số lượng duyệt</label><input id="approve-@line.Id" form="supply-approve-form" name="Lines[@i].Quantity" value="@ApprovalValue(i, line)" type="text" inputmode="decimal" data-scale="3" class="form-control decimal-input" required /></div>
+            }
+        </li>
+    }
+    </ul></div>
+
+    @if (Model.Issues.Count > 0)
+    {
+        <div class="supply-section"><h3>Phiếu xuất liên quan</h3><ul class="supply-issues">
+        @foreach (var issue in Model.Issues)
+        {
+            <li>@if (Model.CanOpenIssues) { <a class="supply-code" asp-controller="Issues" asp-action="Details" asp-route-id="@issue.Id" title="@issue.Code">@SupplyLabels.ShortCode(issue.Code)</a> } else { <span class="supply-code" title="@issue.Code">@SupplyLabels.ShortCode(issue.Code)</span> }
+            <span>@WarehouseLabels.Status(issue.Status) · @Time(issue.ConfirmedAt ?? issue.CreatedAt)</span></li>
+        }
+        </ul></div>
+    }
+
+    @if (Model.OwnPendingForAdmin) { <p class="supply-hint">Bạn tạo yêu cầu này nên không thể tự duyệt. Cần một quản trị viên khác duyệt.</p> }
+    @if (Model.CloseBlockedByDrafts) { <p class="supply-hint">Yêu cầu còn phiếu xuất nháp. Muốn đóng yêu cầu, thủ kho cần xác nhận hoặc hủy phiếu nháp trước.</p> }
+    @if (Model.CanApprove || Model.CanCancel || Model.CanIssue || Model.CanClose)
+    {
+        <div class="supply-actions">
+        @if (Model.CanApprove)
+        {
+            <button class="btn btn-primary" type="submit" form="supply-approve-form">Duyệt yêu cầu</button>
+            <details class="supply-reject-box"><summary class="btn btn-outline-danger">Từ chối…</summary>
+                <form asp-action="Reject" asp-route-id="@header.Id" method="post" data-confirm="Từ chối yêu cầu này?">
+                    <input type="hidden" name="rowVersion" value="@Model.RowVersion" />
+                    <label for="reject-reason" class="form-label">Lý do từ chối</label>
+                    <textarea id="reject-reason" name="reason" class="form-control" rows="2" maxlength="1000" required></textarea>
+                    <button class="btn btn-danger" type="submit">Xác nhận từ chối</button>
+                </form></details>
+        }
+        @if (Model.CanIssue) { <a class="btn btn-primary" asp-controller="Issues" asp-action="FromRequest" asp-route-id="@header.Id">Lập phiếu xuất kho</a> }
+        @if (Model.CanClose)
+        {
+            <details class="supply-reject-box"><summary class="btn btn-outline-danger">Đóng yêu cầu…</summary>
+                <form asp-action="Close" asp-route-id="@header.Id" method="post" data-confirm="Đóng yêu cầu này? Phần chưa xuất sẽ không được cấp nữa và không mở lại được.">
+                    <input type="hidden" name="rowVersion" value="@Model.RowVersion" />
+                    <p class="supply-box-note">Dùng khi không xuất tiếp phần còn lại (hết hàng, bộ phận không cần nữa…). Số đã cấp giữ nguyên.</p>
+                    <label for="close-reason" class="form-label">Lý do đóng</label>
+                    <textarea id="close-reason" name="reason" class="form-control" rows="2" maxlength="1000" required></textarea>
+                    <button class="btn btn-danger" type="submit">Xác nhận đóng</button>
+                </form></details>
+        }
+        @if (Model.CanCancel)
+        {
+            <form asp-action="Cancel" asp-route-id="@header.Id" method="post" data-confirm="Hủy yêu cầu này? Yêu cầu đã hủy không thể mở lại.">
+                <input type="hidden" name="rowVersion" value="@Model.RowVersion" /><button class="btn btn-outline-danger" type="submit">Hủy yêu cầu</button>
+            </form>
+        }
+        </div>
+    }
+
+    <details class="supply-section supply-history"><summary>Lịch sử xử lý (@Model.Events.Count)</summary><ul>
+    @foreach (var entry in Model.Events) { <li><strong>@entry.Action</strong><span>@entry.Actor · @Time(entry.At)</span></li> }
+    </ul></details>
+</section>

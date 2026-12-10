@@ -1,0 +1,5 @@
+@model string
+<nav class="catalog-tabs barcode-tabs" aria-label="Chức năng In &amp; Quét">
+    <a asp-action="Index" class="btn @(Model == "Index" ? "btn-primary" : "btn-light")" aria-current="@(Model == "Index" ? "page" : null)"><span class="material-symbols-outlined" aria-hidden="true">barcode_scanner</span> Quét mã</a>
+    <a asp-action="Labels" class="btn @(Model == "Labels" ? "btn-primary" : "btn-light")" aria-current="@(Model == "Labels" ? "page" : null)"><span class="material-symbols-outlined" aria-hidden="true">print</span> In tem hàng loạt</a>
+</nav>

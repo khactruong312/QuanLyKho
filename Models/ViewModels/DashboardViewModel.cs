@@ -1,3 +1,5 @@
+using QuanLyKhoKCN.Models.Entities;
+
 namespace QuanLyKhoKCN.Models.ViewModels;
 
 public enum DashboardPeriod { Today, Week, Month, Custom }
@@ -34,7 +36,11 @@ public sealed class DashboardViewModel
     public WarehouseOccupancyViewModel Occupancy { get; init; } = new();
     public IReadOnlyList<DetailedLowStockItemViewModel> DetailedLowStockItems { get; init; } = [];
     public IReadOnlyList<ActivityTimelineViewModel> RecentActivities { get; init; } = [];
+    /// <summary>Vài yêu cầu cấp phát gần nhất của chính người xem (trang chủ của Nhân viên).</summary>
+    public IReadOnlyList<DashboardRequest> MyRequests { get; init; } = [];
 }
+
+public sealed record DashboardRequest(int Id, string Code, TrangThaiYeuCau Status, DateTimeOffset CreatedAt, int Lines);
 
 public sealed class LowStockItemViewModel
 {
@@ -64,7 +70,6 @@ public sealed class MonthlyTurnoverViewModel
     public string MonthLabel { get; init; } = string.Empty;
     public decimal ImportValue { get; init; }
     public decimal ExportValue { get; init; }
-    public decimal AverageValue => (ImportValue + ExportValue) / 2m;
     public int ImportCount { get; init; }
     public int ExportCount { get; init; }
 }
@@ -103,4 +108,6 @@ public sealed class ActivityTimelineViewModel
     public bool Succeeded { get; init; } = true;
     public string Icon { get; init; } = "info";
     public string BadgeColor { get; init; } = "primary";
+    /// <summary>Trang của đối tượng (phiếu, sản phẩm...) nếu còn tồn tại; null thì mục nhật ký không có liên kết.</summary>
+    public (string Controller, string Action, string? Kind, string Key)? Link { get; init; }
 }

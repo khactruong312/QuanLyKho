@@ -1,0 +1,52 @@
+/* Trang 8. In & Quét Barcode/QR. Khung trang, bộ lọc, nhãn mã dùng chung supply-requests.css. */
+.barcode-page .barcode-tabs { margin: 0; }
+.barcode-page .barcode-tabs .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.barcode-page .barcode-tabs .material-symbols-outlined { font-size: 18px; }
+
+/* Ô quét: to, chữ đơn cách để dễ đọc mã vừa gõ. */
+.barcode-scan { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 12px; background: var(--surface-container-lowest); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+.barcode-scan .form-label { margin: 0; font-size: 12px; font-weight: 600; }
+.barcode-scan-row { display: flex; align-items: center; gap: 8px; }
+.barcode-scan-row > .material-symbols-outlined { color: var(--primary); font-size: 28px; }
+.barcode-scan-row .form-control { flex: 1 1 auto; min-width: 0; height: 48px; font: 500 18px/24px 'JetBrains Mono', monospace; }
+.barcode-scan-row .btn { height: 48px; padding-inline: 20px; }
+.barcode-scan small { color: var(--on-surface-variant); font-size: 12px; }
+
+/* Kết quả tra mã. */
+.barcode-result { margin-bottom: 0; }
+.barcode-alert-title { margin: 0 0 4px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.barcode-result-head { display: flex; align-items: flex-start; gap: 16px; padding: 16px; background: var(--surface-container-low); }
+.barcode-thumb { width: 96px; height: 96px; flex: none; border-radius: 8px; object-fit: contain; background: #fff; }
+.barcode-result-title { flex: 1 1 auto; min-width: 0; }
+.barcode-result-title h2 { margin: 2px 0 4px; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.barcode-result-title p { margin: 0; color: var(--on-surface-variant); font-size: 13px; }
+.barcode-text { font-family: 'JetBrains Mono', monospace; overflow-wrap: anywhere; }
+.barcode-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 16px; }
+.barcode-facts dt { color: var(--on-surface-variant); font-size: 12px; font-weight: 600; text-transform: uppercase; }
+.barcode-facts dd { margin: 2px 0 0; font-size: 14px; }
+.barcode-facts dd strong { color: var(--primary); font-size: 22px; }
+.barcode-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px; }
+.barcode-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.barcode-actions .material-symbols-outlined { font-size: 18px; }
+.barcode-result .supply-list-heading { border-top: 1px solid var(--surface-container); }
+.barcode-section-title { margin: 0; font-size: 16px; font-weight: 600; }
+
+/* In tem hàng loạt. */
+.barcode-filter-check { display: flex; align-items: center; min-height: 38px; }
+.barcode-labels { margin-bottom: 0; }
+.barcode-print-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 0 16px 12px; }
+.barcode-print-options label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; }
+.barcode-print-options input[type="number"] { width: 110px; }
+.barcode-print-options .btn { display: inline-flex; align-items: center; gap: 6px; }
+.barcode-print-summary { flex: 1 1 220px; font-size: 13px; }
+.barcode-print-warning:not([hidden]) { display: block; color: #93000a; font-weight: 600; }
+.barcode-batch-hint { margin-bottom: 12px; }
+.barcode-check { width: 44px; }
+.barcode-label-table label.supply-code { cursor: pointer; }
+.barcode-label-table .status-badge { margin-left: 6px; }
+
+@media (max-width: 767.98px) {
+    .barcode-facts { grid-template-columns: 1fr; }
+    .barcode-result-head { flex-wrap: wrap; }
+    .barcode-scan-row .btn { padding-inline: 12px; }
+}

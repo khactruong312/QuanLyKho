@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -83,6 +84,46 @@ try
         Assert(await db.Users.CountAsync() == 1 && await db.Roles.CountAsync() == 3, "Khởi tạo lặp tạo trùng tài khoản hoặc vai trò.");
     }
     Pass("Khởi tạo ba vai trò/Admin an toàn, chạy lại không đổi mật khẩu hoặc tạo trùng");
+
+    // Lệnh --reset-password trên máy chủ (khi quên mật khẩu Admin duy nhất).
+    var resetTarget = await CreateUser("NhanVien");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await users.FindByIdAsync(resetTarget.Id))!;
+        CheckIdentity(await users.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddHours(1)));
+        CheckIdentity(await users.AccessFailedAsync(user));
+    }
+    IConfiguration ResetConfig(string userName, string password) => new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        { ["ResetPassword:UserName"] = userName, ["ResetPassword:Password"] = password }).Build();
+    var stampBeforeReset = (await LookupUser(resetTarget.Login))!.SecurityStamp;
+    var cliPassword = RandomPassword();
+    Assert(await PasswordResetTool.RunAsync(identityHost.Services, ResetConfig(resetTarget.Login, "yeu")) == 1
+        && await PasswordResetTool.RunAsync(identityHost.Services, ResetConfig("khong_co_" + Guid.NewGuid().ToString("N"), cliPassword)) == 1,
+        "Đặt lại bằng mật khẩu yếu hoặc tài khoản không có phải bị từ chối.");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await users.FindByIdAsync(resetTarget.Id))!;
+        Assert(await users.CheckPasswordAsync(user, resetTarget.Password) && user.SecurityStamp == stampBeforeReset && user.LockoutEnd is not null,
+            "Lần đặt lại bị từ chối vẫn làm thay đổi tài khoản.");
+    }
+    Assert(await PasswordResetTool.RunAsync(identityHost.Services, ResetConfig(resetTarget.Login, cliPassword)) == 0, "Không đặt lại được mật khẩu.");
+    await using (var scope = identityHost.Services.CreateAsyncScope())
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = (await users.FindByIdAsync(resetTarget.Id))!;
+        Assert(await users.CheckPasswordAsync(user, cliPassword) && !await users.CheckPasswordAsync(user, resetTarget.Password),
+            "Mật khẩu mới chưa thay mật khẩu cũ.");
+        Assert(user.SecurityStamp != stampBeforeReset && user.LockoutEnd is null && user.AccessFailedCount == 0, "Chưa đăng xuất phiên cũ hoặc chưa bỏ khóa.");
+        Assert(await users.IsInRoleAsync(user, "NhanVien") && !await users.IsInRoleAsync(user, "Admin"), "Đặt lại mật khẩu làm đổi vai trò.");
+        var resetLogs = await db.NhatKyHoatDongs.AsNoTracking().Where(row => row.KhoaDoiTuong == resetTarget.Id && row.LoaiThaoTac == "DatLaiMatKhau").ToListAsync();
+        Assert(resetLogs.Count == 1 && resetLogs[0].NguoiThucHienId is null && resetLogs[0].ThanhCong
+            && !(resetLogs[0].DuLieuThayDoi ?? "").Contains(cliPassword, StringComparison.Ordinal), "Nhật ký đặt lại mật khẩu không đúng hoặc lộ mật khẩu.");
+    }
+    resetTarget = resetTarget with { Password = cliPassword };
+    Pass("Lệnh --reset-password: đúng quy tắc mật khẩu, bỏ khóa, đăng xuất phiên cũ, giữ vai trò, ghi nhật ký không lộ mật khẩu; tài khoản lạ hoặc mật khẩu yếu không đổi gì");
     var warehouse = await CreateUser("ThuKho");
     var employee = await CreateUser("NhanVien");
     var disabled = await CreateUser("NhanVien", active: false);
@@ -159,6 +200,157 @@ try
     AssertDenied(await employeeSession.GetAsync("/Users"));
     AssertDenied(await employeeSession.GetAsync("/Users/Create"));
     Pass("Chỉ Admin truy cập được quản lý/tạo người dùng qua URL trực tiếp");
+
+    // Web phải dùng được trong mạng nội bộ không có Internet: trang không tải gì từ nơi khác; font chữ, biểu tượng và CSS là tệp
+    // của website, khách tải được (trang đăng nhập cần chúng). CSP cũng chỉ cho phép tệp của website.
+    {
+        var sheets = new HashSet<string>();
+        var assets = new HashSet<string>();
+        foreach (var (session, path) in new[] { (anonymous, "/Account/Login"), (adminSession, "/"), (warehouseSession, "/"), (employeeSession, "/") })
+        {
+            var (page, html) = await session.PageAsync(path);
+            var policy = page.Headers.TryGetValues("Content-Security-Policy", out var values) ? string.Join(";", values) : "";
+            Assert(page.StatusCode == HttpStatusCode.OK && policy.Contains("font-src 'self'") && !policy.Contains("http", StringComparison.OrdinalIgnoreCase),
+                $"Trang {path}: HTTP {(int)page.StatusCode}, CSP còn cho tải từ nơi khác: {policy}");
+            foreach (Match reference in Regex.Matches(html, "\\b(?:href|src)\\s*=\\s*\"(?<url>[^\"]*)\"", RegexOptions.IgnoreCase))
+            {
+                var url = WebUtility.HtmlDecode(reference.Groups["url"].Value).Trim();
+                Assert(!External(url), $"Trang {path} tải hoặc dẫn ra ngoài website: {url}");
+            }
+            foreach (Match link in Regex.Matches(html, "<link\\b[^>]*>", RegexOptions.IgnoreCase))
+            {
+                if (!Regex.IsMatch(link.Value, "\\brel\\s*=\\s*\"stylesheet\"", RegexOptions.IgnoreCase)) continue;
+                var sheet = new Uri(new Uri(server.Address, path), WebUtility.HtmlDecode(Regex.Match(link.Value, "\\bhref\\s*=\\s*\"(?<url>[^\"]*)\"").Groups["url"].Value));
+                if (!sheets.Add(sheet.AbsolutePath)) continue;
+                var css = await anonymous.GetAsync(sheet.PathAndQuery);
+                Assert(css.StatusCode == HttpStatusCode.OK && css.Content.Headers.ContentType?.MediaType == "text/css",
+                    $"Khách không tải được CSS {sheet.AbsolutePath}: HTTP {(int)css.StatusCode}.");
+                foreach (Match asset in Regex.Matches(await css.Content.ReadAsStringAsync(), "(?:url\\(\\s*|@import\\s+)[\"']?(?<url>[^\"')\\s;]+)"))
+                {
+                    var url = asset.Groups["url"].Value;
+                    if (url.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) continue;
+                    Assert(!External(url), $"{sheet.AbsolutePath} tải {url} từ ngoài website.");
+                    var file = new Uri(sheet, url);
+                    if (!assets.Add(file.AbsolutePath)) continue;
+                    var download = await anonymous.GetAsync(file.PathAndQuery);
+                    var bytes = await download.Content.ReadAsByteArrayAsync();
+                    Assert(download.StatusCode == HttpStatusCode.OK, $"Khách không tải được {file.AbsolutePath} (dùng trong {sheet.AbsolutePath}): HTTP {(int)download.StatusCode}.");
+                    if (file.AbsolutePath.EndsWith(".woff2", StringComparison.Ordinal))
+                        Assert(download.Content.Headers.ContentType?.MediaType == "font/woff2" && bytes.AsSpan().StartsWith("wOF2"u8),
+                            $"Tệp font {file.AbsolutePath} sai kiểu nội dung: {download.Content.Headers.ContentType}.");
+                }
+            }
+        }
+        Assert(assets.Contains("/lib/fonts/material-symbols/material-symbols-outlined.woff2") && assets.Any(file => file.StartsWith("/lib/fonts/inter/", StringComparison.Ordinal))
+            && assets.Any(file => file.StartsWith("/lib/fonts/jetbrains-mono/", StringComparison.Ordinal)),
+            "Trang chưa dùng font chữ và biểu tượng lưu trong website: " + string.Join(", ", assets));
+    }
+    Pass("Không tải gì từ Internet: font chữ, biểu tượng và CSS là tệp của website, khách tải được; CSP chỉ cho phép website");
+
+    // Menu: đúng một mục sáng (class active + aria-current="page") cho trang đang xem, kể cả trang con; trang không có trong menu
+    // (đổi mật khẩu, bảo mật thông tin) thì không mục nào sáng. Trên điện thoại, nút menu mở ngăn kéo qua Bootstrap và báo trạng thái;
+    // site.js thêm lớp is-scrolled vào thanh trên cùng khi cuộn để CSS đổ bóng.
+    {
+        foreach (var (session, path, expected) in new (HttpSession Session, string Path, string? Expected)[]
+        {
+            (adminSession, "/", "/"), (adminSession, "/Receipts/Create", "/Receipts"), (adminSession, "/Catalogs", "/Catalogs"),
+            (adminSession, "/Users", "/Users"), (warehouseSession, "/StockCards", "/StockCards"), (employeeSession, "/SupplyRequests", "/SupplyRequests"),
+            (adminSession, "/Account/ChangePassword", null), (employeeSession, "/Home/Privacy", null), (anonymous, "/Home/Privacy", null),
+            (employeeSession, "/Guide", "/Guide"), (adminSession, "/Guide?role=ThuKho", "/Guide"),
+        })
+        {
+            var (page, html) = await session.PageAsync(path);
+            var menu = Regex.Match(html, "<aside\\b[^>]*\\bid=\"appSidebar\"[^>]*>.*?</aside>", RegexOptions.Singleline).Value;
+            Assert(page.StatusCode == HttpStatusCode.OK && menu.Length > 0, $"Trang {path}: HTTP {(int)page.StatusCode}, không thấy menu.");
+            var links = Regex.Matches(menu, "<a\\b[^>]*>").Select(link => link.Value).ToList();
+            var current = links.Where(link => link.Contains("aria-current=\"page\"", StringComparison.Ordinal)).ToList();
+            var lit = links.Where(link => Regex.IsMatch(link, "\\bclass=\"[^\"]*\\bactive\\b")).ToList();
+            Assert(current.Count == (expected is null ? 0 : 1) && lit.SequenceEqual(current)
+                && (expected is null || current[0].Contains($"href=\"{expected}\"", StringComparison.Ordinal)),
+                $"Trang {path}: mục sáng phải là {expected ?? "(không có)"}, đang là: {string.Join(" | ", current.Concat(lit).Distinct())}");
+            var toggle = Regex.Match(html, "<button\\b[^>]*\\bid=\"sidebarToggleBtn\"[^>]*>").Value;
+            Assert(new[] { "data-bs-toggle=\"offcanvas\"", "data-bs-target=\"#appSidebar\"", "aria-controls=\"appSidebar\"", "aria-expanded=\"false\"" }.All(toggle.Contains)
+                && menu.Contains("data-bs-dismiss=\"offcanvas\"", StringComparison.Ordinal) && Regex.IsMatch(html, "<header\\b[^>]*\\bid=\"enterpriseHeader\""),
+                $"Trang {path}: nút menu điện thoại, nút đóng ngăn kéo hoặc thanh trên cùng thiếu thuộc tính: {toggle}");
+        }
+        var (_, privacyHtml) = await anonymous.PageAsync("/Home/Privacy");
+        Assert(privacyHtml.Contains("href=\"/Account/Login\"", StringComparison.Ordinal) && !privacyHtml.Contains("nav-group-label", StringComparison.Ordinal),
+            "Khách xem trang công khai: menu chỉ có liên kết đăng nhập, không có nhóm chức năng rỗng.");
+        var script = await (await anonymous.GetAsync("/js/site.js")).Content.ReadAsStringAsync();
+        var theme = await (await anonymous.GetAsync("/css/enterprise-theme.css")).Content.ReadAsStringAsync();
+        Assert(script.Contains("\"is-scrolled\"", StringComparison.Ordinal) && theme.Contains(".enterprise-header.is-scrolled", StringComparison.Ordinal)
+            && script.Contains("aria-expanded", StringComparison.Ordinal),
+            "site.js và enterprise-theme.css phải cùng dùng lớp is-scrolled (bóng khi cuộn) và site.js phải báo aria-expanded của nút menu.");
+    }
+    Pass("Menu: đúng một mục sáng cho trang đang xem (cả trang con), nút menu điện thoại mở ngăn kéo và báo trạng thái, thanh trên cùng đổ bóng khi cuộn");
+
+    // Hướng dẫn sử dụng: mỗi vai trò mở bản của mình; Thủ kho và Admin chọn được bản của vai trò thấp hơn, không ai mở được bản của
+    // vai trò cao hơn. Trong mỗi bản: mục lục khớp đúng tiêu đề và neo, id không trùng, dòng "Trên menu" có chữ giống hệt mục trên menu
+    // của chính người xem, mọi liên kết trong trang mở được (HTTP 200) với người đó; nút In dùng guide.js vì CSP chặn script trong trang.
+    {
+        AssertRedirect(await anonymous.GetAsync("/Guide"), "/Account/Login", "Khách chưa đăng nhập không được xem hướng dẫn.");
+        var heading = new Dictionary<string, string> { ["NhanVien"] = "Nhân viên", ["ThuKho"] = "Thủ kho", ["Admin"] = "Quản trị viên" };
+        // Mỗi bản có một mục mà hai bản kia không có: dùng để nhận ra bản đang hiện.
+        var marker = new Dictionary<string, string> { ["NhanVien"] = "gui-yeu-cau", ["ThuKho"] = "nhap-kho", ["Admin"] = "nguoi-dung" };
+        string[] all = ["NhanVien", "ThuKho", "Admin"], lower = ["NhanVien", "ThuKho"];
+        var opened = new HashSet<(HttpSession, string)>();
+        foreach (var (session, query, audience, tabs) in new (HttpSession Session, string Query, string Audience, string[] Tabs)[]
+        {
+            (employeeSession, "", "NhanVien", []), (employeeSession, "?role=ThuKho", "NhanVien", []), (employeeSession, "?role=Admin", "NhanVien", []),
+            (warehouseSession, "", "ThuKho", lower), (warehouseSession, "?role=NhanVien", "NhanVien", lower), (warehouseSession, "?role=Admin", "ThuKho", lower),
+            (adminSession, "", "Admin", all), (adminSession, "?role=NhanVien", "NhanVien", all), (adminSession, "?role=ThuKho", "ThuKho", all),
+        })
+        {
+            var path = "/Guide" + query;
+            var (page, raw) = await session.PageAsync(path);
+            var html = WebUtility.HtmlDecode(raw);
+            Assert(page.StatusCode == HttpStatusCode.OK && html.Contains($"<h1>Hướng dẫn cho {heading[audience]}</h1>", StringComparison.Ordinal)
+                && marker.All(item => html.Contains($"id=\"{item.Value}\"", StringComparison.Ordinal) == (item.Key == audience)),
+                $"{path}: HTTP {(int)page.StatusCode}, phải mở bản {audience}.");
+            var roleLinks = Regex.Matches(html, "<a\\b[^>]*\\bhref=\"/Guide\\?role=(?<role>\\w+)\"[^>]*>").ToList();
+            Assert(roleLinks.Select(link => link.Groups["role"].Value).SequenceEqual(tabs)
+                && roleLinks.Where(link => link.Value.Contains("aria-current=\"page\"", StringComparison.Ordinal)).Select(link => link.Groups["role"].Value)
+                    .SequenceEqual(tabs.Length == 0 ? [] : [audience]),
+                $"{path}: nút chọn bản phải là [{string.Join(", ", tabs)}] và bản {audience} đang chọn.");
+
+            var headings = Regex.Matches(html, "<(?:section class=\"guide-section\"|article class=\"guide-topic\") id=\"(?<id>[^\"]+)\"[^>]*>\\s*<h[23] id=\"\\k<id>-title\">(?<title>[^<]+)</h[23]>")
+                .Select(match => (match.Groups["id"].Value, match.Groups["title"].Value)).ToList();
+            var contents = Regex.Matches(html, "<a (?:class=\"guide-toc-section\" )?href=\"#(?<id>[^\"]+)\">(?<title>[^<]+)</a>")
+                .Select(match => (match.Groups["id"].Value, match.Groups["title"].Value)).ToList();
+            Assert(headings.Count > 0 && contents.SequenceEqual(headings.Concat(headings)),
+                $"{path}: mục lục (màn hình rộng và điện thoại) phải liệt kê đủ, đúng chữ, đúng thứ tự {headings.Count} mục của trang.");
+            var duplicates = Regex.Matches(html, "(?<![\\w-])id=\"(?<id>[^\"]+)\"").GroupBy(match => match.Groups["id"].Value)
+                .Where(group => group.Count() > 1).Select(group => group.Key).ToList();
+            Assert(duplicates.Count == 0, $"{path}: id bị trùng: {string.Join(", ", duplicates)}.");
+
+            var menu = Regex.Match(html, "<aside\\b[^>]*\\bid=\"appSidebar\"[^>]*>.*?</aside>", RegexOptions.Singleline).Value;
+            var menuText = Regex.Matches(menu, "<a\\b[^>]*\\bhref=\"(?<href>[^\"]*)\"[^>]*>\\s*<span class=\"nav-item-text\">(?<text>[^<]*)</span>")
+                .ToDictionary(match => match.Groups["href"].Value, match => match.Groups["text"].Value);
+            var where = Regex.Matches(html, "<p class=\"guide-where\">Trên menu: <a href=\"(?<href>[^\"]+)\">(?<text>[^<]+)</a></p>").ToList();
+            Assert(where.Count > 0, $"{path}: không thấy dòng \"Trên menu\" nào.");
+            foreach (var item in where)
+                Assert(menuText.TryGetValue(item.Groups["href"].Value, out var label) && label == item.Groups["text"].Value,
+                    $"{path}: \"Trên menu: {item.Groups["text"].Value}\" ({item.Groups["href"].Value}) không khớp mục trên menu của người xem ({label ?? "không có mục này"}).");
+
+            var start = html.IndexOf("<div class=\"guide-page\">", StringComparison.Ordinal);
+            var end = start < 0 ? -1 : html.IndexOf("<footer", start, StringComparison.Ordinal);
+            Assert(end > start, $"{path}: không tách được phần nội dung hướng dẫn.");
+            var links = Regex.Matches(html[start..end], "href=\"(?<href>/[^\"]*)\"").Select(match => match.Groups["href"].Value).Distinct().ToList();
+            Assert(links.Count >= where.Count, $"{path}: thiếu liên kết trong nội dung.");
+            foreach (var link in links.Where(link => opened.Add((session, link))))
+            {
+                var target = await session.GetAsync(link);
+                Assert(target.StatusCode == HttpStatusCode.OK, $"{path}: liên kết {link} trả HTTP {(int)target.StatusCode} với người đang xem.");
+            }
+            Assert(html.Contains("id=\"print-guide\"", StringComparison.Ordinal) && Regex.IsMatch(html, "<script src=\"/js/guide\\.js\\?v=[^\"]+\"></script>")
+                && Regex.IsMatch(html, "<ul class=\"dropdown-menu[^\"]*\\buser-dropdown-menu\\b[^\"]*\"[^>]*>.*?href=\"/Guide\".*?</ul>", RegexOptions.Singleline),
+                $"{path}: thiếu nút In (guide.js) hoặc liên kết Hướng dẫn sử dụng trong menu tài khoản.");
+        }
+        var printScript = await (await anonymous.GetAsync("/js/guide.js")).Content.ReadAsStringAsync();
+        Assert(printScript.Contains("getElementById(\"print-guide\")", StringComparison.Ordinal) && printScript.Contains("window.print()", StringComparison.Ordinal),
+            "guide.js phải gắn nút In hướng dẫn (id print-guide) với window.print().");
+    }
+    Pass("Hướng dẫn sử dụng: mỗi vai trò mở đúng bản (không xem được bản vai trò cao hơn), mục lục khớp tiêu đề, tên mục \"Trên menu\" khớp menu thật, mọi liên kết trong trang mở được");
 
     var managedLogin = "managed_" + Guid.NewGuid().ToString("N");
     var managedPassword = RandomPassword();
@@ -335,16 +527,49 @@ try
         await SuccessfulLogin(repairedSession, multiple);
     Pass("Admin sửa được tài khoản nhiều vai trò về đúng một vai trò hợp lệ");
 
-    using (var lockedSession = new HttpSession(server.Address))
+    using (var owner = new HttpSession(server.Address))
+    using (var attacker = new HttpSession(server.Address))
     {
+        // Chủ tài khoản đang làm việc thì người lạ nhập sai 5 lần.
+        await SuccessfulLogin(owner, locked);
         for (var attempt = 0; attempt < 5; attempt++)
-            Assert((await lockedSession.LoginAsync(locked.Login, RandomPassword())).StatusCode == HttpStatusCode.OK, "Sai mật khẩu không được đăng nhập.");
-        Assert((await lockedSession.LoginAsync(locked.Login, locked.Password)).StatusCode == HttpStatusCode.OK, "Tài khoản đã khóa không đăng nhập được dù mật khẩu đúng.");
+            Assert((await attacker.LoginAsync(locked.Login, RandomPassword())).StatusCode == HttpStatusCode.OK, "Sai mật khẩu không được đăng nhập.");
+        var blockedLogin = await attacker.LoginAsync(locked.Login, locked.Password);
+        Assert(blockedLogin.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(await blockedLogin.Content.ReadAsStringAsync()).Contains(genericLoginError, StringComparison.Ordinal),
+            "IP vừa dò mật khẩu vẫn đăng nhập được, hoặc thông báo khác thông báo chung.");
+        Assert((await owner.GetAsync("/")).StatusCode == HttpStatusCode.OK, "Người lạ nhập sai làm chủ tài khoản đang làm việc bị đăng xuất.");
         await using var scope = identityHost.Services.CreateAsyncScope();
         var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        Assert(await manager.IsLockedOutAsync((await manager.FindByIdAsync(locked.Id))!), "Năm lần sai mật khẩu phải khóa tài khoản.");
+        Assert(!await manager.IsLockedOutAsync((await manager.FindByIdAsync(locked.Id))!), "Nhập sai không được khóa tài khoản.");
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert(await db.NhatKyHoatDongs.CountAsync(row => row.KhoaDoiTuong == locked.Id && row.LoaiThaoTac == "DangNhap" && !row.ThanhCong && row.ThongDiep!.Contains("tạm chặn")) == 1,
+            "Lần đăng nhập bị tạm chặn phải được ghi nhật ký.");
     }
-    Pass("Khóa tạm thời sau 5 lần sai mật khẩu");
+    Pass("Nhập sai 5 lần: chặn tiếp tục dò từ IP đó nhưng không khóa tài khoản, không đẩy chủ tài khoản đang làm việc ra ngoài");
+
+    // Bộ đếm với đồng hồ giả: kiểm tra các trường hợp không giả lập được bằng HTTP (khác IP, hết 15 phút).
+    {
+        var clock = new FakeClock(DateTimeOffset.Parse("2026-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+        var throttle = new LoginThrottle(clock);
+        var fromA = LoginThrottle.LoginKeys("admin", "10.0.0.5"); var fromB = LoginThrottle.LoginKeys(" ADMIN ", "10.0.0.9");
+        for (var i = 0; i < LoginThrottle.PerAccountAndIp; i++) throttle.Fail(fromA);
+        Assert(throttle.IsBlocked(fromA) && !throttle.IsBlocked(fromB), "Chủ tài khoản ở máy khác cũng bị chặn, hoặc IP đang dò không bị chặn.");
+        clock.Now += LoginThrottle.Window;
+        Assert(!throttle.IsBlocked(fromA), "Chặn không tự hết sau 15 phút.");
+        for (var i = 0; i < LoginThrottle.PerIp; i++) throttle.Fail(LoginThrottle.LoginKeys("user" + i, "10.0.0.7"));
+        Assert(throttle.IsBlocked(LoginThrottle.LoginKeys("nguoi-khac", "10.0.0.7")) && !throttle.IsBlocked(LoginThrottle.LoginKeys("nguoi-khac", "10.0.0.8")), "Không chặn một IP thử nhiều tài khoản.");
+        for (var i = 0; i < LoginThrottle.PerAccount; i++) throttle.Fail(LoginThrottle.LoginKeys("bi-tan-cong", "10.1.0." + i));
+        Assert(throttle.IsBlocked(LoginThrottle.LoginKeys("bi-tan-cong", "10.2.0.1")), "Không chặn tài khoản bị thử từ rất nhiều IP.");
+        for (var i = 0; i < 4; i++) throttle.Fail(fromA);
+        throttle.Reset(fromA[0].Key); throttle.Fail(fromA);
+        Assert(!throttle.IsBlocked(fromA), "Đăng nhập đúng không xóa bộ đếm sai của tài khoản trên IP đó.");
+        var now = clock.Now; var lifetime = SessionLifetime.Create(true, now);
+        Assert(lifetime.IsPersistent && SessionLifetime.IsValid(lifetime, now.AddHours(11.9)) && !SessionLifetime.IsValid(lifetime, now.AddHours(12))
+            && !SessionLifetime.IsValid(new Microsoft.AspNetCore.Authentication.AuthenticationProperties(), now), "Thời hạn tuyệt đối 12 giờ sai.");
+        var forged = SessionLifetime.Create(false, now.AddDays(30));
+        Assert(!SessionLifetime.IsValid(forged, now), "Chấp nhận phiên có hạn dài hơn 12 giờ.");
+    }
+    Pass("Bộ đếm: chặn theo cặp tài khoản + IP, theo IP và theo tài khoản; tự hết sau 15 phút; phiên tối đa 12 giờ");
 
     await using (var scope = identityHost.Services.CreateAsyncScope())
     {
@@ -372,6 +597,78 @@ try
         AssertRedirect(await logout.GetAsync("/"), "/Account/Login", "Sau đăng xuất không còn truy cập được trang chính.");
     }
     Pass("Đăng xuất hợp lệ xóa phiên truy cập");
+
+    {
+        var everywhere = await CreateUser("NhanVien");
+        using var first = new HttpSession(server.Address); using var second = new HttpSession(server.Address); using var copied = new HttpSession(server.Address);
+        await SuccessfulLogin(first, everywhere); await SuccessfulLogin(second, everywhere);
+        var stolen = first.Handler.CookieContainer.GetCookies(server.Address)["QuanLyKhoKCN.Auth"]!.Value;
+        copied.Handler.CookieContainer.Add(server.Address, new Cookie("QuanLyKhoKCN.Auth", stolen));
+        Assert((await copied.GetAsync("/")).StatusCode == HttpStatusCode.OK, "Không giả lập được cookie bị sao chép.");
+        Assert(IsRedirect(await first.PostAsync("/Account/Logout", new(), formPath: "/")), "Không đăng xuất được.");
+        AssertRedirect(await copied.GetAsync("/"), "/Account/Login", "Cookie bị sao chép vẫn dùng được sau khi đăng xuất.");
+        AssertRedirect(await second.GetAsync("/"), "/Account/Login", "Phiên trên thiết bị khác vẫn dùng được sau khi đăng xuất.");
+        using var again = new HttpSession(server.Address);
+        await SuccessfulLogin(again, everywhere);
+    }
+    Pass("Đăng xuất làm mọi phiên của tài khoản (kể cả cookie bị sao chép) hết hiệu lực; vẫn đăng nhập lại được");
+
+    {
+        var guarded = await CreateUser("NhanVien");
+        using var session = new HttpSession(server.Address);
+        await SuccessfulLogin(session, guarded);
+        var newPassword = RandomPassword();
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var wrong = await session.PostAsync("/Account/ChangePassword", new() { ["CurrentPassword"] = RandomPassword(), ["NewPassword"] = newPassword, ["ConfirmPassword"] = newPassword });
+            Assert(wrong.StatusCode == HttpStatusCode.OK, "Sai mật khẩu hiện tại không được đổi mật khẩu.");
+        }
+        var blocked = await session.PostAsync("/Account/ChangePassword", new() { ["CurrentPassword"] = guarded.Password, ["NewPassword"] = newPassword, ["ConfirmPassword"] = newPassword });
+        Assert(blocked.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(await blocked.Content.ReadAsStringAsync()).Contains("nhập sai mật khẩu hiện tại nhiều lần"), "Đoán mật khẩu ở trang Đổi mật khẩu không bị giới hạn.");
+        Assert((await session.GetAsync("/")).StatusCode == HttpStatusCode.OK, "Bị chặn đổi mật khẩu làm mất phiên đang dùng.");
+        await using var scope = identityHost.Services.CreateAsyncScope();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert(await manager.CheckPasswordAsync((await manager.FindByIdAsync(guarded.Id))!, guarded.Password), "Mật khẩu bị đổi dù đang bị chặn.");
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert(await db.NhatKyHoatDongs.CountAsync(row => row.KhoaDoiTuong == guarded.Id && row.LoaiThaoTac == "DoiMatKhau" && !row.ThanhCong) == 5, "Không ghi nhật ký các lần nhập sai mật khẩu hiện tại.");
+    }
+    Pass("Đổi mật khẩu: sai mật khẩu hiện tại 5 lần thì tạm chặn, ghi nhật ký, không mất phiên");
+
+    {
+        // Phiên Admin ban đầu đã bị thu hồi ở nhóm kiểm thử security stamp, nên dùng một Admin mới.
+        using var headerAdmin = new HttpSession(server.Address);
+        var temporaryAdmin = await CreateUser("Admin");
+        await SuccessfulLogin(headerAdmin, temporaryAdmin);
+        using var anonymousPage = new HttpSession(server.Address);
+        foreach (var (session, path) in new[] { (headerAdmin, "/"), (anonymousPage, "/Account/Login"), (anonymousPage, "/css/site.css"), (anonymousPage, "/khong-co-trang") })
+        {
+            var page = await session.GetAsync(path);
+            string Header(string name) => page.Headers.TryGetValues(name, out var values) || page.Content.Headers.TryGetValues(name, out values) ? string.Join(";", values) : "";
+            var policy = Header("Content-Security-Policy");
+            Assert(policy.Contains("script-src 'self'") && !policy.Contains("script-src 'self' 'unsafe") && policy.Contains("frame-ancestors 'self'") && policy.Contains("object-src 'none'")
+                && Header("X-Frame-Options") == "SAMEORIGIN" && Header("X-Content-Type-Options") == "nosniff" && Header("Referrer-Policy").Length > 0 && Header("Permissions-Policy").Contains("camera=()")
+                && Header("Server").Length == 0, "Thiếu tiêu đề bảo vệ trình duyệt ở " + path);
+        }
+        var notFound = await anonymousPage.PageAsync("/khong-co-trang");
+        Assert(IsRedirect(notFound.Response) && notFound.Response.Headers.Location!.OriginalString.Contains("/Account/Login"), $"Khách mở trang không tồn tại phải về trang đăng nhập (không lộ cấu trúc website): {(int)notFound.Response.StatusCode}.");
+        var signedNotFound = await headerAdmin.PageAsync("/khong-co-trang");
+        Assert(signedNotFound.Response.StatusCode == HttpStatusCode.NotFound && WebUtility.HtmlDecode(signedNotFound.Html).Contains("Không tìm thấy trang") && signedNotFound.Html.Contains("enterprise-sidebar"), $"Lỗi 404 chưa có trang thông báo: {(int)signedNotFound.Response.StatusCode}.");
+        var missingProduct = await headerAdmin.PageAsync("/Products/Details/999999");
+        Assert(missingProduct.Response.StatusCode == HttpStatusCode.NotFound && WebUtility.HtmlDecode(missingProduct.Html).Contains("Không tìm thấy trang"), "Dữ liệu không tồn tại chưa có trang 404.");
+        var badCatalog = await headerAdmin.PageAsync("/Catalogs?kind=99");
+        Assert(badCatalog.Response.StatusCode == HttpStatusCode.BadRequest && WebUtility.HtmlDecode(badCatalog.Html).Contains("Yêu cầu không hợp lệ") && WebUtility.HtmlDecode(badCatalog.Html).Contains("Bộ lọc không hợp lệ") && badCatalog.Html.Contains("enterprise-sidebar"), $"Lỗi 400 chưa có trang thông báo: {(int)badCatalog.Response.StatusCode} {WebUtility.HtmlDecode(badCatalog.Html)[..Math.Min(120, badCatalog.Html.Length)]}");
+        AssertRedirect(await anonymousPage.GetAsync("/Home/CheckDatabaseStatus"), "/Account/Login", "Khách vẫn gọi được trang kiểm tra database.");
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 25; i++) codes.Add((await headerAdmin.GetAsync("/Home/CheckDatabaseStatus")).StatusCode);
+        Assert(codes[0] == HttpStatusCode.OK && codes.Contains(HttpStatusCode.TooManyRequests), "Trang kiểm tra database không bị giới hạn số lần.");
+        // Nhóm sau kiểm tra trường hợp chỉ còn hai Admin, nên cho Admin tạm này ngừng hoạt động.
+        await using var scope = identityHost.Services.CreateAsyncScope();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var temporary = (await manager.FindByIdAsync(temporaryAdmin.Id))!;
+        temporary.DangHoatDong = false;
+        CheckIdentity(await manager.UpdateAsync(temporary));
+    }
+    Pass("Tiêu đề bảo vệ trình duyệt trên mọi phản hồi; trang thông báo 404/400; kiểm tra database cần đăng nhập và có giới hạn");
 
     var firstAdmin = await CreateUser("Admin");
     var secondAdmin = await CreateUser("Admin");
@@ -462,6 +759,8 @@ return failed ? 1 : 0;
 void Assert(bool condition, string message) { if (!condition) throw new AuthTestFailure(message); }
 void Pass(string name) { passed++; Console.WriteLine("PASS " + name); }
 bool IsRedirect(HttpResponseMessage response) => response.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.SeeOther;
+// Địa chỉ ở máy khác: có giao thức kèm "//" (http://, https://...) hoặc bắt đầu bằng "//". mailto:, data: và đường dẫn trong website thì không.
+static bool External(string url) => url.StartsWith("//", StringComparison.Ordinal) || Regex.IsMatch(url, "^[a-z][a-z0-9+.-]*://", RegexOptions.IgnoreCase);
 void AssertRedirect(HttpResponseMessage response, string path, string message)
 {
     var location = response.Headers.Location;
@@ -514,3 +813,8 @@ static string FindRoot()
     return directory?.FullName ?? throw new AuthTestFailure("Không tìm được thư mục web project.");
 }
 internal sealed record TestIdentity(string Id, string Login, string Password);
+internal sealed class FakeClock(DateTimeOffset now) : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = now;
+    public override DateTimeOffset GetUtcNow() => Now;
+}

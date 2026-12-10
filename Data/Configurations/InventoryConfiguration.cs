@@ -19,6 +19,17 @@ internal static class InventoryConfiguration
         Check(stock, "SoLuong", "[SoLuong] >= 0");
         Check(stock, "DonGiaBinhQuan", "[DonGiaBinhQuan] >= 0");
 
+        var close = Entity<ChotSoThang>(model, "ChotSoThang");
+        close.HasIndex(e => e.Thang).IsUnique();
+        User(close, nameof(ChotSoThang.NguoiChotId));
+        close.Property(e => e.NguoiChotId).IsRequired();
+        close.Property(e => e.SoLieu).IsRequired();
+        close.Property(e => e.GiaTriNhap).HasPrecision(28, 4);
+        close.Property(e => e.GiaTriXuat).HasPrecision(28, 4);
+        close.Property(e => e.GiaTriTonCuoi).HasPrecision(28, 4);
+        Check(close, "Thang", "DAY([Thang]) = 1");
+        Check(close, "SoDong", "[SoDong] >= 0");
+
         var history = model.Entity<LichSuKho>();
         history.ToTable("LichSuKho");
         history.HasKey(e => e.Id);
@@ -34,8 +45,10 @@ internal static class InventoryConfiguration
         User(history, nameof(LichSuKho.NguoiThucHienId));
         history.HasIndex(e => new { e.SanPhamId, e.ViTriKhoId, e.NgayTao });
         history.HasIndex(e => new { e.LoaiBienDong, e.NgayTao });
-        history.HasIndex(e => e.ChiTietPhieuNhapId).IsUnique().HasFilter("[ChiTietPhieuNhapId] IS NOT NULL");
-        history.HasIndex(e => e.ChiTietPhieuXuatId).IsUnique().HasFilter("[ChiTietPhieuXuatId] IS NOT NULL");
+        // Mỗi dòng phiếu có tối đa một dòng lịch sử cho mỗi loại: xác nhận và (nếu có) hủy sau xác nhận; chuyển đi và chuyển đến.
+        history.HasIndex(e => new { e.ChiTietPhieuNhapId, e.LoaiBienDong }).IsUnique().HasFilter("[ChiTietPhieuNhapId] IS NOT NULL");
+        history.HasIndex(e => new { e.ChiTietPhieuXuatId, e.LoaiBienDong }).IsUnique().HasFilter("[ChiTietPhieuXuatId] IS NOT NULL");
+        history.HasIndex(e => new { e.ChiTietPhieuChuyenId, e.LoaiBienDong }).IsUnique().HasFilter("[ChiTietPhieuChuyenId] IS NOT NULL");
         history.HasIndex(e => e.ChiTietKiemKeId).IsUnique().HasFilter("[ChiTietKiemKeId] IS NOT NULL");
         history.HasOne(e => e.SanPham).WithMany().HasForeignKey(e => e.SanPhamId).OnDelete(DeleteBehavior.NoAction);
         history.HasOne(e => e.ViTriKho).WithMany().HasForeignKey(e => e.ViTriKhoId).OnDelete(DeleteBehavior.NoAction);
@@ -48,7 +61,11 @@ internal static class InventoryConfiguration
         history.HasOne(e => e.ChiTietKiemKe).WithMany()
             .HasForeignKey(e => new { e.ChiTietKiemKeId, e.SanPhamId, e.ViTriKhoId })
             .HasPrincipalKey(e => new { e.Id, e.SanPhamId, e.ViTriKhoId }).OnDelete(DeleteBehavior.NoAction);
-        Check(history, "NguonChungTu", "([LoaiBienDong] = 1 AND [ChiTietPhieuNhapId] IS NOT NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NULL AND [SoLuongBienDong] > 0) OR ([LoaiBienDong] = 2 AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NOT NULL AND [ChiTietKiemKeId] IS NULL AND [SoLuongBienDong] < 0) OR ([LoaiBienDong] = 3 AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NOT NULL AND [SoLuongBienDong] <> 0)");
+        // Vị trí của dòng chuyển (đi hoặc đến) do dịch vụ kiểm tra; khóa ngoại bảo đảm đúng dòng phiếu và sản phẩm.
+        history.HasOne(e => e.ChiTietPhieuChuyen).WithMany()
+            .HasForeignKey(e => new { e.ChiTietPhieuChuyenId, e.SanPhamId })
+            .HasPrincipalKey(e => new { e.Id, e.SanPhamId }).OnDelete(DeleteBehavior.NoAction);
+        Check(history, "NguonChungTu", "([LoaiBienDong] IN (1, 4) AND [ChiTietPhieuNhapId] IS NOT NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NULL AND [ChiTietPhieuChuyenId] IS NULL AND (([LoaiBienDong] = 1 AND [SoLuongBienDong] > 0) OR ([LoaiBienDong] = 4 AND [SoLuongBienDong] < 0))) OR ([LoaiBienDong] IN (2, 5) AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NOT NULL AND [ChiTietKiemKeId] IS NULL AND [ChiTietPhieuChuyenId] IS NULL AND (([LoaiBienDong] = 2 AND [SoLuongBienDong] < 0) OR ([LoaiBienDong] = 5 AND [SoLuongBienDong] > 0))) OR ([LoaiBienDong] = 3 AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NOT NULL AND [ChiTietPhieuChuyenId] IS NULL AND [SoLuongBienDong] <> 0) OR ([LoaiBienDong] IN (6, 7) AND [ChiTietPhieuNhapId] IS NULL AND [ChiTietPhieuXuatId] IS NULL AND [ChiTietKiemKeId] IS NULL AND [ChiTietPhieuChuyenId] IS NOT NULL AND (([LoaiBienDong] = 6 AND [SoLuongBienDong] < 0) OR ([LoaiBienDong] = 7 AND [SoLuongBienDong] > 0)))");
         Check(history, "SoLuong", "[SoLuongTruoc] >= 0 AND [SoLuongSau] >= 0 AND [SoLuongSau] = [SoLuongTruoc] + [SoLuongBienDong]");
         Check(history, "GiaTriTon", "[GiaTriTonTruoc] >= 0 AND [GiaTriTonSau] >= 0");
         Check(history, "LyDo", "LEN(LTRIM(RTRIM([LyDo]))) > 0");

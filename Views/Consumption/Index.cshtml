@@ -1,0 +1,91 @@
+@model ConsumptionReport
+@{
+    ViewData["Title"] = "Tiêu hao theo bộ phận";
+    var filter = Model.Filter;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal value) => value.ToString("#,##0.####", vi);
+    string Number(decimal value) => value.ToString("#,##0.###", vi);
+    string Signed(decimal value) => (value > 0 ? "+" : "") + Money(value);
+    string Label(DateOnly month) => month.ToString("MM/yyyy", CultureInfo.InvariantCulture);
+    string Percent(decimal part, decimal whole) => whole == 0 ? "—" : (part / whole).ToString("0.#%", vi);
+    // Chênh lệch so với tháng trước, kèm phần trăm khi tháng trước có số.
+    string Change(decimal value, decimal previous) => previous == 0 ? Signed(value - previous) : $"{Signed(value - previous)} ({((value - previous) / previous).ToString("+0.#%;-0.#%;0%", vi)})";
+    Dictionary<string, string> Routes(DateOnly month, int? department = null)
+    {
+        var routes = new Dictionary<string, string> { ["month"] = month.ToString("yyyy-MM", CultureInfo.InvariantCulture) };
+        if (filter.WarehouseId is { } warehouse) routes["warehouseId"] = warehouse.ToString(CultureInfo.InvariantCulture);
+        if ((department ?? filter.DepartmentId) is { } chosen) routes["departmentId"] = chosen.ToString(CultureInfo.InvariantCulture);
+        if (filter.CategoryId is { } category) routes["categoryId"] = category.ToString(CultureInfo.InvariantCulture);
+        return routes;
+    }
+    var periods = new[] { (Label: "Tháng này", Month: Model.ThisMonth), (Label: "Tháng trước", Month: Model.ThisMonth.AddMonths(-1)) };
+    var receivers = Model.Departments.Count(row => row.Value != 0);
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-counts.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-cards.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-reports.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>Tiêu hao theo bộ phận</h1><p>Tháng @Label(Model.Month) · @(Model.Warehouse ?? "Tất cả kho") · @(Model.Department ?? "Tất cả bộ phận")</p></div>
+<div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" asp-action="Export" asp-all-route-data="Routes(Model.Month)"><span class="material-symbols-outlined" aria-hidden="true">download</span> Xuất Excel</a></div></div>
+
+<form method="get" asp-action="Index" class="supply-filter" role="search">
+    <div><label for="month" class="form-label">Tháng</label><input type="month" id="month" name="month" value="@filter.Month" min="2000-01" max="2100-12" class="form-control" /></div>
+    <div><label for="warehouseId" class="form-label">Kho</label><select id="warehouseId" name="warehouseId" class="form-select" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name", filter.WarehouseId))"><option value="">Tất cả kho</option></select></div>
+    <div><label for="departmentId" class="form-label">Bộ phận</label><select id="departmentId" name="departmentId" class="form-select" asp-items="@(new SelectList(Model.DepartmentChoices, "Id", "Name", filter.DepartmentId))"><option value="">Tất cả bộ phận</option></select></div>
+    <div><label for="categoryId" class="form-label">Danh mục</label><select id="categoryId" name="categoryId" class="form-select" asp-items="@(new SelectList(Model.Categories, "Id", "Name", filter.CategoryId))"><option value="">Tất cả danh mục</option></select></div>
+    <div class="supply-filter-actions"><button class="btn btn-primary" type="submit">Xem báo cáo</button><a asp-action="Index" class="btn btn-light">Đặt lại</a></div>
+    <nav class="report-periods" aria-label="Chọn nhanh tháng">
+    @foreach (var period in periods)
+    {
+        var selected = period.Month == Model.Month;
+        <a class="supply-count @(selected ? "report-period-current" : null)" asp-action="Index" asp-all-route-data="Routes(period.Month)" aria-current="@(selected ? "true" : null)">@period.Label</a>
+    }
+    </nav>
+</form>
+
+<section class="supply-cards" aria-label="Tổng giá trị">
+    <div class="supply-card supply-pending"><span class="supply-card-label">Giá trị tháng @Label(Model.Month)</span><span class="supply-card-value">@Money(Model.Total) <small>₫</small></span></div>
+    <div class="supply-card supply-cancelled"><span class="supply-card-label">Tháng trước (@Label(Model.PreviousMonth))</span><span class="supply-card-value">@Money(Model.PreviousTotal) <small>₫</small></span></div>
+    <div class="supply-card supply-issuing"><span class="supply-card-label">Chênh lệch</span><span class="supply-card-value">@Change(Model.Total, Model.PreviousTotal)</span><span class="supply-card-note">₫, so với tháng trước</span></div>
+    <div class="supply-card supply-done"><span class="supply-card-label">Bộ phận nhận hàng</span><span class="supply-card-value">@receivers <small>bộ phận</small></span></div>
+</section>
+
+<section class="surface-card" aria-labelledby="by-department-title">
+    <div class="supply-list-heading"><h2 id="by-department-title">Theo bộ phận</h2><span class="supply-count">@Model.Departments.Count bộ phận</span></div>
+    @if (Model.Departments.Count == 0)
+    {
+        <div class="empty-state"><h2>Chưa có hàng xuất cho bộ phận nào</h2><p>Trong @Model.Months.Count tháng đến hết @Label(Model.Month) không có phiếu xuất đã xác nhận khớp bộ lọc.</p></div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Bộ phận</th><th class="text-end">Số phiếu xuất</th><th class="text-end">Tháng @Label(Model.Month) (₫)</th><th class="text-end">Tháng trước (₫)</th><th class="text-end">Chênh lệch (₫)</th><th class="text-end">Tỷ lệ trong tháng</th></tr></thead><tbody>
+        @foreach (var row in Model.Departments)
+        {
+            <tr><td><a asp-action="Index" asp-all-route-data="Routes(Model.Month, row.Id)"><strong>@row.Name</strong></a><small class="table-subtext">@row.Code</small></td><td class="text-end">@row.Documents</td><td class="text-end"><strong>@Money(row.Value)</strong></td><td class="text-end">@Money(row.Previous)</td><td class="text-end">@Change(row.Value, row.Previous)</td><td class="text-end">@Percent(row.Value, Model.Total)</td></tr>
+        }
+        </tbody><tfoot><tr><td>Tổng cộng</td><td class="text-end">@Model.Departments.Sum(row => row.Documents)</td><td class="text-end">@Money(Model.Total)</td><td class="text-end">@Money(Model.PreviousTotal)</td><td class="text-end">@Change(Model.Total, Model.PreviousTotal)</td><td></td></tr></tfoot></table></div>
+    }
+</section>
+
+@if (Model.Departments.Count > 0)
+{
+    <section class="surface-card" aria-labelledby="trend-title">
+        <div class="supply-list-heading"><h2 id="trend-title">@Model.Months.Count tháng gần nhất (₫)</h2></div>
+        <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Bộ phận</th>@foreach (var month in Model.Months) {<th class="text-end"><a asp-action="Index" asp-all-route-data="Routes(month)">@Label(month)</a></th>}</tr></thead><tbody>
+        @foreach (var row in Model.Departments)
+        {
+            <tr><td>@row.Name</td>@foreach (var value in row.Trend) {<td class="text-end">@(value == 0 ? "—" : Money(value))</td>}</tr>
+        }
+        </tbody><tfoot><tr><td>Tổng cộng</td>@for (var index = 0; index < Model.Months.Count; index++) { var column = index; <td class="text-end">@Money(Model.Departments.Sum(row => row.Trend[column]))</td> }</tr></tfoot></table></div>
+    </section>
+
+    <section class="surface-card" aria-labelledby="lines-title">
+        <div class="supply-list-heading"><h2 id="lines-title">Chi tiết vật tư</h2><span class="supply-count">@Model.Lines.Count dòng</span></div>
+        <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Bộ phận</th><th>Sản phẩm</th><th class="text-end">SL tháng @Label(Model.Month)</th><th class="text-end">Giá trị (₫)</th><th class="text-end">SL tháng trước</th><th class="text-end">Giá trị tháng trước (₫)</th></tr></thead><tbody>
+        @foreach (var line in Model.Lines)
+        {
+            <tr><td>@line.Department</td><td><a asp-controller="Products" asp-action="Details" asp-route-id="@line.ProductId"><strong>@line.Name</strong></a><small class="table-subtext">@line.Code · @line.Category</small></td><td class="text-end">@Number(line.Quantity) <small>@line.Unit</small></td><td class="text-end">@Money(line.Value)</td><td class="text-end">@Number(line.PreviousQuantity) <small>@line.Unit</small></td><td class="text-end">@Money(line.PreviousValue)</td></tr>
+        }
+        </tbody></table></div>
+        <p class="report-note">Chỉ tính phiếu xuất đã xác nhận, theo giá vốn lúc xuất (giống cột Xuất của báo cáo nhập–xuất–tồn). Phiếu xuất bị hủy sau khi xác nhận được trừ lại ở tháng hủy, nên số của tháng đã qua không đổi; vì vậy một tháng có thể có số âm. Chuyển kho và kiểm kê không tính là tiêu hao.</p>
+    </section>
+}
+</div>

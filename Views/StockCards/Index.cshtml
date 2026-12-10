@@ -1,0 +1,91 @@
+@model StockCardPage
+@using QuanLyKhoKCN.Models.Entities
+@{
+    ViewData["Title"] = "Thẻ kho";
+    var filter = Model.Filter;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var summary = Model.Summary;
+    var unit = Model.Product?.Unit;
+    string Number(decimal value) => value.ToString("#,##0.###", vi);
+    string Money(decimal value) => value.ToString("#,##0.####", vi);
+    string? Day(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string Css(StockCardRow row) => row.Type switch
+    {
+        LoaiBienDongKho.NhapKho => "done", LoaiBienDongKho.XuatKho => "pending",
+        LoaiBienDongKho.ChuyenDi or LoaiBienDongKho.ChuyenDen => "issuing",
+        LoaiBienDongKho.HuyNhapKho or LoaiBienDongKho.HuyXuatKho => "rejected", _ => "approved"
+    };
+    // Ghi chú dưới ô tổng: chỉ kể các loại có phát sinh, để ô không quá dài.
+    string Parts(params (string Name, decimal Quantity)[] parts)
+    {
+        var shown = parts.Where(part => part.Quantity != 0).Select(part => $"{part.Name} {Number(Math.Abs(part.Quantity))}").ToList();
+        return shown.Count == 0 ? "Không có thay đổi" : string.Join(" · ", shown);
+    }
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-counts.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-cards.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>Thẻ kho</h1><p>Xem tồn của một sản phẩm đã thay đổi qua những phiếu nào. Trang này chỉ để xem.</p></div>
+@if (Model.Product is not null)
+{
+    <a class="btn btn-outline-primary" asp-action="Export" asp-route-productId="@filter.ProductId" asp-route-warehouseId="@filter.WarehouseId" asp-route-locationId="@filter.LocationId" asp-route-type="@((int?)filter.Type)" asp-route-from="@Day(filter.From)" asp-route-to="@Day(filter.To)"><span class="material-symbols-outlined" aria-hidden="true">download</span> Xuất Excel</a>
+}
+</div>
+<form method="get" asp-action="Index" class="supply-filter" role="search" id="stock-card-filter">
+    <div class="supply-filter-search"><label for="productId" class="form-label">Sản phẩm</label><select id="productId" name="productId" class="form-select" required asp-items="@(new SelectList(Model.Products, "Id", "Name", filter.ProductId))"><option value="">Chọn sản phẩm</option></select></div>
+    <div><label for="warehouseId" class="form-label">Kho</label><select id="warehouseId" name="warehouseId" class="form-select" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name", filter.WarehouseId))"><option value="">Tất cả kho</option></select></div>
+    <div><label for="locationId" class="form-label">Vị trí</label><select id="locationId" name="locationId" class="form-select"><option value="">Tất cả vị trí</option>@foreach (var location in Model.Locations) { <option value="@location.Id" data-warehouse="@location.WarehouseId" selected="@(filter.LocationId == location.Id)">@location.Name</option> }</select></div>
+    <div><label for="type" class="form-label">Loại thay đổi</label><select id="type" name="type" class="form-select"><option value="">Tất cả</option>@foreach (var item in StockCardRow.Types) { <option value="@((int)item.Type)" selected="@(filter.Type == item.Type)">@item.Name</option> }</select></div>
+    <div><label for="from" class="form-label">Từ ngày</label><input type="date" id="from" name="from" value="@Day(filter.From)" class="form-control" /></div>
+    <div><label for="to" class="form-label">Đến ngày</label><input type="date" id="to" name="to" value="@Day(filter.To)" class="form-control" /></div>
+    <div class="supply-filter-actions"><button class="btn btn-primary" type="submit">Xem thẻ kho</button><a asp-action="Index" class="btn btn-light">Đặt lại</a></div>
+</form>
+
+@if (Model.Product is null)
+{
+    <section class="surface-card"><div class="empty-state"><h2>Hãy chọn một sản phẩm</h2><p>Chọn sản phẩm ở trên rồi bấm “Xem thẻ kho”.</p></div></section>
+}
+else
+{
+    <section class="supply-cards" aria-label="Tổng hợp trong kỳ">
+        <div class="supply-card supply-issuing"><span><span class="supply-card-label">Tồn đầu kỳ</span><span class="supply-card-value">@Number(summary.Opening.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Money(summary.Opening.Value) ₫</span></div>
+        <div class="supply-card supply-done"><span><span class="supply-card-label">Tổng tăng</span><span class="supply-card-value">@(summary.Increase.Quantity == 0 ? "" : "+")@Number(summary.Increase.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Parts(("Nhập", summary.Received.Quantity), ("Chuyển đến", summary.TransferIn.Quantity), ("Kiểm kê thừa", summary.CountUp.Quantity), ("Hủy phiếu xuất", summary.CancelledIssues.Quantity))</span></div>
+        <div class="supply-card supply-pending"><span><span class="supply-card-label">Tổng giảm</span><span class="supply-card-value">@(summary.Decrease.Quantity == 0 ? "" : "−")@Number(-summary.Decrease.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Parts(("Xuất", summary.Issued.Quantity), ("Chuyển đi", summary.TransferOut.Quantity), ("Kiểm kê thiếu", summary.CountDown.Quantity), ("Hủy phiếu nhập", summary.CancelledReceipts.Quantity))</span></div>
+        <div class="supply-card supply-approved"><span><span class="supply-card-label">Tồn cuối kỳ</span><span class="supply-card-value">@Number(summary.Closing.Quantity) <small>@unit</small></span></span><span class="supply-card-note">@Money(summary.Closing.Value) ₫</span></div>
+    </section>
+    @if (Model.CurrentStock == Model.HistoryStock)
+    {
+        <p class="card-check"><span class="material-symbols-outlined" aria-hidden="true">verified</span><span>Số lượng trong lịch sử khớp với tồn hiện tại của phạm vi đã chọn: <strong>@Number(Model.CurrentStock) @unit</strong>.</span></p>
+    }
+    else
+    {
+        <div class="alert alert-danger mb-0" role="alert"><strong>Lịch sử không khớp tồn hiện tại.</strong> Theo lịch sử: @Number(Model.HistoryStock); tồn hiện tại: @Number(Model.CurrentStock) @unit. Hãy tải lại trang. Nếu vẫn lệch, có thể dữ liệu đã bị sửa trực tiếp trong SQL Server; hãy báo quản trị viên.</div>
+    }
+    @if (filter.Type.HasValue) { <p class="supply-hint">Bộ lọc loại chỉ ẩn bớt dòng. Bốn số tổng hợp và cột “Tồn sau” vẫn tính đủ mọi loại thay đổi.</p> }
+
+    <section class="surface-card" aria-labelledby="card-title">
+        <div class="supply-list-heading"><h2 id="card-title">@Model.Product.Name <small class="table-subtext">@Model.Product.Code</small></h2><span class="supply-count">@Model.Results.TotalCount thay đổi</span></div>
+        @if (Model.Results.Items.Count == 0) { <div class="empty-state"><h2>Không có thay đổi phù hợp</h2><p>Sản phẩm không có thay đổi nào theo bộ lọc này.</p></div> }
+        else
+        {
+            <div class="table-responsive"><table class="table app-table card-table mb-0"><thead><tr><th>Thời gian</th><th>Loại / Mã phiếu</th><th>Kho / Vị trí</th><th class="text-end">Thay đổi</th><th class="text-end">Tồn sau</th><th class="text-end">Giá trị thay đổi (₫)</th><th class="text-end">Giá trị tồn sau (₫)</th><th>Người thực hiện</th></tr></thead><tbody>
+            @foreach (var row in Model.Results.Items)
+            {
+                var at = row.At.ToOffset(TimeSpan.FromHours(7));
+                <tr>
+                    <td class="text-nowrap" data-label="Thời gian">@at.ToString("HH:mm:ss")<small class="table-subtext">@at.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)</small></td>
+                    <td class="card-document"><span class="supply-badge supply-@Css(row)">@row.Label</span><a class="supply-code" asp-controller="@row.Controller" asp-action="Details" asp-route-id="@row.DocumentId" title="@row.Reason">@SupplyLabels.ShortCode(row.Code)</a></td>
+                    <td data-label="Kho / Vị trí">@row.Warehouse<small class="table-subtext">@row.Location</small></td>
+                    <td class="text-end count-difference @(row.Change < 0 ? "count-minus" : "count-plus")" data-label="Thay đổi">@(row.Change > 0 ? "+" : "")@Number(row.Change)</td>
+                    <td class="text-end" data-label="Tồn sau"><strong>@Number(row.Balance)</strong></td>
+                    <td class="text-end" data-label="Giá trị thay đổi (₫)">@(row.ValueChange > 0 ? "+" : "")@Money(row.ValueChange)</td>
+                    <td class="text-end" data-label="Giá trị tồn sau (₫)">@Money(row.ValueBalance)</td>
+                    <td data-label="Người thực hiện">@row.Actor</td>
+                </tr>
+            }
+            </tbody></table></div>
+        }
+        <partial name="_CatalogPagination" model="new PaginationViewModel(Model.Results.Page, Model.Results.TotalPages, Model.Results.TotalCount, Model.Results.PageSize)" />
+    </section>
+}
+</div>
+@section Scripts { <script src="~/js/stock-cards.js" asp-append-version="true"></script> }

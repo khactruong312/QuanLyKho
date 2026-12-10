@@ -23,7 +23,9 @@ Quyền được kiểm tra ở controller và service, đối chiếu tài kho�
 3. Mở `/Products`: tạo sản phẩm với mã duy nhất, tên, danh mục, đơn vị tính, nhà cung cấp tùy chọn, giá nhập tham khảo và mức tồn tối thiểu.
 4. Kiểm tra tìm kiếm theo mã/tên/barcode, bộ lọc trạng thái và phân trang 20 dòng. Dữ liệu ngừng sử dụng vẫn tra cứu được.
 
-Giá và mức tồn chấp nhận dấu chấm hoặc dấu phẩy thập phân, không dùng dấu phân cách hàng nghìn. Giá tối đa 4 chữ số thập phân; mức tồn tối đa 3. Giá phải không âm và dưới 10^14; mức tồn phải không âm và dưới 10^15. Hệ thống kiểm tra lại phía server.
+Giá và mức tồn chấp nhận dấu chấm hoặc dấu phẩy thập phân, không dùng dấu phân cách hàng nghìn; số kiểu `1.500` (dấu chấm, đúng 3 chữ số phía sau) bị báo lỗi vì không rõ là 1500 hay 1,5. Giá tối đa 4 chữ số thập phân; mức tồn tối đa 3. Giá phải không âm và dưới 10^14; mức tồn phải không âm và dưới 10^15. Hệ thống kiểm tra lại phía server.
+
+Ba cột `TheoDoiLo`, `TheoDoiHanSuDung`, `TheoDoiSerial` vẫn có trong database nhưng form và trang chi tiết sản phẩm không còn hiện (09/12/2026): phiếu nhập, xuất chưa ghi số lô, hạn dùng hay serial, nên ô này dễ làm người dùng tưởng web đang theo dõi. Sửa sản phẩm giữ nguyên giá trị đã lưu; khi làm quản lý lô và hạn dùng thật sẽ hiện lại.
 
 ## Lọc, xuất Excel và in tem
 

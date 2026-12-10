@@ -1,0 +1,16 @@
+@model StockReport
+@{
+    Layout = null;
+    string Day(DateOnly value) => value.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    var printed = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
+}
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Báo cáo nhập–xuất–tồn @Model.From.ToString("yyyyMMdd")-@Model.To.ToString("yyyyMMdd")</title><partial name="_ThemeFonts" /><link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" /><link rel="stylesheet" href="~/css/theme-tokens.generated.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/warehouse-print.css" asp-append-version="true" /></head><body>
+<nav class="print-controls"><button type="button" id="print-document" class="btn btn-primary">In hoặc lưu PDF</button><a asp-action="Index" asp-route-from="@Model.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" asp-route-to="@Model.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" asp-route-warehouseId="@Model.Filter.WarehouseId" asp-route-categoryId="@Model.Filter.CategoryId" asp-route-search="@Model.Filter.Search" asp-route-showEmpty="@(Model.Filter.ShowEmpty ? "true" : null)" class="btn btn-light">Quay lại báo cáo</a></nav>
+<main class="print-sheet"><p>HỆ THỐNG QUẢN LÝ KHO KCN</p><h1>BÁO CÁO NHẬP–XUẤT–TỒN</h1><p class="text-center">Từ ngày @Day(Model.From) đến ngày @Day(Model.To)</p>
+<p>Kho: <strong>@(Model.Warehouse ?? "Tất cả")</strong> · Danh mục: <strong>@(Model.Category ?? "Tất cả")</strong>@if (Model.Filter.Search is not null) { <span> · Tìm kiếm: <strong>@Model.Filter.Search</strong></span> }<br />Thời điểm lập: @printed · @Model.Rows.Count sản phẩm</p>
+@if (ViewData["MonthClose"] is MonthCloseStatus monthClose) { <partial name="_MonthClose" model="monthClose" /> }
+@if (Model.Mismatches.Count > 0) { <p><strong>CẢNH BÁO: @Model.Mismatches.Count sản phẩm có lịch sử không khớp tồn hiện tại. Cần kiểm tra trước khi sử dụng số liệu.</strong></p> }
+<div class="table-responsive"><partial name="_Table" model="(Model, Model.Rows, false)" /></div>
+<p class="mt-3">Mỗi ô gồm số lượng (trên) và giá trị ₫ (dưới). Tồn cuối kỳ = Tồn đầu kỳ + Nhập − Xuất + Điều chỉnh. Dòng tổng chỉ cộng giá trị.</p>
+<div class="signature-row"><div>Người lập báo cáo<br /><small>(Ký, ghi rõ họ tên)</small></div><div>Thủ kho<br /><small>(Ký, ghi rõ họ tên)</small></div><div>Người phụ trách<br /><small>(Ký, ghi rõ họ tên)</small></div></div>
+</main><script src="~/js/warehouse-documents.js" asp-append-version="true"></script></body></html>

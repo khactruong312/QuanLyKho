@@ -130,7 +130,7 @@ public static class IdentityBootstrapper
         return Console.ReadLine()?.Trim();
     }
 
-    private static string ReadPassword()
+    internal static string ReadPassword()
     {
         var buffer = new StringBuilder();
         while (true)

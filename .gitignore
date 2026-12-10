@@ -12,6 +12,18 @@ obj/
 appsettings.Local.json
 secrets.json
 
+# Sao lưu, database, chứng chỉ và khóa: không bao giờ đưa lên Git.
+*.bak
+*.mdf
+*.ldf
+*.pfx
+*.p12
+*.pem
+*.key
+*.publishsettings
+*.pubxml.user
+DataProtection-Keys/
+
 # Log khi chạy ứng dụng.
 *.log
 
@@ -20,3 +32,7 @@ node_modules/
 
 # Ảnh sản phẩm do người dùng tải lên, lưu ngoài wwwroot.
 App_Data/ProductImages/
+App_Data/backup-status.json
+App_Data/keys/
+App_Data.khoi-phuc-*/
+App_Data.truoc-khoi-phuc-*/

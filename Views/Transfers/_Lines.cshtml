@@ -1,0 +1,6 @@
+@model TransferDetails
+@using QuanLyKhoKCN.Models.Entities
+@{ var priced = Model.Header.Status == TrangThaiChungTu.DaXacNhan; }
+<div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Sản phẩm</th><th>Đơn vị</th><th>Vị trí đi</th><th>Vị trí đến</th><th class="text-end">Số lượng</th><th class="text-end">Giá vốn (₫)</th><th class="text-end">Giá trị (₫)</th></tr></thead><tbody>
+@foreach (var row in Model.Lines) { <tr><td>@row.Name<small class="table-subtext">@row.Code</small></td><td>@row.Unit</td><td>@row.FromLocation</td><td>@row.ToLocation</td><td class="text-end">@row.Quantity.ToString("#,##0.###")</td><td class="text-end">@(priced ? row.Price.ToString("#,##0.####") : "Chưa chốt")</td><td class="text-end">@(priced ? row.Total.ToString("#,##0.####") : "—")</td></tr> }
+</tbody><tfoot><tr><td colspan="6"><strong>Tổng giá trị chuyển</strong></td><td class="text-end"><strong>@(priced ? Model.Header.Total.ToString("#,##0.####") : "Chốt khi xác nhận")</strong></td></tr></tfoot></table></div>

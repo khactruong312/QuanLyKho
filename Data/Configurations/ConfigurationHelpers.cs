@@ -38,15 +38,26 @@ internal static class ConfigurationHelpers
     internal static void Check<T>(EntityTypeBuilder<T> builder, string suffix, string sql) where T : class
         => builder.ToTable(table => table.HasCheckConstraint($"CK_{builder.Metadata.GetTableName()}_{suffix}", sql));
 
+    /// <summary>Phiếu nhập và phiếu xuất: nháp → đã xác nhận → (Quản trị viên) hủy sau xác nhận; hoặc nháp → đã hủy.</summary>
     internal static void Document<T>(EntityTypeBuilder<T> builder) where T : class
+    {
+        Confirmation(builder, "[TrangThai] IN (0, 1, 2, 3)", "1, 3", "0, 2");
+        builder.HasIndex("KhoId", "NgayTao");
+        User(builder, "NguoiHuyId");
+        builder.Property<DateTimeOffset?>("NgayHuy").HasPrecision(3);
+        builder.Property<string>("LyDoHuy").HasMaxLength(500);
+        Check(builder, "HuySauXacNhan", "([TrangThai] = 3 AND [NguoiHuyId] IS NOT NULL AND [NgayHuy] IS NOT NULL AND [NgayHuy] >= [NgayXacNhan] AND LEN(LTRIM(RTRIM([LyDoHuy]))) > 0) OR ([TrangThai] <> 3 AND [NguoiHuyId] IS NULL AND [NgayHuy] IS NULL AND [LyDoHuy] IS NULL)");
+    }
+
+    /// <summary>Người tạo, người/thời điểm xác nhận, ghi chú và trạng thái của một chứng từ kho.</summary>
+    internal static void Confirmation<T>(EntityTypeBuilder<T> builder, string statuses, string confirmed, string unconfirmed) where T : class
     {
         User(builder, "NguoiTaoId");
         User(builder, "NguoiXacNhanId");
         builder.Property<DateTimeOffset?>("NgayXacNhan").HasPrecision(3);
         builder.Property<string>("GhiChu").HasMaxLength(2000);
         builder.HasIndex("TrangThai", "NgayTao");
-        builder.HasIndex("KhoId", "NgayTao");
-        Check(builder, "TrangThai", "[TrangThai] IN (0, 1, 2)");
-        Check(builder, "XacNhan", "([TrangThai] = 1 AND [NguoiXacNhanId] IS NOT NULL AND [NgayXacNhan] IS NOT NULL AND [NgayXacNhan] >= [NgayTao]) OR ([TrangThai] IN (0, 2) AND [NguoiXacNhanId] IS NULL AND [NgayXacNhan] IS NULL)");
+        Check(builder, "TrangThai", statuses);
+        Check(builder, "XacNhan", $"([TrangThai] IN ({confirmed}) AND [NguoiXacNhanId] IS NOT NULL AND [NgayXacNhan] IS NOT NULL AND [NgayXacNhan] >= [NgayTao]) OR ([TrangThai] IN ({unconfirmed}) AND [NguoiXacNhanId] IS NULL AND [NgayXacNhan] IS NULL)");
     }
 }

@@ -1,0 +1,70 @@
+@model SupplyRequestList
+@using QuanLyKhoKCN.Models.Entities
+@{
+    ViewData["Title"] = "Yêu cầu cấp phát";
+    var filter = Model.Filter;
+    int Count(TrangThaiYeuCau status) => Model.Counts.GetValueOrDefault(status);
+    var cards = new[]
+    {
+        (Status: TrangThaiYeuCau.ChoDuyet, Label: "Chờ phê duyệt", Icon: "pending_actions", Note: "Chờ quản trị viên duyệt"),
+        (Status: TrangThaiYeuCau.DaDuyet, Label: "Đã duyệt - Chờ xuất", Icon: "assignment_turned_in", Note: "Chờ thủ kho xuất hàng"),
+        (Status: TrangThaiYeuCau.DangCapPhat, Label: "Đang cấp phát", Icon: "forklift", Note: "Đã xuất một phần"),
+        (Status: TrangThaiYeuCau.HoanThanh, Label: "Hoàn thành", Icon: "task_alt", Note: "Đã xuất đủ số được duyệt")
+    };
+    // Giữ bộ lọc và số trang khi chọn một yêu cầu khác.
+    Dictionary<string, string> Select(int id)
+    {
+        var routes = Context.Request.Query.ToDictionary(pair => pair.Key, pair => pair.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+        routes["selected"] = id.ToString(CultureInfo.InvariantCulture);
+        return routes;
+    }
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>Danh sách yêu cầu cấp phát vật tư</h1><p>@(Model.ShowAll ? "Nhân viên gửi yêu cầu → Quản trị viên duyệt → Thủ kho xuất hàng." : "Các yêu cầu do bạn tạo.")</p></div><div class="d-flex gap-2 flex-wrap"><a href="@(Url.Action("Export") + Context.Request.QueryString)" class="btn btn-outline-primary"><span class="material-symbols-outlined" aria-hidden="true">download</span> Xuất Excel</a><a asp-action="Create" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">add_circle</span> Tạo yêu cầu mới</a></div></div>
+
+<section class="supply-cards" aria-label="Số yêu cầu theo trạng thái">
+@foreach (var card in cards)
+{
+    <a class="supply-card supply-@SupplyLabels.Css(card.Status)" asp-action="Index" asp-route-status="@((int)card.Status)">
+        <span class="supply-card-top"><span><span class="supply-card-label">@card.Label</span><span class="supply-card-value">@Count(card.Status) <small>yêu cầu</small></span></span><span class="supply-card-icon material-symbols-outlined" aria-hidden="true">@card.Icon</span></span>
+        <span class="supply-card-note">@card.Note</span>
+    </a>
+}
+</section>
+
+<form method="get" asp-action="Index" class="supply-filter" role="search">
+    <div class="supply-filter-search"><label for="search" class="form-label">Tìm kiếm</label><input id="search" name="search" value="@filter.Search" class="form-control" type="search" maxlength="200" placeholder="Mã, mục đích hoặc người yêu cầu" /></div>
+    @if (Model.ShowAll) { <div><label for="departmentId" class="form-label">Bộ phận</label><select id="departmentId" name="departmentId" class="form-select" asp-items="@(new SelectList(Model.Departments, "Id", "Name", filter.DepartmentId))"><option value="">Tất cả bộ phận</option></select></div> }
+    <div><label for="status" class="form-label">Trạng thái</label><select id="status" name="status" class="form-select"><option value="">Tất cả</option>@foreach (var status in Enum.GetValues<TrangThaiYeuCau>()) { <option value="@((int)status)" selected="@(filter.Status == status)">@SupplyLabels.Status(status)</option> }</select></div>
+    <div><label for="from" class="form-label">Từ ngày</label><input type="date" id="from" name="from" value="@filter.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="form-control" /></div>
+    <div><label for="to" class="form-label">Đến ngày</label><input type="date" id="to" name="to" value="@filter.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="form-control" /></div>
+    <div class="supply-filter-actions"><button class="btn btn-primary" type="submit">Tìm kiếm</button><a asp-action="Index" class="btn btn-light">Đặt lại</a></div>
+</form>
+
+<div class="supply-grid">
+    <section class="surface-card supply-list" aria-labelledby="supply-list-title">
+        <div class="supply-list-heading"><h2 id="supply-list-title">Danh sách yêu cầu</h2><span class="supply-count">@Model.Results.TotalCount yêu cầu</span></div>
+        @if (Model.Results.Items.Count == 0) { <div class="empty-state"><h2>Chưa có yêu cầu phù hợp</h2><p>Tạo yêu cầu mới hoặc thay đổi bộ lọc.</p></div> }
+        else
+        {
+            <div class="table-responsive"><table class="table app-table supply-table mb-0"><thead><tr><th>Mã yêu cầu</th><th>Người yêu cầu</th><th>Mục đích cấp phát</th><th>Thời gian</th><th>Trạng thái</th></tr></thead><tbody>
+            @foreach (var row in Model.Results.Items)
+            {
+                var current = row.Id == Model.Selected?.Header.Id;
+                var created = row.CreatedAt.ToOffset(TimeSpan.FromHours(7));
+                <tr class="@(current ? "supply-row-current" : null)">
+                    <td><a class="supply-code" asp-action="Index" asp-all-route-data="Select(row.Id)" asp-fragment="supply-detail" aria-current="@(current ? "true" : null)" title="@row.Code">@SupplyLabels.ShortCode(row.Code)</a></td>
+                    <td>@row.Requester<small class="table-subtext">@row.Department</small></td>
+                    <td><span class="supply-reason">@row.Reason</span><small class="table-subtext">@row.LineCount mục vật tư · @row.Warehouse</small></td>
+                    <td class="text-nowrap">@created.ToString("HH:mm")<small class="table-subtext">@created.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)</small></td>
+                    <td><span class="supply-badge supply-@SupplyLabels.Css(row.Status)">@SupplyLabels.Status(row.Status)</span></td>
+                </tr>
+            }
+            </tbody></table></div>
+        }
+        <partial name="_CatalogPagination" model="new PaginationViewModel(Model.Results.Page, Model.Results.TotalPages, Model.Results.TotalCount, Model.Results.PageSize)" />
+    </section>
+    @if (Model.Selected is not null) { <div id="supply-detail" class="supply-side"><partial name="_Panel" model="Model.Selected" /></div> }
+</div>
+</div>

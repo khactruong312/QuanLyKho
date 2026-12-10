@@ -1,0 +1,28 @@
+@model (StockReport Report, IReadOnlyList<StockReportRow> Rows, bool Links)
+@{
+    var report = Model.Report;
+    var totals = report.Totals;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Number(decimal value) => value.ToString("#,##0.###", vi);
+    string Money(decimal value) => value.ToString("#,##0.####", vi);
+    string Iso(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string Plus(decimal value) => value > 0 ? "+" : "";
+}
+<table class="table app-table card-table report-table mb-0"><thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Đơn vị</th><th class="text-end">Tồn đầu kỳ</th><th class="text-end">Nhập</th><th class="text-end">Xuất</th><th class="text-end">Điều chỉnh</th><th class="text-end">Chuyển kho</th><th class="text-end">Tồn cuối kỳ</th></tr></thead><tbody>
+@foreach (var row in Model.Rows)
+{
+    <tr>
+        <td class="card-document">@if (Model.Links) { <a asp-controller="StockCards" asp-action="Index" asp-route-productId="@row.ProductId" asp-route-warehouseId="@report.Filter.WarehouseId" asp-route-from="@Iso(report.From)" asp-route-to="@Iso(report.To)" title="Xem thẻ kho cùng kỳ">@row.Name</a> } else { @row.Name }<small class="table-subtext">@row.Code</small></td>
+        <td data-label="Danh mục">@row.Category</td>
+        <td data-label="Đơn vị">@row.Unit</td>
+        <td class="text-end" data-label="Tồn đầu kỳ">@Number(row.Opening.Quantity)<small class="table-subtext">@Money(row.Opening.Value)</small></td>
+        <td class="text-end" data-label="Nhập">@Number(row.Received.Quantity)<small class="table-subtext">@Money(row.Received.Value)</small></td>
+        <td class="text-end" data-label="Xuất">@Number(row.Issued.Quantity)<small class="table-subtext">@Money(row.Issued.Value)</small></td>
+        <td class="text-end" data-label="Điều chỉnh">@Plus(row.Adjusted.Quantity)@Number(row.Adjusted.Quantity)<small class="table-subtext">@Plus(row.Adjusted.Value)@Money(row.Adjusted.Value)</small></td>
+        <td class="text-end" data-label="Chuyển kho">@Plus(row.Transferred.Quantity)@Number(row.Transferred.Quantity)<small class="table-subtext">@Plus(row.Transferred.Value)@Money(row.Transferred.Value)</small></td>
+        <td class="text-end" data-label="Tồn cuối kỳ"><strong>@Number(row.Closing.Quantity)</strong><small class="table-subtext">@Money(row.Closing.Value)</small></td>
+    </tr>
+}
+@* Đặt trong tbody để bản in chỉ hiện tổng một lần ở cuối, không lặp lại trên mỗi trang. *@
+<tr class="report-total"><td class="card-document" colspan="3"><strong>Tổng giá trị (₫)</strong></td><td class="text-end" data-label="Tồn đầu kỳ"><strong>@Money(totals.Opening)</strong></td><td class="text-end" data-label="Nhập"><strong>@Money(totals.Received)</strong></td><td class="text-end" data-label="Xuất"><strong>@Money(totals.Issued)</strong></td><td class="text-end" data-label="Điều chỉnh"><strong>@Plus(totals.Adjusted)@Money(totals.Adjusted)</strong></td><td class="text-end" data-label="Chuyển kho"><strong>@Plus(totals.Transferred)@Money(totals.Transferred)</strong></td><td class="text-end" data-label="Tồn cuối kỳ"><strong>@Money(totals.Closing)</strong></td></tr>
+</tbody></table>

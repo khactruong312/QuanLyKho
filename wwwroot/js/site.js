@@ -5,6 +5,17 @@
 (() => {
     "use strict";
 
+    // Số kiểu "1.500" (dấu chấm, đúng 3 chữ số sau) không rõ là 1500 hay 1,5: trả về thông báo, giống máy chủ
+    // (DecimalInputBinder) và nhập Excel. Các trang khác (phiếu, kiểm kê, quét mã) cũng dùng hàm này.
+    window.qlkAmbiguousNumber = (text) => {
+        const value = String(text ?? "").trim();
+        const match = /^(\d+)\.(\d{3})$/.exec(value);
+        if (!match) return null;
+        const fraction = match[2].replace(/0+$/, "");
+        const plain = (match[1] + match[2]).replace(/^0+/, "") || "0";
+        return `Không rõ “${value}” là ${plain} hay ${fraction ? `${match[1]},${fraction}` : match[1]}. Gõ số liền không có dấu chấm ngăn hàng nghìn, số lẻ dùng dấu phẩy.`;
+    };
+
     // 1. Existing Decimal Input Formatter & Validator
     document.querySelectorAll("input.decimal-input").forEach((input) => {
         const validate = () => {
@@ -13,7 +24,8 @@
             const scale = Number(input.dataset.scale || 4);
             const emptyAllowed = value === "" && input.dataset.optional === "true";
             const valid = emptyAllowed || (/^\d+(?:[.,]\d+)?$/.test(value) && (parts.length < 2 || parts[1].length <= scale));
-            input.setCustomValidity(valid ? "" : `Nhập số không âm, tối đa ${scale} chữ số thập phân và không dùng dấu phân cách hàng nghìn.`);
+            input.setCustomValidity(window.qlkAmbiguousNumber(value)
+                ?? (valid ? "" : `Nhập số không âm, tối đa ${scale} chữ số thập phân, số lẻ dùng dấu phẩy (2,5), không dùng dấu ngăn hàng nghìn.`));
         };
         input.addEventListener("input", validate);
         validate();
@@ -82,21 +94,38 @@
     checkSqlServerStatus();
     setInterval(checkSqlServerStatus, 60000);
 
-    // 6. Mobile sidebar toggle. Desktop follows the fixed 16rem reference layout.
+    // 6. Thanh trên cùng: luôn ghim ở đầu trang, chỉ đổ bóng khi trang đã cuộn xuống.
+    const header = document.getElementById("enterpriseHeader");
+    if (header) {
+        let shadowPending = false;
+        const updateHeaderShadow = () => {
+            shadowPending = false;
+            header.classList.toggle("is-scrolled", window.scrollY > 4);
+        };
+        window.addEventListener("scroll", () => {
+            if (shadowPending) return;
+            shadowPending = true;
+            window.requestAnimationFrame(updateHeaderShadow);
+        }, { passive: true });
+        updateHeaderShadow();
+    }
+
+    // 7. Menu trên điện thoại/máy tính bảng (dưới 992px): nút menu mở ngăn kéo qua Bootstrap (data-bs-toggle).
+    // Ở đây chỉ báo trạng thái mở/đóng cho trình đọc màn hình và đóng ngăn kéo khi màn hình rộng ra cỡ máy tính
+    // (xoay máy tính bảng), để lớp phủ tối không còn che trang.
     const sidebarToggleBtn = document.getElementById("sidebarToggleBtn");
     const sidebarElement = document.getElementById("appSidebar");
     document.body.classList.remove("sidebar-collapsed");
 
     if (sidebarToggleBtn && sidebarElement) {
-        sidebarToggleBtn.addEventListener("click", () => {
-            if (window.innerWidth < 992 && window.bootstrap?.Offcanvas) {
-                const offcanvasInstance = window.bootstrap.Offcanvas.getOrCreateInstance(sidebarElement);
-                offcanvasInstance.toggle();
-            }
+        sidebarElement.addEventListener("show.bs.offcanvas", () => sidebarToggleBtn.setAttribute("aria-expanded", "true"));
+        sidebarElement.addEventListener("hidden.bs.offcanvas", () => sidebarToggleBtn.setAttribute("aria-expanded", "false"));
+        window.matchMedia("(min-width: 992px)").addEventListener("change", (event) => {
+            if (event.matches) window.bootstrap?.Offcanvas?.getInstance(sidebarElement)?.hide();
         });
     }
 
-    // 7. Future Roadmap Feature Modal Dynamic Content
+    // 8. Future Roadmap Feature Modal Dynamic Content
     const futureModal = document.getElementById("futureFeatureModal");
     if (futureModal) {
         futureModal.addEventListener("show.bs.modal", (event) => {

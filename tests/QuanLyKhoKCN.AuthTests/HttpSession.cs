@@ -4,11 +4,12 @@ using System.Text.RegularExpressions;
 internal sealed class HttpSession : IDisposable
 {
     private readonly HttpClientHandler handler = new() { AllowAutoRedirect = false, CookieContainer = new CookieContainer() };
+    internal HttpClientHandler Handler => handler;
     internal HttpClient Client { get; }
 
-    internal HttpSession(Uri address)
+    internal HttpSession(Uri address, TimeSpan? timeout = null)
     {
-        Client = new HttpClient(handler) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(20) };
+        Client = new HttpClient(handler) { BaseAddress = address, Timeout = timeout ?? TimeSpan.FromSeconds(20) };
     }
 
     internal Task<HttpResponseMessage> GetAsync(string path) => Client.GetAsync(path);
@@ -29,6 +30,20 @@ internal sealed class HttpSession : IDisposable
             fields["__RequestVerificationToken"] = Token(html);
         }
         return await Client.PostAsync(path, new FormUrlEncodedContent(fields));
+    }
+
+    /// <summary>Gửi một tệp (multipart) kèm Anti-forgery Token lấy từ trang <paramref name="formPath"/>.</summary>
+    internal async Task<HttpResponseMessage> UploadAsync(string path, string field, string fileName, byte[] data, string formPath)
+    {
+        var (page, html) = await PageAsync(formPath);
+        if (page.StatusCode != HttpStatusCode.OK)
+            throw new AuthTestFailure($"Không đọc được form {formPath}: {(int)page.StatusCode}.");
+        using var content = new MultipartFormDataContent();
+        content.Add(new StringContent(Token(html)), "__RequestVerificationToken");
+        var file = new ByteArrayContent(data);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        content.Add(file, field, fileName);
+        return await Client.PostAsync(path, content);
     }
 
     internal Task<HttpResponseMessage> LoginAsync(string login, string password, string? returnUrl = null)

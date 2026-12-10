@@ -72,7 +72,7 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
         var monthlyTurnovers = new List<MonthlyTurnoverViewModel>();
         if (canViewMetrics)
         {
-            var monthsToQuery = new List<(DateTimeOffset Start, DateTimeOffset End, string Label)>();
+            var monthsToQuery = new List<(DateTimeOffset Start, DateTimeOffset End, string Label, int Year, int Month)>();
             for (var i = 5; i >= 0; i--)
             {
                 var targetDate = nowLocal.AddMonths(-i);
@@ -84,33 +84,43 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
                 var startMonth = localStart.ToUniversalTime();
                 var endMonth = localStart.AddMonths(1).ToUniversalTime();
                 var label = $"T{m}/{y}";
-                monthsToQuery.Add((startMonth, endMonth, label));
+                monthsToQuery.Add((startMonth, endMonth, label, y, m));
             }
 
             var earliest = monthsToQuery[0].Start;
             var latest = monthsToQuery[^1].End;
 
+            // Số phiếu: phiếu còn hiệu lực, theo ngày xác nhận.
             var receiptsInPeriod = await db.PhieuNhaps.AsNoTracking()
                 .Where(r => r.TrangThai == TrangThaiChungTu.DaXacNhan && r.NgayXacNhan >= earliest && r.NgayXacNhan < latest)
-                .Select(r => new { r.NgayXacNhan, Total = r.ChiTiets.Sum(c => (decimal?)c.ThanhTien) ?? 0m })
-                .ToListAsync(cancellationToken);
-
+                .Select(r => r.NgayXacNhan).ToListAsync(cancellationToken);
             var issuesInPeriod = await db.PhieuXuats.AsNoTracking()
                 .Where(i => i.TrangThai == TrangThaiChungTu.DaXacNhan && i.NgayXacNhan >= earliest && i.NgayXacNhan < latest)
-                .Select(i => new { i.NgayXacNhan, Total = i.ChiTiets.Sum(c => (decimal?)c.ThanhTien) ?? 0m })
-                .ToListAsync(cancellationToken);
+                .Select(i => i.NgayXacNhan).ToListAsync(cancellationToken);
+            // Giá trị: từ lịch sử kho, cùng cách tính với báo cáo nhập–xuất–tồn. Phiếu hủy sau khi xác nhận được trừ ở tháng hủy,
+            // nên số của tháng đã qua không đổi và khớp báo cáo, báo cáo tiêu hao, bản chốt sổ.
+            var values = await db.LichSuKhos.AsNoTracking()
+                .Where(row => row.NgayTao >= earliest && row.NgayTao < latest && (row.LoaiBienDong == LoaiBienDongKho.NhapKho || row.LoaiBienDong == LoaiBienDongKho.HuyNhapKho
+                    || row.LoaiBienDong == LoaiBienDongKho.XuatKho || row.LoaiBienDong == LoaiBienDongKho.HuyXuatKho))
+                .Select(row => new { Local = EF.Functions.AtTimeZone(row.NgayTao, CatalogOperations.VietnamTimeZone), row.LoaiBienDong, row.GiaTriBienDong })
+                .GroupBy(row => new { row.Local.Year, row.Local.Month })
+                .Select(group => new
+                {
+                    group.Key.Year, group.Key.Month,
+                    Imports = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.NhapKho || row.LoaiBienDong == LoaiBienDongKho.HuyNhapKho ? row.GiaTriBienDong : 0m),
+                    Exports = group.Sum(row => row.LoaiBienDong == LoaiBienDongKho.XuatKho || row.LoaiBienDong == LoaiBienDongKho.HuyXuatKho ? -row.GiaTriBienDong : 0m)
+                }).ToListAsync(cancellationToken);
 
             foreach (var item in monthsToQuery)
             {
-                var mReceipts = receiptsInPeriod.Where(r => r.NgayXacNhan >= item.Start && r.NgayXacNhan < item.End).ToList();
-                var mIssues = issuesInPeriod.Where(i => i.NgayXacNhan >= item.Start && i.NgayXacNhan < item.End).ToList();
+                var value = values.FirstOrDefault(row => row.Year == item.Year && row.Month == item.Month);
                 monthlyTurnovers.Add(new MonthlyTurnoverViewModel
                 {
                     MonthLabel = item.Label,
-                    ImportValue = mReceipts.Sum(r => r.Total),
-                    ExportValue = mIssues.Sum(i => i.Total),
-                    ImportCount = mReceipts.Count,
-                    ExportCount = mIssues.Count
+                    ImportValue = value?.Imports ?? 0m,
+                    ExportValue = value?.Exports ?? 0m,
+                    ImportCount = receiptsInPeriod.Count(at => at >= item.Start && at < item.End),
+                    ExportCount = issuesInPeriod.Count(at => at >= item.Start && at < item.End)
                 });
             }
         }
@@ -198,11 +208,22 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
             var issues = db.PhieuXuats.AsNoTracking().Where(i => i.TrangThai == TrangThaiChungTu.DaXacNhan && i.NgayXacNhan >= start && i.NgayXacNhan < end);
             receiptCount = await receipts.CountAsync(cancellationToken);
             issueCount = await issues.CountAsync(cancellationToken);
-            receiptValue = await receipts.SelectMany(r => r.ChiTiets).SumAsync(line => (decimal?)line.ThanhTien, cancellationToken) ?? 0m;
-            issueValue = await issues.SelectMany(i => i.ChiTiets).SumAsync(line => (decimal?)line.ThanhTien, cancellationToken) ?? 0m;
+            // Giá trị trong kỳ: từ lịch sử kho như biểu đồ và báo cáo (phiếu hủy trừ ở kỳ hủy).
+            var moves = db.LichSuKhos.AsNoTracking().Where(row => row.NgayTao >= start && row.NgayTao < end);
+            receiptValue = await moves.Where(row => row.LoaiBienDong == LoaiBienDongKho.NhapKho || row.LoaiBienDong == LoaiBienDongKho.HuyNhapKho)
+                .SumAsync(row => (decimal?)row.GiaTriBienDong, cancellationToken) ?? 0m;
+            issueValue = -(await moves.Where(row => row.LoaiBienDong == LoaiBienDongKho.XuatKho || row.LoaiBienDong == LoaiBienDongKho.HuyXuatKho)
+                .SumAsync(row => (decimal?)row.GiaTriBienDong, cancellationToken) ?? 0m);
             receiptDrafts = await db.PhieuNhaps.CountAsync(r => r.TrangThai == TrangThaiChungTu.Nhap && r.NgayTao >= start && r.NgayTao < end, cancellationToken);
             issueDrafts = await db.PhieuXuats.CountAsync(i => i.TrangThai == TrangThaiChungTu.Nhap && i.NgayTao >= start && i.NgayTao < end, cancellationToken);
         }
+
+        // Nhân viên: vài yêu cầu cấp phát gần nhất của chính mình.
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        IReadOnlyList<DashboardRequest> myRequests = !canViewMetrics && userId is not null
+            ? await db.YeuCauCapPhats.AsNoTracking().Where(row => row.NguoiYeuCauId == userId).OrderByDescending(row => row.NgayTao).ThenByDescending(row => row.Id).Take(5)
+                .Select(row => new DashboardRequest(row.Id, row.MaYeuCau, row.TrangThai, row.NgayTao, row.ChiTiets.Count)).ToListAsync(cancellationToken)
+            : [];
 
         // Nhật ký hoạt động gần đây
         IReadOnlyList<ActivityTimelineViewModel> activities = canViewMetrics
@@ -236,11 +257,12 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
             MonthlyTurnovers = monthlyTurnovers,
             Occupancy = occupancy,
             DetailedLowStockItems = detailedLowStock,
-            RecentActivities = activities
+            RecentActivities = activities,
+            MyRequests = myRequests
         };
     }
 
-    private const string AccountType = "TaiKhoan";
+    private const string AccountType = AuditCatalog.Account;
 
     // Nhật ký tài khoản (đăng nhập, đặt lại mật khẩu...) chỉ dành cho Admin.
     private async Task<IReadOnlyList<ActivityTimelineViewModel>> RecentActivitiesAsync(bool includeAccounts, CancellationToken cancellationToken)
@@ -255,14 +277,16 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
         foreach (var group in audits.Where(audit => audit.KhoaDoiTuong is not null).GroupBy(audit => audit.LoaiDoiTuong))
         {
             var keys = group.Select(audit => audit.KhoaDoiTuong!).Distinct().ToArray();
-            foreach (var (key, code) in await ObjectCodesAsync(group.Key, keys, cancellationToken))
+            foreach (var (key, code) in await AuditCatalog.CodesAsync(db, group.Key, keys, cancellationToken))
                 codes[(group.Key, key)] = code;
         }
 
+        // Chỉ gắn liên kết khi đối tượng còn tồn tại (đã đổi được khóa thành mã).
         var entries = audits.Select(audit => new ActivityEntry(audit.Id, audit.LoaiDoiTuong,
             audit.KhoaDoiTuong is null ? $"LOG-{audit.Id}" : codes.GetValueOrDefault((audit.LoaiDoiTuong, audit.KhoaDoiTuong), $"#{audit.KhoaDoiTuong}"),
-            audit.ThongDiep ?? ActionLabel(audit.LoaiThaoTac), audit.ThoiGian, audit.NguoiThucHienId,
-            audit.ThanhCong ? "Thành công" : "Thất bại", audit.ThanhCong)).ToList();
+            audit.ThongDiep ?? AuditCatalog.ActionLabel(audit.LoaiThaoTac), audit.ThoiGian, audit.NguoiThucHienId,
+            audit.ThanhCong ? "Thành công" : "Thất bại", audit.ThanhCong,
+            audit.KhoaDoiTuong is { } key && codes.ContainsKey((audit.LoaiDoiTuong, key)) ? key : null)).ToList();
 
         if (entries.Count < 5)
         {
@@ -276,7 +300,7 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
                 if (entries.Any(entry => entry.Type == row.Type && entry.Code == row.Code)) continue;
                 var status = WarehouseLabels.Status(row.TrangThai);
                 entries.Add(new(row.Id, row.Type, row.Code, $"{row.Name} · {status}", row.NgayXacNhan ?? row.NgayTao,
-                    row.NguoiXacNhanId ?? row.NguoiTaoId, status, true));
+                    row.NguoiXacNhanId ?? row.NguoiTaoId, status, true, row.Id.ToString(CultureInfo.InvariantCulture)));
             }
         }
 
@@ -287,71 +311,19 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
 
         return entries.Select(entry =>
         {
-            var (label, key, icon, badge) = ActivityKind(entry.Type);
+            var (label, key, icon, badge) = AuditCatalog.Kind(entry.Type);
             return new ActivityTimelineViewModel
             {
                 Id = entry.Id, ActivityType = label, ActivityTypeKey = key, Icon = icon, BadgeColor = badge,
                 DocumentCode = entry.Code, Description = entry.Description, Timestamp = entry.At,
                 ActorName = entry.ActorId is null ? "Không xác định" : actors.GetValueOrDefault(entry.ActorId, "Không xác định"),
-                Status = entry.Status, Succeeded = entry.Succeeded
+                Status = entry.Status, Succeeded = entry.Succeeded,
+                Link = entry.Key is { } target && (includeAccounts || entry.Type is "PhieuNhap" or "PhieuXuat" or "PhieuChuyenKho" or "KiemKe" or "YeuCauCapPhat" or "SanPham")
+                    && AuditCatalog.Link(entry.Type) is { } link ? (link.Controller, link.Action, link.Kind, target) : null
             };
         }).ToList();
     }
 
-    // Đổi khóa nội bộ trong nhật ký thành mã người dùng nhận biết được.
-    private async Task<Dictionary<string, string>> ObjectCodesAsync(string type, string[] keys, CancellationToken cancellationToken)
-    {
-        if (type == AccountType)
-            return await db.Users.AsNoTracking().Where(row => keys.Contains(row.Id))
-                .ToDictionaryAsync(row => row.Id, row => row.UserName ?? row.HoTen, cancellationToken);
-
-        var ids = keys.Select(key => int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0)
-            .Where(id => id > 0).ToArray();
-        var rows = type switch
-        {
-            "PhieuNhap" => db.PhieuNhaps.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuNhap }),
-            "PhieuXuat" => db.PhieuXuats.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaPhieuXuat }),
-            "SanPham" => db.SanPhams.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaSanPham }),
-            "NhaCungCap" => db.NhaCungCaps.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaNhaCungCap }),
-            nameof(CatalogKind.Categories) => db.DanhMucs.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaDanhMuc }),
-            nameof(CatalogKind.Units) => db.DonViTinhs.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaDonViTinh }),
-            nameof(CatalogKind.Warehouses) => db.Khos.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaKho }),
-            nameof(CatalogKind.Locations) => db.ViTriKhos.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaViTri }),
-            nameof(CatalogKind.Departments) => db.BoPhans.Where(row => ids.Contains(row.Id)).Select(row => new { row.Id, Code = row.MaBoPhan }),
-            _ => null
-        };
-        return rows is null
-            ? new Dictionary<string, string>()
-            : await rows.ToDictionaryAsync(row => row.Id.ToString(CultureInfo.InvariantCulture), row => row.Code, cancellationToken);
-    }
-
-    private static (string Label, string Key, string Icon, string Badge) ActivityKind(string type) => type switch
-    {
-        "PhieuNhap" => ("Nhập kho", "receipt", "move_to_inbox", "success"),
-        "PhieuXuat" => ("Xuất kho", "issue", "outbox", "warning"),
-        "KiemKe" => ("Kiểm kê", "audit", "checklist", "info"),
-        "YeuCauCapPhat" => ("Cấp phát vật tư", "allocation", "assignment_turned_in", "primary"),
-        "SanPham" => ("Sản phẩm", "product", "inventory_2", "primary"),
-        "NhaCungCap" => ("Nhà cung cấp", "supplier", "local_shipping", "info"),
-        AccountType => ("Tài khoản", "account", "manage_accounts", "secondary"),
-        nameof(CatalogKind.Categories) => ("Danh mục", "catalog", "category", "info"),
-        nameof(CatalogKind.Units) => ("Đơn vị tính", "catalog", "category", "info"),
-        nameof(CatalogKind.Warehouses) => ("Kho", "catalog", "category", "info"),
-        nameof(CatalogKind.Locations) => ("Vị trí kho", "catalog", "category", "info"),
-        nameof(CatalogKind.Departments) => ("Bộ phận", "catalog", "category", "info"),
-        _ => ("Hoạt động khác", "other", "history", "secondary")
-    };
-
-    private static string ActionLabel(string action) => action switch
-    {
-        "ThemMoi" => "Thêm mới",
-        "CapNhat" => "Cập nhật",
-        "TaoTaiKhoan" => "Tạo tài khoản",
-        "CapNhatTaiKhoan" => "Cập nhật tài khoản",
-        "DatLaiMatKhau" => "Đặt lại mật khẩu",
-        _ => action
-    };
-
     private sealed record ActivityEntry(long Id, string Type, string Code, string Description,
-        DateTimeOffset At, string? ActorId, string Status, bool Succeeded);
+        DateTimeOffset At, string? ActorId, string Status, bool Succeeded, string? Key);
 }

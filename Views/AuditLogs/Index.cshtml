@@ -1,0 +1,114 @@
+@model AuditLogPage
+@using QuanLyKhoKCN.Services
+@{
+    ViewData["Title"] = "Nhật ký hoạt động";
+    var filter = Model.Filter;
+    var stats = Model.Stats;
+    string Iso(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string Clock(DateTimeOffset value) => value.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+    string Day(DateTimeOffset value) => value.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    Dictionary<string, string> Select(long id)
+    {
+        var routes = Context.Request.Query.ToDictionary(pair => pair.Key, pair => pair.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+        routes["selected"] = id.ToString(CultureInfo.InvariantCulture);
+        return routes;
+    }
+    // Chọn nhanh ngày nhưng giữ các bộ lọc khác.
+    Dictionary<string, string> Period(DateOnly? from)
+    {
+        var routes = new Dictionary<string, string>();
+        if (filter.Search is { } search) { routes["search"] = search; }
+        if (!string.IsNullOrEmpty(filter.ActorId)) { routes["actorId"] = filter.ActorId; }
+        if (!string.IsNullOrEmpty(filter.Type)) { routes["type"] = filter.Type; }
+        if (filter.Success is { } success) { routes["success"] = success ? "true" : "false"; }
+        if (from is { } start) { routes["from"] = Iso(start); routes["to"] = Iso(Model.Today); }
+        return routes;
+    }
+    var periods = new (string Label, DateOnly? From)[] { ("Tất cả", null), ("Hôm nay", Model.Today), ("7 ngày", Model.Today.AddDays(-6)), ("30 ngày", Model.Today.AddDays(-29)) };
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-reports.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/audit-logs.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>Nhật ký hoạt động</h1><p>Xem ai đã làm gì và lúc nào. Không thể sửa hoặc xóa nhật ký trên trang này.</p></div>
+<form asp-action="Export" method="post" data-confirm="Xuất nhật ký theo bộ lọc đang xem? Lần xuất này cũng được ghi vào nhật ký.">
+    <input type="hidden" name="Search" value="@filter.Search" /><input type="hidden" name="ActorId" value="@filter.ActorId" /><input type="hidden" name="Type" value="@filter.Type" />
+    <input type="hidden" name="Success" value="@(filter.Success is { } value ? value ? "true" : "false" : "")" />
+    <input type="hidden" name="From" value="@(filter.From is { } exportFrom ? Iso(exportFrom) : "")" /><input type="hidden" name="To" value="@(filter.To is { } exportTo ? Iso(exportTo) : "")" />
+    <button class="btn btn-outline-primary" type="submit"><span class="material-symbols-outlined" aria-hidden="true">download</span> Xuất Excel</button>
+</form></div>
+
+<section class="supply-cards" aria-label="Số liệu nhật ký">
+    <a class="supply-card supply-approved" asp-action="Index" asp-route-from="@Iso(Model.Today)" asp-route-to="@Iso(Model.Today)"><span class="supply-card-top"><span><span class="supply-card-label">Sự kiện hôm nay</span><span class="supply-card-value">@stats.Today</span></span><span class="supply-card-icon material-symbols-outlined" aria-hidden="true">assignment</span></span><span class="supply-card-note">Các sự kiện đã được ghi</span></a>
+    <a class="supply-card supply-rejected" asp-action="Index" asp-route-from="@Iso(Model.Today)" asp-route-to="@Iso(Model.Today)" asp-route-success="false"><span class="supply-card-top"><span><span class="supply-card-label">Thất bại hôm nay</span><span class="supply-card-value">@stats.FailedToday</span></span><span class="supply-card-icon material-symbols-outlined" aria-hidden="true">warning</span></span><span class="supply-card-note">Hiện chỉ gồm đăng nhập sai</span></a>
+    <a class="supply-card supply-pending" asp-action="Index" asp-route-from="@Iso(Model.Today.AddDays(-6))" asp-route-to="@Iso(Model.Today)" asp-route-type="@AuditCatalog.Account" asp-route-success="false"><span class="supply-card-top"><span><span class="supply-card-label">Đăng nhập sai 7 ngày</span><span class="supply-card-value">@stats.FailedLogins</span></span><span class="supply-card-icon material-symbols-outlined" aria-hidden="true">lock</span></span><span class="supply-card-note">Nhiều lần bất thường thì nên kiểm tra</span></a>
+    <a class="supply-card supply-issuing" asp-action="Index" asp-route-from="@Iso(Model.Today)" asp-route-to="@Iso(Model.Today)"><span class="supply-card-top"><span><span class="supply-card-label">Người thao tác hôm nay</span><span class="supply-card-value">@stats.ActorsToday</span></span><span class="supply-card-icon material-symbols-outlined" aria-hidden="true">group</span></span><span class="supply-card-note">Không tính đăng nhập sai</span></a>
+</section>
+
+<form method="get" asp-action="Index" class="supply-filter" role="search">
+    <div class="supply-filter-search"><label for="search" class="form-label">Tìm kiếm</label><input id="search" name="search" value="@filter.Search" class="form-control" type="search" maxlength="200" placeholder="Mã, nội dung, người dùng hoặc IP" /></div>
+    <div><label for="type" class="form-label">Loại</label><select id="type" name="type" class="form-select"><option value="">Tất cả</option>@foreach (var type in AuditCatalog.Types) { <option value="@type" selected="@(filter.Type == type)">@AuditCatalog.Kind(type).Label</option> }</select></div>
+    <div><label for="success" class="form-label">Kết quả</label><select id="success" name="success" class="form-select"><option value="">Tất cả</option><option value="true" selected="@(filter.Success == true)">Thành công</option><option value="false" selected="@(filter.Success == false)">Thất bại</option></select></div>
+    <div><label for="actorId" class="form-label">Người thực hiện</label><select id="actorId" name="actorId" class="form-select"><option value="">Tất cả</option><option value="@AuditLogFilter.NoActor" selected="@(filter.ActorId == AuditLogFilter.NoActor)">Không có tài khoản</option>@foreach (var actor in Model.Actors) { <option value="@actor.Id" selected="@(filter.ActorId == actor.Id)">@actor.Name</option> }</select></div>
+    <div><label for="from" class="form-label">Từ ngày</label><input type="date" id="from" name="from" value="@(filter.From is { } from ? Iso(from) : null)" class="form-control" /></div>
+    <div><label for="to" class="form-label">Đến ngày</label><input type="date" id="to" name="to" value="@(filter.To is { } to ? Iso(to) : null)" class="form-control" /></div>
+    <div class="supply-filter-actions"><button class="btn btn-primary" type="submit">Tìm kiếm</button><a asp-action="Index" class="btn btn-light">Đặt lại</a></div>
+    <nav class="report-periods" aria-label="Chọn nhanh khoảng ngày">
+    @foreach (var period in periods)
+    {
+        var current = filter.From == period.From && filter.To == (period.From is null ? null : Model.Today);
+        <a class="supply-count @(current ? "report-period-current" : null)" asp-action="Index" asp-all-route-data="Period(period.From)" aria-current="@(current ? "true" : null)">@period.Label</a>
+    }
+    </nav>
+</form>
+
+<div class="supply-grid">
+    <section class="surface-card supply-list" aria-labelledby="audit-title">
+        <div class="supply-list-heading"><h2 id="audit-title">Sự kiện</h2><span class="supply-count">@Model.Results.TotalCount dòng</span></div>
+        @if (Model.Results.Items.Count == 0) { <div class="empty-state"><h2>Không có sự kiện phù hợp</h2><p>Thử thay đổi bộ lọc.</p></div> }
+        else
+        {
+            <div class="table-responsive"><table class="table app-table supply-table mb-0"><thead><tr><th>Thời gian</th><th>Thao tác</th><th>Đối tượng</th><th>Người thực hiện</th><th>Kết quả</th></tr></thead><tbody>
+            @foreach (var row in Model.Results.Items)
+            {
+                var current = row.Id == Model.Selected?.Row.Id;
+                <tr class="@(current ? "supply-row-current" : null)">
+                    <td class="text-nowrap">@Clock(row.At)<small class="table-subtext">@Day(row.At)</small></td>
+                    <td><a class="audit-action" asp-action="Index" asp-all-route-data="Select(row.Id)" asp-fragment="audit-detail" aria-current="@(current ? "true" : null)">@row.ActionLabel</a><small class="table-subtext">@row.TypeLabel</small></td>
+                    <td class="audit-object" title="@row.ObjectText">@SupplyLabels.ShortCode(row.ObjectText)</td>
+                    <td>@row.Actor<small class="table-subtext">@row.Ip</small></td>
+                    <td><span class="supply-badge supply-@(row.Success ? "done" : "rejected")">@(row.Success ? "Thành công" : "Thất bại")</span></td>
+                </tr>
+            }
+            </tbody></table></div>
+        }
+        <partial name="_CatalogPagination" model="new PaginationViewModel(Model.Results.Page, Model.Results.TotalPages, Model.Results.TotalCount, Model.Results.PageSize)" />
+    </section>
+    @if (Model.Selected is { } selected)
+    {
+        var row = selected.Row;
+        var link = row.Code is null ? null : AuditCatalog.Link(row.Type);
+        <div id="audit-detail" class="supply-side"><section class="surface-card supply-panel" aria-label="Chi tiết sự kiện">
+            <div class="supply-panel-head"><div><strong class="audit-title">@row.ActionLabel</strong><span>Sự kiện #@row.Id · @row.TypeLabel</span></div><span class="supply-badge supply-@(row.Success ? "done" : "rejected")">@(row.Success ? "Thành công" : "Thất bại")</span></div>
+            <dl class="supply-section audit-facts">
+                <div><dt>Thời gian</dt><dd>@Clock(row.At) @Day(row.At)</dd></div>
+                <div><dt>Người thực hiện</dt><dd>@row.Actor@(row.Login is null ? "" : $" ({row.Login})")</dd></div>
+                <div><dt>Địa chỉ IP</dt><dd>@(row.Ip ?? "Không được ghi")</dd></div>
+                <div><dt>@(row.Unverified ? "Tài khoản bị thử đăng nhập" : "Đối tượng")</dt><dd class="audit-object">@if (link is { } target) { <a asp-controller="@target.Controller" asp-action="@target.Action" asp-route-id="@row.Key" asp-route-kind="@target.Kind">@row.ObjectText</a> } else { @row.ObjectText }</dd></div>
+            </dl>
+            @if (row.Unverified) { <p class="supply-hint">Đăng nhập sai chưa xác nhận được ai là người thao tác. Không kết luận đó là chủ tài khoản.</p> }
+            @if (row.Message is not null) { <div class="supply-section"><h3>Nội dung</h3><p class="document-notes mb-0">@row.Message</p></div> }
+            <div class="supply-section"><h3>@(selected.Comparison ? "Dữ liệu trước và sau khi sửa" : "Dữ liệu được ghi lại")</h3>
+            @if (selected.Changes.Count == 0) { <p class="mb-0">Sự kiện này không có dữ liệu chi tiết.</p> }
+            else if (selected.Comparison)
+            {
+                var changed = selected.Changes.Where(change => change.Changed).ToList();
+                var same = selected.Changes.Where(change => !change.Changed).ToList();
+                if (changed.Count == 0) { <p>Không có trường nào thay đổi giá trị.</p> }
+                <ul class="audit-changes">@foreach (var change in changed) { <li><strong>@change.Field</strong><span class="audit-before"><span class="visually-hidden">Trước: </span>@change.Before</span><span class="audit-after"><span class="visually-hidden">Sau: </span>@change.After</span></li> }</ul>
+                if (same.Count > 0) { <details class="audit-same"><summary>@same.Count trường không thay đổi</summary><dl class="audit-facts">@foreach (var change in same) { <div><dt>@change.Field</dt><dd>@change.After</dd></div> }</dl></details> }
+            }
+            else { <dl class="audit-facts">@foreach (var change in selected.Changes) { <div><dt>@change.Field</dt><dd>@change.After</dd></div> }</dl> }
+            </div>
+        </section></div>
+    }
+</div>
+</div>

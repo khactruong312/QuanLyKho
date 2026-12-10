@@ -1,0 +1,76 @@
+@model StockReport
+@{
+    ViewData["Title"] = "Báo cáo nhập–xuất–tồn";
+    var filter = Model.Filter;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var totals = Model.Totals;
+    string Money(decimal value) => value.ToString("#,##0.####", vi);
+    string Iso(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string Day(DateOnly value) => value.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    Dictionary<string, string> Routes(DateOnly from, DateOnly to)
+    {
+        var routes = new Dictionary<string, string> { ["from"] = Iso(from), ["to"] = Iso(to) };
+        if (filter.WarehouseId is { } warehouse) { routes["warehouseId"] = warehouse.ToString(CultureInfo.InvariantCulture); }
+        if (filter.CategoryId is { } category) { routes["categoryId"] = category.ToString(CultureInfo.InvariantCulture); }
+        if (filter.Search is { } search) { routes["search"] = search; }
+        if (filter.ShowEmpty) { routes["showEmpty"] = "true"; }
+        return routes;
+    }
+    var current = Routes(Model.From, Model.To);
+    var month = new DateOnly(Model.Today.Year, Model.Today.Month, 1);
+    var periods = new[]
+    {
+        (Label: "Tháng này", From: month, To: Model.Today),
+        (Label: "Tháng trước", From: month.AddMonths(-1), To: month.AddDays(-1)),
+        (Label: "Năm nay", From: new DateOnly(Model.Today.Year, 1, 1), To: Model.Today)
+    };
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-counts.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-cards.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-reports.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>Báo cáo nhập–xuất–tồn</h1><p>Kỳ @Day(Model.From) – @Day(Model.To) · @(Model.Warehouse ?? "Tất cả kho")</p></div>
+<div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" asp-action="Print" asp-all-route-data="current" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true">print</span> Bản in / PDF</a><a class="btn btn-outline-primary" asp-action="Export" asp-all-route-data="current"><span class="material-symbols-outlined" aria-hidden="true">download</span> Xuất Excel</a></div></div>
+
+<form method="get" asp-action="Index" class="supply-filter" role="search">
+    <div><label for="from" class="form-label">Từ ngày</label><input type="date" id="from" name="from" value="@Iso(Model.From)" class="form-control" /></div>
+    <div><label for="to" class="form-label">Đến ngày</label><input type="date" id="to" name="to" value="@Iso(Model.To)" class="form-control" /></div>
+    <div><label for="warehouseId" class="form-label">Kho</label><select id="warehouseId" name="warehouseId" class="form-select" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name", filter.WarehouseId))"><option value="">Tất cả kho</option></select></div>
+    <div><label for="categoryId" class="form-label">Danh mục</label><select id="categoryId" name="categoryId" class="form-select" asp-items="@(new SelectList(Model.Categories, "Id", "Name", filter.CategoryId))"><option value="">Tất cả danh mục</option></select></div>
+    <div class="supply-filter-search"><label for="search" class="form-label">Sản phẩm</label><input id="search" name="search" value="@filter.Search" class="form-control" type="search" maxlength="200" placeholder="Mã, tên hoặc barcode" /></div>
+    <label class="report-check"><input type="checkbox" name="showEmpty" value="true" checked="@filter.ShowEmpty" /> Hiện cả sản phẩm không có tồn và thay đổi</label>
+    <div class="supply-filter-actions"><button class="btn btn-primary" type="submit">Xem báo cáo</button><a asp-action="Index" class="btn btn-light">Đặt lại</a></div>
+    <nav class="report-periods" aria-label="Chọn nhanh kỳ báo cáo">
+    @foreach (var period in periods)
+    {
+        var selected = period.From == Model.From && period.To == Model.To;
+        <a class="supply-count @(selected ? "report-period-current" : null)" asp-action="Index" asp-all-route-data="Routes(period.From, period.To)" aria-current="@(selected ? "true" : null)">@period.Label</a>
+    }
+    </nav>
+</form>
+
+@{ var transferCard = Model.Filter.WarehouseId.HasValue || totals.Transferred != 0; }
+<section class="supply-cards report-cards@(transferCard ? " report-cards-transfer" : null)" aria-label="Tổng giá trị">
+    <div class="supply-card supply-issuing"><span class="supply-card-label">Giá trị đầu kỳ</span><span class="supply-card-value">@Money(totals.Opening) <small>₫</small></span></div>
+    <div class="supply-card supply-done"><span class="supply-card-label">Giá trị nhập</span><span class="supply-card-value">@Money(totals.Received) <small>₫</small></span></div>
+    <div class="supply-card supply-pending"><span class="supply-card-label">Giá trị xuất</span><span class="supply-card-value">@Money(totals.Issued) <small>₫</small></span></div>
+    <div class="supply-card supply-cancelled"><span class="supply-card-label">Điều chỉnh</span><span class="supply-card-value">@(totals.Adjusted > 0 ? "+" : "")@Money(totals.Adjusted) <small>₫</small></span></div>
+    @if (transferCard) { <div class="supply-card supply-issuing"><span class="supply-card-label">Chuyển kho (đến − đi)</span><span class="supply-card-value">@(totals.Transferred > 0 ? "+" : "")@Money(totals.Transferred) <small>₫</small></span></div> }
+    <div class="supply-card supply-approved"><span class="supply-card-label">Giá trị cuối kỳ</span><span class="supply-card-value">@Money(totals.Closing) <small>₫</small></span></div>
+</section>
+@if (ViewData["MonthClose"] is MonthCloseStatus monthClose) { <partial name="_MonthClose" model="monthClose" /> }
+@if (Model.Mismatches.Count > 0)
+{
+    <div class="alert alert-danger mb-0" role="alert"><strong>@Model.Mismatches.Count sản phẩm có lịch sử không khớp tồn hiện tại.</strong> Hãy tải lại trang. Nếu vẫn lệch, hãy kiểm tra thẻ kho trước khi dùng số liệu:
+    @foreach (var item in Model.Mismatches.Take(5)) { <a asp-controller="StockCards" asp-action="Index" asp-route-productId="@item.Id" asp-route-warehouseId="@filter.WarehouseId" class="alert-link me-2">@item.Name</a> }@(Model.Mismatches.Count > 5 ? "…" : "")</div>
+}
+
+<section class="surface-card" aria-labelledby="report-title">
+    <div class="supply-list-heading"><h2 id="report-title">Chi tiết theo sản phẩm</h2><span class="supply-count">@Model.Rows.Count sản phẩm</span></div>
+    @if (Model.Rows.Count == 0) { <div class="empty-state"><h2>Không có số liệu phù hợp</h2><p>Thử chọn kỳ khác hoặc chọn hiện cả sản phẩm không có tồn và thay đổi.</p></div> }
+    else
+    {
+        <div class="table-responsive"><partial name="_Table" model="(Model, Model.Results.Items, true)" /></div>
+        <p class="report-note">Mỗi ô gồm số lượng (trên) và giá trị ₫ (dưới). Dòng tổng chỉ cộng giá trị của <strong>tất cả @Model.Rows.Count sản phẩm</strong>, không chỉ trang đang xem; không cộng số lượng vì đơn vị tính khác nhau.</p>
+    }
+    <partial name="_CatalogPagination" model="new PaginationViewModel(Model.Results.Page, Model.Results.TotalPages, Model.Results.TotalCount, Model.Results.PageSize)" />
+</section>
+</div>

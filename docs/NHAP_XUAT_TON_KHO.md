@@ -37,7 +37,9 @@ Nhà cung cấp ưu tiên trong hồ sơ sản phẩm không bắt buộc phải
 
 Hai phiếu cùng xuất một lượng tồn được xử lý tuần tự trên các cặp sản phẩm/vị trí liên quan. Ví dụ tồn 10, hai phiếu cùng xuất 7: chỉ một phiếu thành công, tồn còn 3. Xác nhận lặp một phiếu đã xác nhận không trừ thêm tồn.
 
-Giai đoạn này lập phiếu xuất trực tiếp cho bộ phận. Phiếu có liên kết yêu cầu cấp phát không được sửa/xác nhận qua luồng này; nghiệp vụ duyệt/cấp phát thuộc giai đoạn 6.
+Phần này hướng dẫn xuất trực tiếp cho bộ phận. Phiếu gắn với yêu cầu cấp phát chỉ do Thủ kho lập, sửa, hủy và xác nhận; xem [hướng dẫn yêu cầu cấp phát](YEU_CAU_CAP_PHAT.md).
+
+Có thể chọn nhanh sản phẩm bằng máy quét khi lập phiếu nhập hoặc xuất; xem [hướng dẫn quét mã](QUET_MA.md).
 
 ## Tồn kho — `/Stocks`
 
@@ -45,11 +47,11 @@ Giai đoạn này lập phiếu xuất trực tiếp cho bộ phận. Phiếu c�
 - Xem số tồn, mức tối thiểu và giá trị tồn; mở **Theo vị trí** để xem lượng, giá vốn bình quân và giá trị tại từng vị trí.
 - Bộ lọc **Dưới mức tối thiểu** gồm cả sản phẩm đang sử dụng chưa có dòng tồn, với số lượng 0.
 - Ngưỡng tối thiểu hiện đặt cho sản phẩm trên toàn hệ thống. Khi lọc kho/vị trí, số tồn trong phạm vi lọc được so với cùng ngưỡng này; chưa có mức tối thiểu riêng cho từng kho.
-- Không có chức năng sửa trực tiếp số tồn. Điều chỉnh do kiểm kê cần chứng từ/phê duyệt ở giai đoạn 6.
+- Không có chức năng sửa trực tiếp số tồn. Điều chỉnh tồn bằng [phiếu kiểm kê](KIEM_KE_KHO.md) đã được duyệt.
 
 ## Số thập phân và định giá
 
-Nhập `1,25` hoặc `1.25` đều là 1,25; không dùng dấu phân cách hàng nghìn trong ô nhập. Số lượng tối đa 3 chữ số thập phân, đơn giá tối đa 4. Tổng tiền được tính lại tại server từ các dòng hợp lệ; tổng dự tính trên form chỉ để tham khảo.
+Nhập `1,25` hoặc `1.25` đều là 1,25; không dùng dấu phân cách hàng nghìn trong ô nhập. Dấu chấm có đúng 3 chữ số phía sau (`1.500`, `25.000`) không rõ là 1500 hay 1,5 nên bị báo lỗi ngay tại ô và tại server, giống [nhập Excel](NHAP_EXCEL.md); số lẻ 3 chữ số gõ bằng dấu phẩy (`1,255`). Số lượng tối đa 3 chữ số thập phân, đơn giá tối đa 4. Tổng tiền được tính lại tại server từ các dòng hợp lệ; tổng dự tính trên form chỉ để tham khảo.
 
 Phương pháp `MovingWeightedAverage` áp dụng riêng từng sản phẩm/vị trí:
 
@@ -71,7 +73,8 @@ Do giá vốn được lưu 4 chữ số thập phân, giá trị tồn sau phé
 | Không đủ tồn | Kiểm tra vị trí, giảm lượng xuất hoặc nhập bổ sung; phiếu vẫn là nháp. |
 | Kho/vị trí/sản phẩm đã ngừng | Chọn lại dữ liệu hợp lệ hoặc xử lý trạng thái danh mục theo quyền. |
 | Phiếu/tồn đang được xử lý | Đợi thao tác khác kết thúc, tải lại và kiểm tra trạng thái trước khi thử lại. |
-| Đã xác nhận | Xác nhận lặp không ghi tồn thêm; không sửa/hủy trực tiếp phiếu đã xác nhận. |
+| Đã xác nhận | Xác nhận lặp không ghi tồn thêm; không sửa phiếu đã xác nhận. Lập sai thì Quản trị viên hủy phiếu rồi bấm **Tạo lại phiếu** ([chi tiết](CHUYEN_KHO_VA_HUY_PHIEU.md#hủy-phiếu-đã-xác-nhận)). |
+| Đã hủy sau xác nhận | Tồn kho đã trở về như trước khi xác nhận; phiếu giữ để tra cứu. |
 | Đã hủy | Giữ phiếu để tra cứu; lập phiếu mới nếu cần thực hiện lại. |
 
 Bản in phiếu nháp/hủy được đánh dấu rõ là chưa ghi nhận nhập/xuất. Bộ lọc ngày trên danh sách áp dụng ngày tạo phiếu theo múi giờ Việt Nam, bao gồm cả ngày bắt đầu và kết thúc.

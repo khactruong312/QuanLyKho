@@ -1,0 +1,46 @@
+@model MonthCloseList
+@using QuanLyKhoKCN.Services
+@{
+    ViewData["Title"] = "Chốt sổ tháng";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal value) => value.ToString("#,##0.####", vi);
+    string When(DateTimeOffset at) => at.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
+    // Chỉ tháng gần nhất đã qua mà chưa chốt mới là việc cần làm; các tháng cũ hơn dùng nút nhạt.
+    var next = Model.Months.FirstOrDefault(item => item.Ended && !item.Closed)?.Month;
+    bool Quiet(DateOnly month) => Model.FirstActivity is not { } first || month < first;
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>Chốt sổ tháng</h1><p>Lưu lại số liệu nhập–xuất–tồn của tháng đã qua làm bằng chứng; mỗi lần xem, web đối chiếu lại với lịch sử kho. <a asp-controller="Guide" asp-action="Index" asp-fragment="chot-so">Xem hướng dẫn chốt sổ</a></p></div></div>
+
+<section class="surface-card" aria-labelledby="months-title">
+    <div class="supply-list-heading"><h2 id="months-title">Các tháng</h2></div>
+    <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Tháng</th><th>Trạng thái</th><th class="text-end">Giá trị nhập (₫)</th><th class="text-end">Giá trị xuất (₫)</th><th class="text-end">Giá trị tồn cuối (₫)</th><th>Đối chiếu</th><th><span class="visually-hidden">Thao tác</span></th></tr></thead><tbody>
+    @foreach (var item in Model.Months)
+    {
+        var key = MonthCloseService.Key(item.Month);
+        var label = MonthCloseService.Label(item.Month);
+        <tr>
+            <td><strong>@label</strong></td>
+            @if (item.Closed)
+            {
+                <td><span class="supply-badge supply-done">Đã chốt</span><small class="table-subtext">@When(item.ClosedAt!.Value) · @item.ClosedBy</small></td>
+                <td class="text-end">@Money(item.Received)</td><td class="text-end">@Money(item.Issued)</td><td class="text-end">@Money(item.Closing)</td>
+                <td>@if (item.Check!.Matches) {<span class="supply-badge supply-done">Khớp</span>} else {<span class="supply-badge supply-rejected">Lệch @item.Check.Mismatches dòng</span>}</td>
+                <td class="text-end"><a asp-action="Details" asp-route-id="@key" class="btn btn-light btn-sm">Xem bản chốt</a></td>
+            }
+            else if (item.Ended)
+            {
+                <td><span class="supply-badge supply-pending">Chưa chốt</span>@if (Quiet(item.Month)) {<small class="table-subtext">Chưa có biến động kho</small>}</td><td></td><td></td><td></td><td></td>
+                <td class="text-end"><form asp-action="Close" method="post" class="d-inline" data-confirm="Chốt sổ tháng @label? Web sẽ lưu số liệu nhập–xuất–tồn của tháng này để đối chiếu sau này."><input type="hidden" name="month" value="@key" /><button type="submit" class="btn @(item.Month == next ? "btn-primary" : "btn-light") btn-sm">Chốt sổ tháng @label</button></form></td>
+            }
+            else
+            {
+                <td><span class="supply-badge supply-cancelled">Đang diễn ra</span><small class="table-subtext">Chốt được từ ngày 01/@MonthCloseService.Label(item.Month.AddMonths(1))</small></td><td></td><td></td><td></td><td></td><td></td>
+            }
+        </tr>
+    }
+    </tbody></table></div>
+    <p class="small text-muted px-4 py-3 mb-0">Giá trị của tháng đã chốt lấy từ bản chốt. Cột <b>Đối chiếu</b> so bản chốt với số liệu tính lại lúc mở trang.</p>
+</section>
+</div>

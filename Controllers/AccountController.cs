@@ -12,7 +12,8 @@ namespace QuanLyKhoKCN.Controllers;
 
 [Authorize(Policy = AppPolicies.AccessApplication)]
 public sealed class AccountController(SignInManager<ApplicationUser> signIn, UserManager<ApplicationUser> users,
-    ApplicationDbContext db, AccountSecurityService accountSecurity, ILogger<AccountController> logger) : Controller
+    ApplicationDbContext db, AccountSecurityService accountSecurity, LoginThrottle throttle, TimeProvider clock,
+    ILogger<AccountController> logger) : Controller
 {
     private const string InvalidLogin = "Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản hiện chưa được phép đăng nhập. Vui lòng thử lại sau nếu đã nhập sai nhiều lần.";
     private static readonly ApplicationUser TimingUser = new();
@@ -33,28 +34,39 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
         model.ReturnUrl = SafeReturnUrl(model.ReturnUrl);
         if (!ModelState.IsValid) return View(model);
         var login = model.Login.Trim();
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var keys = LoginThrottle.LoginKeys(login, ip);
+        var blocked = throttle.IsBlocked(keys);
         var user = await users.FindByNameAsync(login) ?? await users.FindByEmailAsync(login);
-        var result = Microsoft.AspNetCore.Identity.SignInResult.Failed;
-        if (user is null)
-            TimingHasher.VerifyHashedPassword(TimingUser, TimingHash, model.Password);
-        else
-            result = await signIn.PasswordSignInAsync(user, model.Password, model.RememberMe, lockoutOnFailure: true);
+        // Luôn kiểm tra mật khẩu trước rồi mới xét trạng thái tài khoản, để thời gian trả lời gần như nhau
+        // và không dò được tài khoản nào tồn tại, bị ngừng hay đang bị chặn.
+        var passwordOk = false;
+        if (user is null) TimingHasher.VerifyHashedPassword(TimingUser, TimingHash, model.Password);
+        else passwordOk = await users.CheckPasswordAsync(user, model.Password);
+        // Không dùng khóa tài khoản của Identity khi nhập sai: khóa tài khoản sẽ đẩy cả chủ tài khoản đang làm việc ra ngoài.
+        var succeeded = passwordOk && !blocked && await signIn.CanSignInAsync(user!) && !await users.IsLockedOutAsync(user!);
+        if (succeeded)
+        {
+            throttle.Reset(keys[0].Key);
+            await signIn.SignInAsync(user!, SessionLifetime.Create(model.RememberMe, clock.GetUtcNow()), "pwd");
+        }
+        else if (!passwordOk) throttle.Fail(keys);
 
         // Không ghi mật khẩu hoặc nội dung form vào log/nhật ký.
         db.NhatKyHoatDongs.Add(new NhatKyHoatDong
         {
             NguoiThucHienId = user?.Id, LoaiThaoTac = "DangNhap", LoaiDoiTuong = "TaiKhoan",
-            KhoaDoiTuong = user?.Id, ThanhCong = result.Succeeded,
-            ThongDiep = result.Succeeded ? "Đăng nhập thành công." : "Đăng nhập không thành công.",
-            DiaChiIp = HttpContext.Connection.RemoteIpAddress?.ToString()
+            KhoaDoiTuong = user?.Id, ThanhCong = succeeded,
+            ThongDiep = succeeded ? "Đăng nhập thành công." : blocked ? "Đăng nhập bị tạm chặn do nhập sai nhiều lần." : "Đăng nhập không thành công.",
+            DiaChiIp = ip
         });
         try { await db.SaveChangesAsync(); }
         catch
         {
-            if (result.Succeeded) await signIn.SignOutAsync();
+            if (succeeded) await signIn.SignOutAsync();
             throw;
         }
-        if (result.Succeeded)
+        if (succeeded)
         {
             logger.LogInformation("Đăng nhập thành công cho tài khoản {UserId}.", user!.Id);
             return LocalRedirect(model.ReturnUrl);
@@ -69,6 +81,8 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
     public async Task<IActionResult> Logout()
     {
         var userId = users.GetUserId(User);
+        // Đổi mã bảo mật để mọi cookie của tài khoản (kể cả cookie bị sao chép, phiên trên máy khác) hết hiệu lực ngay.
+        if (await users.GetUserAsync(User) is { } current) await users.UpdateSecurityStampAsync(current);
         await signIn.SignOutAsync();
         db.NhatKyHoatDongs.Add(new NhatKyHoatDong
         {

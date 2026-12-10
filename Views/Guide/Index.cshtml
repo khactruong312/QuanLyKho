@@ -1,0 +1,68 @@
+@model GuidePage
+@{
+    ViewData["Title"] = "Hướng dẫn sử dụng";
+    var audienceLabel = UserRoleLabels.Get(Model.Audience);
+    var intro = Model.Audience switch
+    {
+        "Admin" => "Chuẩn bị dữ liệu, tạo tài khoản, duyệt yêu cầu và phiếu kiểm kê. Nhập, xuất kho làm giống phần Thủ kho.",
+        "ThuKho" => "Nhập kho, xuất kho, kiểm kê, quét mã và báo cáo.",
+        _ => "Tra cứu vật tư, gửi yêu cầu cấp phát và theo dõi đến lúc nhận hàng."
+    };
+    // Mục lục hiện hai chỗ: cột bên trái trên màn hình rộng, khung thu gọn trên điện thoại.
+    void Contents()
+    {
+        <ol class="guide-toc-list">
+            @foreach (var part in Model.Sections)
+            {
+                <li><a class="guide-toc-section" href="#@part.Id">@part.Title</a>
+                    <ol>@foreach (var topic in part.Topics) { <li><a href="#@topic.Id">@topic.Title</a></li> }</ol>
+                </li>
+            }
+        </ol>
+    }
+}
+@section Styles { <link rel="stylesheet" href="~/css/guide.css" asp-append-version="true" /> }
+<div class="guide-page">
+    <div class="page-heading">
+        <div><h1>Hướng dẫn cho @audienceLabel</h1><p>@intro</p></div>
+        <button type="button" class="btn btn-outline-primary" id="print-guide"><span class="material-symbols-outlined" aria-hidden="true">print</span> In hướng dẫn</button>
+    </div>
+    @if (Model.Audiences.Count > 1)
+    {
+        <nav class="guide-roles" aria-label="Chọn bản hướng dẫn theo vai trò">
+            <span class="guide-roles-label">Xem bản cho</span>
+            @foreach (var role in Model.Audiences)
+            {
+                <a asp-action="Index" asp-route-role="@role" aria-current="@(role == Model.Audience ? "page" : null)">@UserRoleLabels.Get(role)</a>
+            }
+        </nav>
+    }
+    <p class="guide-legend">Chữ có khung như <b class="guide-ui">Lưu phiếu nháp</b> là chữ bạn thấy trên màn hình: tên nút, ô nhập hoặc mục menu.</p>
+    <div class="guide-layout">
+        <nav class="guide-toc" aria-label="Mục lục">
+            <p class="guide-toc-title">Mục lục</p>
+            @{ Contents(); }
+        </nav>
+        <div class="guide-article">
+            <details class="guide-toc-mobile">
+                <summary>Mục lục</summary>
+                <nav aria-label="Mục lục">@{ Contents(); }</nav>
+            </details>
+            @foreach (var part in Model.Sections)
+            {
+                <section class="guide-section" id="@part.Id" aria-labelledby="@(part.Id)-title">
+                    <h2 id="@(part.Id)-title">@part.Title</h2>
+                    <p class="guide-lead">@part.Lead</p>
+                    @foreach (var topic in part.Topics)
+                    {
+                        <article class="guide-topic" id="@topic.Id" aria-labelledby="@(topic.Id)-title">
+                            <h3 id="@(topic.Id)-title">@topic.Title</h3>
+                            <partial name="_Topic" model="new GuideTopicContent(Model.Audience, topic.Id)" />
+                        </article>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+</div>
+@section Scripts { <script src="~/js/guide.js" asp-append-version="true"></script> }

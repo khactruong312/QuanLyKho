@@ -65,6 +65,16 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
         return await Rows(false).Where(row => ids.Contains(row.Id)).OrderBy(row => row.Code).ToListAsync(ct);
     }
 
+    /// <summary>Danh sách chọn sản phẩm để in tem hàng loạt: cùng cách tìm và thứ tự với trang sản phẩm, không có giá.</summary>
+    public async Task<PageResult<ProductRow>> LabelPageAsync(string? search, int? categoryId, int? warehouseId, bool includeInactive,
+        int page, int pageSize, CancellationToken ct)
+    {
+        await operations.DemandAsync(AppPolicies.ViewProducts, ct);
+        search = CleanSearch(search);
+        var query = Filter(Rows(false, warehouseId), search, categoryId, null, includeInactive ? null : true, warehouseId, null);
+        return await CatalogOperations.PageAsync(Sort(query, search), page, ct, pageSize);
+    }
+
     public Task<CatalogResult> SetActiveAsync(int id, bool active, string? rowVersion, CancellationToken ct)
         => operations.WriteAsync(AppPolicies.ManageWarehouse, async actor =>
         {
@@ -147,8 +157,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
             Manufacturer = row.HangSanXuat, ManufacturerModel = row.ModelNhaSanXuat,
             Specification = row.QuyCach, Description = row.MoTa,
             DefaultWarehouseId = row.KhoMacDinhId, DefaultLocationId = row.ViTriMacDinhId,
-            Maximum = row.TonKhoToiDa, ReorderPoint = row.DiemDatHangLai, Barcode = row.Barcode,
-            TrackLot = row.TheoDoiLo, TrackExpiry = row.TheoDoiHanSuDung, TrackSerial = row.TheoDoiSerial
+            Maximum = row.TonKhoToiDa, ReorderPoint = row.DiemDatHangLai, Barcode = row.Barcode
         };
         await PopulateAsync(model, ct);
         return model;
@@ -223,8 +232,8 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
             row.QuyCach = model.Specification; row.MoTa = model.Description;
             row.KhoMacDinhId = model.DefaultWarehouseId; row.ViTriMacDinhId = model.DefaultLocationId;
             row.TonKhoToiDa = model.Maximum; row.DiemDatHangLai = model.ReorderPoint;
-            row.Barcode = model.Barcode; row.TheoDoiLo = model.TrackLot;
-            row.TheoDoiHanSuDung = model.TrackExpiry; row.TheoDoiSerial = model.TrackSerial;
+            row.Barcode = model.Barcode;
+            // Theo dõi lô/hạn dùng/serial chưa có ở phiếu nhập, xuất nên form không còn ô này; giữ nguyên giá trị cũ.
             if (newImage is not null)
             {
                 oldImage = row.TenTepAnh;
@@ -260,6 +269,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
         => await db.TonKhos.AnyAsync(row => row.SanPhamId == id, ct)
            || await db.ChiTietPhieuNhaps.AnyAsync(row => row.SanPhamId == id, ct)
            || await db.ChiTietPhieuXuats.AnyAsync(row => row.SanPhamId == id, ct)
+           || await db.ChiTietPhieuChuyens.AnyAsync(row => row.SanPhamId == id, ct)
            || await db.ChiTietYeuCaus.AnyAsync(row => row.SanPhamId == id, ct)
            || await db.ChiTietKiemKes.AnyAsync(row => row.SanPhamId == id, ct);
 
@@ -267,6 +277,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
         => await db.TonKhos.AnyAsync(row => row.SanPhamId == id && row.SoLuong != 0, ct)
            || await db.ChiTietPhieuNhaps.AnyAsync(row => row.SanPhamId == id && row.PhieuNhap.TrangThai == TrangThaiChungTu.Nhap, ct)
            || await db.ChiTietPhieuXuats.AnyAsync(row => row.SanPhamId == id && row.PhieuXuat.TrangThai == TrangThaiChungTu.Nhap, ct)
+           || await db.ChiTietPhieuChuyens.AnyAsync(row => row.SanPhamId == id && row.PhieuChuyenKho.TrangThai == TrangThaiChungTu.Nhap, ct)
            || await db.ChiTietYeuCaus.AnyAsync(row => row.SanPhamId == id && (row.YeuCauCapPhat.TrangThai == TrangThaiYeuCau.ChoDuyet || row.YeuCauCapPhat.TrangThai == TrangThaiYeuCau.DaDuyet || row.YeuCauCapPhat.TrangThai == TrangThaiYeuCau.DangCapPhat), ct)
            || await db.ChiTietKiemKes.AnyAsync(row => row.SanPhamId == id && row.KiemKe.TrangThai != TrangThaiKiemKe.DaDuyet && row.KiemKe.TrangThai != TrangThaiKiemKe.DaHuy, ct);
 
@@ -294,7 +305,6 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
         DefaultWarehouse = row.KhoMacDinh == null ? null : row.KhoMacDinh.MaKho + " — " + EF.Functions.Collate(row.KhoMacDinh.TenKho, "Vietnamese_100_CI_AS"),
         DefaultLocation = row.ViTriMacDinh == null ? null : row.ViTriMacDinh.MaViTri + " — " + EF.Functions.Collate(row.ViTriMacDinh.TenViTri, "Vietnamese_100_CI_AS"),
         Maximum = row.TonKhoToiDa, ReorderPoint = row.DiemDatHangLai,
-        TrackLot = row.TheoDoiLo, TrackExpiry = row.TheoDoiHanSuDung, TrackSerial = row.TheoDoiSerial,
         Price = includePrice ? (decimal?)row.GiaNhap : null, Minimum = row.TonKhoToiThieu, Active = row.DangHoatDong, CreatedAt = row.NgayTao, RowVersion = row.RowVersion,
         Quantity = row.TonKhos.Sum(stock => (decimal?)stock.SoLuong) ?? 0m,
         FirstLocation = row.TonKhos.Where(stock => stock.SoLuong > 0m && (warehouseId == null || stock.ViTriKho.KhoId == warehouseId))

@@ -1,0 +1,16 @@
+@model List<int>
+@{
+    ViewData["Title"] = "Đã nhập dữ liệu";
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/data-import.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>@ViewData["Title"]</h1><p>Dữ liệu đã được ghi. Thao tác được lưu trong Nhật ký hoạt động.</p></div>
+<a class="btn btn-light" asp-action="Index">Nhập tệp khác</a></div>
+<section class="surface-card">
+    <div class="import-actions">
+        <a class="btn btn-outline-primary" asp-controller="Products" asp-action="Index"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span> Xem sản phẩm</a>
+        <a class="btn btn-outline-primary" asp-controller="Stocks" asp-action="Index"><span class="material-symbols-outlined" aria-hidden="true">warehouse</span> Xem tồn kho</a>
+        @foreach (var id in Model) { <a class="btn btn-outline-primary" asp-controller="Receipts" asp-action="Details" asp-route-id="@id"><span class="material-symbols-outlined" aria-hidden="true">move_to_inbox</span> Phiếu nhập tồn đầu kỳ #@id</a> }
+    </div>
+</section>
+</div>

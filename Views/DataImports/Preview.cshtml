@@ -1,0 +1,106 @@
+@model DataImportPreview
+@{
+    ViewData["Title"] = "Kết quả kiểm tra tệp";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Number(decimal value) => value.ToString("#,##0.####", vi);
+    string Count(int value) => value.ToString("N0", vi);
+    var hasErrors = Model.IssueCount > 0;
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/data-import.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>@ViewData["Title"]</h1><div class="import-file"><span>Tệp: <strong>@Model.FileName</strong></span>@if (Model.FileHash.Length > 0) { <span>Mã kiểm tra: <code>@Model.FileHash[..16]</code></span> }</div></div>
+<a class="btn btn-light" asp-action="Index">← Tải tệp khác</a></div>
+<div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
+
+@if (hasErrors)
+{
+    <div class="alert alert-danger mb-0" role="alert"><strong>Tệp có @Count(Model.IssueCount) lỗi. Chưa ghi gì vào hệ thống.</strong> Sửa các dòng dưới đây trong Excel, lưu lại rồi tải lên lần nữa.</div>
+}
+else if (!Model.HasWork)
+{
+    <div class="alert alert-warning mb-0" role="alert"><strong>Không có gì để nhập.</strong> Mọi sản phẩm trong tệp đã có sẵn và tệp không có dòng tồn đầu kỳ.</div>
+}
+@if (Model.CanImport)
+{
+    @* Đặt ngay đầu trang: tệp hợp lệ chưa có nghĩa là đã nhập, người dùng phải bấm Xác nhận. *@
+    <section class="import-ready" aria-labelledby="ready-title">
+        <form asp-action="Confirm" method="post" class="import-actions" data-confirm="Ghi toàn bộ dữ liệu này vào hệ thống? Tồn đầu kỳ sẽ thành phiếu nhập đã xác nhận và không xóa được.">
+            <input type="hidden" name="token" value="@Model.Token" />
+            <div class="import-ready-text"><h2 id="ready-title">Tệp hợp lệ — CHƯA ghi gì vào hệ thống</h2><p>Xem lại tóm tắt bên dưới, rồi bấm <strong>Xác nhận nhập</strong> để ghi tất cả cùng lúc. Hệ thống kiểm tra lại một lần nữa trước khi ghi; nếu có lỗi thì không ghi gì. Tệp được giữ 30 phút.</p></div>
+            <a class="btn btn-light" asp-action="Index">Hủy</a>
+            <button type="submit" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">upload</span> Xác nhận nhập</button>
+        </form>
+    </section>
+}
+
+<section class="supply-cards" aria-label="Tóm tắt">
+    <div class="supply-card supply-done"><span class="supply-card-label">Sản phẩm sẽ tạo mới</span><span class="supply-card-value">@Count(Model.NewProducts)</span><span class="supply-card-note">trên @Count(Model.ProductRows) dòng trang SanPham</span></div>
+    <div class="supply-card supply-issuing"><span class="supply-card-label">Đã có, giữ nguyên</span><span class="supply-card-value">@Count(Model.ExistingProducts.Count)</span><span class="supply-card-note">không sửa sản phẩm đã có</span></div>
+    <div class="supply-card supply-approved"><span class="supply-card-label">Dòng tồn đầu kỳ sẽ nhập</span><span class="supply-card-value">@Count(Model.OpeningLines)</span><span class="supply-card-note">@Count(Model.OpeningByWarehouse.Count) kho, mỗi kho một phiếu nhập</span></div>
+    <div class="supply-card @(hasErrors ? "supply-rejected" : "supply-pending")"><span class="supply-card-label">Lỗi</span><span class="supply-card-value">@Count(Model.IssueCount)</span><span class="supply-card-note">@(hasErrors ? "phải sửa hết mới nhập được" : "không có lỗi")</span></div>
+</section>
+
+@if (hasErrors)
+{
+    <section class="surface-card" aria-labelledby="issues-title">
+        <div class="supply-list-heading"><h2 id="issues-title">Danh sách lỗi</h2><span class="supply-count">@Count(Model.IssueCount) lỗi</span></div>
+        <div class="table-responsive"><table class="table app-table supply-table import-issue-table mb-0">
+            <thead><tr><th scope="col">Trang</th><th scope="col">Dòng</th><th scope="col">Cột</th><th scope="col">Lỗi</th></tr></thead>
+            <tbody>
+            @foreach (var issue in Model.Issues)
+            {
+                <tr><td>@issue.Sheet</td><td>@(issue.Row > 0 ? Count(issue.Row) : "—")</td><td>@(issue.Column ?? "—")</td><td>@issue.Message</td></tr>
+            }
+            </tbody>
+        </table></div>
+        @if (Model.IssueCount > Model.Issues.Count) { <p class="import-more">Chỉ hiện @Count(Model.Issues.Count) lỗi đầu tiên. Sửa các lỗi này rồi kiểm tra lại để xem phần còn lại.</p> }
+    </section>
+}
+
+@if (Model.NewUnits.Count > 0 || Model.NewCategories.Count > 0)
+{
+    <section class="surface-card" aria-labelledby="new-title">
+        <div class="supply-list-heading"><h2 id="new-title">Đơn vị tính và danh mục sẽ được tạo mới</h2></div>
+        <p class="import-more">Kiểm tra kỹ: nếu có tên gõ sai (ví dụ "Cais" thay vì "Cái"), hãy sửa trong tệp để không tạo trùng.</p>
+        @if (Model.NewUnits.Count > 0) { <div class="import-chips" aria-label="Đơn vị tính mới"><strong>Đơn vị tính:</strong>@foreach (var item in Model.NewUnits) { <span>@item.Name <code>@item.Code</code></span> }</div> }
+        @if (Model.NewCategories.Count > 0) { <div class="import-chips" aria-label="Danh mục mới"><strong>Danh mục:</strong>@foreach (var item in Model.NewCategories) { <span>@item.Name <code>@item.Code</code></span> }</div> }
+    </section>
+}
+
+@if (Model.SampleProducts.Count > 0)
+{
+    <section class="surface-card" aria-labelledby="products-title">
+        <div class="supply-list-heading"><h2 id="products-title">Sản phẩm mới</h2><span class="supply-count">@Count(Model.NewProducts) sản phẩm</span></div>
+        <div class="table-responsive"><table class="table app-table supply-table mb-0">
+            <thead><tr><th scope="col">Dòng</th><th scope="col">Mã</th><th scope="col">Tên sản phẩm</th><th scope="col">Đơn vị tính</th><th scope="col">Danh mục</th></tr></thead>
+            <tbody>
+            @foreach (var item in Model.SampleProducts) { <tr><td>@item.Row</td><td class="supply-code">@item.Code</td><td>@item.Name</td><td>@item.Unit</td><td>@item.Category</td></tr> }
+            </tbody>
+        </table></div>
+        @if (Model.NewProducts > Model.SampleProducts.Count) { <p class="import-more">Hiện @Count(Model.SampleProducts.Count) sản phẩm đầu tiên.</p> }
+    </section>
+}
+
+@if (Model.OpeningByWarehouse.Count > 0)
+{
+    <section class="surface-card" aria-labelledby="opening-title">
+        <div class="supply-list-heading"><h2 id="opening-title">Tồn đầu kỳ theo kho</h2></div>
+        <div class="table-responsive"><table class="table app-table supply-table mb-0">
+            <thead><tr><th scope="col">Kho</th><th scope="col" class="text-end">Số dòng</th><th scope="col" class="text-end">Tổng số lượng</th><th scope="col" class="text-end">Tổng giá trị (₫)</th></tr></thead>
+            <tbody>
+            @foreach (var item in Model.OpeningByWarehouse) { <tr><td>@item.Warehouse</td><td class="text-end">@Count(item.Lines)</td><td class="text-end">@Number(item.Quantity)</td><td class="text-end">@Number(item.Value)</td></tr> }
+            </tbody>
+        </table></div>
+        <p class="import-more">Tổng số lượng cộng chung mọi đơn vị tính, chỉ để đối chiếu với tệp.</p>
+    </section>
+}
+
+@if (Model.ExistingProducts.Count > 0)
+{
+    <section class="surface-card" aria-labelledby="existing-title">
+        <div class="supply-list-heading"><h2 id="existing-title">Sản phẩm đã có (giữ nguyên)</h2><span class="supply-count">@Count(Model.ExistingProducts.Count) mã</span></div>
+        <div class="import-chips">@foreach (var code in Model.ExistingProducts.Take(100)) { <span><code>@code</code></span> }@if (Model.ExistingProducts.Count > 100) { <span>…</span> }</div>
+    </section>
+}
+
+</div>

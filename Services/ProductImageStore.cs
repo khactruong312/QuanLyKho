@@ -5,7 +5,17 @@ namespace QuanLyKhoKCN.Services;
 public sealed class ProductImageStore(IHostEnvironment environment)
 {
     public const int MaxBytes = 5 * 1024 * 1024;
-    private readonly string directory = Path.Combine(environment.ContentRootPath, "App_Data", "ProductImages");
+    private readonly string directory = FolderFor(environment.ContentRootPath);
+
+    public static string FolderFor(string contentRoot) => Path.Combine(contentRoot, "App_Data", "ProductImages");
+
+    /// <summary>Tên tệp do <see cref="SaveAsync"/> tạo: GUID 32 ký tự và đuôi .jpg, .png hoặc .webp, không có thư mục.</summary>
+    public static bool IsStoredName(string? fileName)
+    {
+        if (fileName is null || fileName.Length is < 36 or > 37 || fileName != Path.GetFileName(fileName)) return false;
+        if (Path.GetExtension(fileName) is not (".jpg" or ".png" or ".webp")) return false;
+        return Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out _);
+    }
 
     public async Task<(string? FileName, string? Error)> SaveAsync(IFormFile? upload, CancellationToken ct)
     {
@@ -73,13 +83,7 @@ public sealed class ProductImageStore(IHostEnvironment environment)
         }
     }
 
-    public string? PathFor(string? fileName)
-    {
-        if (fileName is null || fileName.Length is < 36 or > 37 || fileName != Path.GetFileName(fileName)) return null;
-        var extension = Path.GetExtension(fileName);
-        if (extension is not (".jpg" or ".png" or ".webp")) return null;
-        return Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out _) ? Path.Combine(directory, fileName) : null;
-    }
+    public string? PathFor(string? fileName) => IsStoredName(fileName) ? Path.Combine(directory, fileName!) : null;
 
     public static string ContentType(string fileName) => Path.GetExtension(fileName) switch
     {

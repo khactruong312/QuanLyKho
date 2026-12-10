@@ -1,0 +1,22 @@
+@model SupplyRequestDetails
+@using QuanLyKhoKCN.Models.Entities
+@{
+    Layout = null;
+    var header = Model.Header;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var decided = header.Status is TrangThaiYeuCau.DaDuyet or TrangThaiYeuCau.DangCapPhat or TrangThaiYeuCau.HoanThanh or TrangThaiYeuCau.DaDong;
+    string Number(decimal value) => value.ToString("#,##0.###", vi);
+    string Time(DateTimeOffset? value) => value?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture) ?? "";
+}
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Phiếu yêu cầu cấp phát · @header.Code</title><partial name="_ThemeFonts" /><link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" /><link rel="stylesheet" href="~/css/theme-tokens.generated.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/warehouse-print.css" asp-append-version="true" /></head><body class="print-portrait">
+<nav class="print-controls"><button type="button" id="print-document" class="btn btn-primary">In phiếu</button><a asp-controller="SupplyRequests" asp-action="Details" asp-route-id="@header.Id" class="btn btn-light">Quay lại yêu cầu</a></nav>
+<main class="print-sheet"><p>HỆ THỐNG QUẢN LÝ KHO KCN</p><h1>PHIẾU YÊU CẦU CẤP PHÁT</h1><p class="document-code">@header.Code</p>
+<p><strong>Trạng thái: @SupplyLabels.Status(header.Status)</strong>@if (!decided) { <span> — CHƯA ĐƯỢC DUYỆT, KHÔNG DÙNG ĐỂ NHẬN HÀNG</span> }</p>
+<p>Bộ phận: <strong>@header.Department</strong><br />Người đề nghị: <strong>@header.Requester</strong> · @Time(header.CreatedAt)<br />Kho cấp: @header.Warehouse<br />Lý do: @header.Reason<br />Người duyệt: @(Model.Approver ?? "Chưa duyệt") @Time(Model.ApprovedAt)@if (Model.RejectReason is not null) { <br /><span>Lý do từ chối: @Model.RejectReason</span> }@if (Model.CloseReason is not null) { <br /><span>Lý do đóng: @Model.CloseReason (@Model.Closer · @Time(Model.ClosedAt))</span> }</p>
+<div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>STT</th><th>Sản phẩm</th><th>Đơn vị</th><th class="text-end">Số đề nghị</th><th class="text-end">Số duyệt</th><th class="text-end">Đã xuất</th></tr></thead><tbody>
+@for (var i = 0; i < Model.Lines.Count; i++) { var line = Model.Lines[i]; <tr><td>@(i + 1)</td><td>@line.Name<small class="table-subtext">@line.Code</small></td><td>@line.Unit</td><td class="text-end">@Number(line.Requested)</td><td class="text-end">@(decided ? Number(line.Approved) : "—")</td><td class="text-end">@Number(line.Issued)</td></tr> }
+</tbody></table></div>
+@{ var posted = Model.Issues.Where(issue => issue.Status == TrangThaiChungTu.DaXacNhan).ToList(); }
+<p class="document-notes mt-3">Phiếu xuất đã ghi nhận: @(posted.Count == 0 ? "Chưa có" : string.Join(", ", posted.Select(issue => issue.Code + " (" + Time(issue.ConfirmedAt) + ")")))</p>
+<div class="signature-row"><div>Người đề nghị<br /><small>(Ký, ghi rõ họ tên)</small><p>@header.Requester</p></div><div>Người duyệt<br /><small>(Ký, ghi rõ họ tên)</small><p>@Model.Approver</p></div><div>Thủ kho<br /><small>(Ký, ghi rõ họ tên)</small></div><div>Người nhận hàng<br /><small>(Ký, ghi rõ họ tên)</small></div></div>
+</main><script src="~/js/warehouse-documents.js" asp-append-version="true"></script></body></html>

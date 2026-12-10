@@ -24,11 +24,6 @@
 .product-image-preview-wrap > span { display: flex; align-items: center; flex-direction: column; gap: 6px; color: var(--on-surface-variant); font-size: 12px; }
 .product-image-preview-wrap .material-symbols-outlined { font-size: 32px; }
 .product-image-preview-wrap .is-hidden, .is-hidden { display: none !important; }
-.product-tracking-options { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 0; padding: 12px; border: 1px solid var(--surface-container); border-radius: 4px; }
-.product-tracking-options legend { float: none; width: auto; margin: 0 0 4px; padding: 0 4px; color: var(--on-surface); font: 600 12px/16px 'Inter', sans-serif; }
-.product-tracking-options label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
-.product-tracking-options input { accent-color: var(--secondary); }
-.product-tracking-options small { flex-basis: 100%; color: var(--on-surface-variant); font-size: 11px; }
 .product-editor-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 4px 0 24px; }
 .product-editor-actions .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 8px 16px; }
 .product-editor-actions .material-symbols-outlined { font-size: 18px; }

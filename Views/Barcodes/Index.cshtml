@@ -1,0 +1,95 @@
+@model BarcodeLookupPage
+@{
+    ViewData["Title"] = "Quét mã";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Number(decimal value) => value.ToString("#,##0.###", vi);
+    var product = Model.Product;
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/barcodes.css" asp-append-version="true" /> }
+<div class="supply-page barcode-page">
+<div class="page-heading"><div><span class="eyebrow">8. IN &amp; QUÉT BARCODE/QR</span><h1>Quét mã</h1><p>Quét tem bằng đầu đọc mã, hoặc gõ barcode/mã sản phẩm rồi nhấn Enter. Trang này chỉ để xem, không thay đổi tồn kho.</p></div></div>
+<partial name="_Tabs" model="@("Index")" />
+
+<form method="get" asp-action="Index" class="barcode-scan" role="search">
+    <label for="code" class="form-label">Mã cần tra</label>
+    <div class="barcode-scan-row">
+        <span class="material-symbols-outlined" aria-hidden="true">barcode_scanner</span>
+        <input id="code" name="code" type="text" class="form-control" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus
+               placeholder="Quét hoặc gõ barcode, mã QR, mã sản phẩm" aria-describedby="code-help" data-scan-input />
+        <button class="btn btn-primary" type="submit">Tra cứu</button>
+    </div>
+    <small id="code-help">Ô quét luôn sẵn sàng: quét liên tục, mỗi lần quét hiện sản phẩm mới. Nếu báo không tìm thấy, hãy tắt Unikey/EVKey (chuyển sang tiếng Anh) rồi quét lại.</small>
+</form>
+
+@if (Model.Code is null)
+{
+    <section class="surface-card"><div class="empty-state"><span class="empty-state-icon material-symbols-outlined" aria-hidden="true">qr_code_scanner</span><h2>Chưa quét mã nào</h2><p>Kết quả gồm tên sản phẩm, tồn ở từng vị trí và nút lập phiếu nhập/xuất, xem thẻ kho, in tem.</p></div></section>
+}
+else if (product is null)
+{
+    <section class="surface-card barcode-result" aria-labelledby="result-title">
+        <div class="alert alert-warning m-3 mb-0" role="alert"><h2 id="result-title" class="barcode-alert-title">Mã vừa quét: <span class="supply-code">@Model.Code</span></h2>@Model.Message</div>
+        @if (Model.Matches.Count > 0)
+        {
+            <div class="table-responsive p-3"><table class="table app-table mb-0"><thead><tr><th>Mã sản phẩm</th><th>Tên sản phẩm</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead><tbody>
+            @foreach (var match in Model.Matches)
+            {
+                <tr><td><span class="supply-code">@match.Code</span></td><td>@match.Name</td><td><span class="status-badge @(match.Usable ? "status-active" : "status-inactive")">@(match.Usable ? "Đang sử dụng" : "Ngừng sử dụng")</span></td><td class="text-end"><a class="btn btn-light btn-sm" asp-controller="Products" asp-action="Details" asp-route-id="@match.Id">Xem sản phẩm</a></td></tr>
+            }
+            </tbody></table></div>
+        }
+    </section>
+}
+else
+{
+    <section class="surface-card barcode-result" aria-labelledby="result-title">
+        <div class="barcode-result-head">
+            @if (product.ImageFileName is not null) { <img class="barcode-thumb" src="@Url.Action("Image", "Products", new { id = product.Id })" alt="Ảnh @product.Name" /> }
+            <div class="barcode-result-title">
+                <span class="supply-code">@product.Code</span>
+                <h2 id="result-title">@product.Name</h2>
+                <p>@product.Category · @product.Unit · Mã trên tem: <span class="barcode-text">@product.BarcodeText</span></p>
+            </div>
+            <span class="status-badge @(Model.Usable ? "status-active" : "status-inactive")">@(Model.Usable ? "Đang sử dụng" : "Ngừng sử dụng")</span>
+        </div>
+        @if (!Model.Usable)
+        {
+            <div class="alert alert-warning mx-3 mb-0" role="alert">@(product.Active ? "Danh mục hoặc đơn vị tính của sản phẩm đã ngừng sử dụng" : "Sản phẩm đã ngừng sử dụng"), nên không lập phiếu nhập/xuất được. Vẫn xem được tồn, thẻ kho và in tem.</div>
+        }
+        <dl class="barcode-facts">
+            <div><dt>Tồn hiện tại</dt><dd><strong>@Number(product.Quantity)</strong> @product.Unit</dd></div>
+            <div><dt>Tồn tối thiểu</dt><dd>@Number(product.Minimum) @product.Unit@(product.Active && product.Quantity < product.Minimum ? " — đang dưới mức" : "")</dd></div>
+            <div><dt>Vị trí mặc định</dt><dd>@(product.DefaultLocation ?? "Chưa chọn")</dd></div>
+        </dl>
+        <div class="barcode-actions">
+            @if (Model.Usable) { <a class="btn btn-primary" asp-controller="Receipts" asp-action="Create" asp-route-productId="@product.Id"><span class="material-symbols-outlined" aria-hidden="true">input</span> Lập phiếu nhập</a> }
+            <a class="btn btn-outline-primary" asp-controller="StockCards" asp-action="Index" asp-route-productId="@product.Id"><span class="material-symbols-outlined" aria-hidden="true">history</span> Thẻ kho</a>
+            <a class="btn btn-outline-primary" asp-controller="Products" asp-action="Labels" asp-route-ids="@product.Id" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true">print</span> In tem</a>
+            <a class="btn btn-light" asp-controller="Products" asp-action="Details" asp-route-id="@product.Id">Chi tiết sản phẩm</a>
+        </div>
+        <div class="supply-list-heading"><h3 class="barcode-section-title">Tồn theo vị trí</h3><span class="supply-count">@Model.Positions.Count vị trí</span></div>
+        @if (Model.Positions.Count == 0)
+        {
+            <div class="empty-state pt-0"><p>Sản phẩm chưa có hàng ở vị trí nào.</p></div>
+        }
+        else
+        {
+            <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Kho</th><th>Vị trí</th><th class="text-end">Số lượng (@product.Unit)</th><th class="text-end">Xuất kho</th></tr></thead><tbody>
+            @foreach (var position in Model.Positions)
+            {
+                <tr>
+                    <td data-label="Kho">@position.Warehouse</td>
+                    <td data-label="Vị trí">@position.Location</td>
+                    <td class="text-end" data-label="Số lượng"><strong>@Number(position.Quantity)</strong></td>
+                    <td class="text-end">
+                        @if (Model.Usable && position.LocationActive) { <a class="btn btn-outline-primary btn-sm" asp-controller="Issues" asp-action="Create" asp-route-productId="@product.Id" asp-route-locationId="@position.LocationId">Xuất từ vị trí này</a> }
+                        else if (!position.LocationActive) { <span class="table-subtext">Vị trí hoặc kho đã ngừng sử dụng</span> }
+                    </td>
+                </tr>
+            }
+            </tbody></table></div>
+        }
+    </section>
+}
+</div>
+@section Scripts { <script src="~/js/barcodes.js" asp-append-version="true"></script> }

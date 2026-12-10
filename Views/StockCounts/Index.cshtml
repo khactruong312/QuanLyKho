@@ -1,0 +1,55 @@
+@model StockCountList
+@using QuanLyKhoKCN.Models.Entities
+@{
+    ViewData["Title"] = "Kiểm kê kho";
+    var filter = Model.Filter;
+    var cards = new[]
+    {
+        (Status: TrangThaiKiemKe.DangKiemKe, Label: "Đang đếm", Icon: "inventory", Note: "Thủ kho đang nhập số đếm"),
+        (Status: TrangThaiKiemKe.ChoDuyet, Label: "Chờ duyệt", Icon: "pending_actions", Note: "Chờ quản trị viên duyệt"),
+        (Status: TrangThaiKiemKe.DaDuyet, Label: "Đã duyệt", Icon: "task_alt", Note: "Đã điều chỉnh tồn nếu có chênh lệch"),
+        (Status: TrangThaiKiemKe.DaHuy, Label: "Đã hủy", Icon: "cancel", Note: "Không thay đổi tồn")
+    };
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/stock-counts.css" asp-append-version="true" /> }
+<div class="supply-page">
+<div class="page-heading"><div><h1>Kiểm kê kho</h1><p>Thủ kho chốt số và đếm hàng → Quản trị viên duyệt → Hệ thống điều chỉnh tồn.</p></div>@if (Model.CanCreate) { <a asp-action="Create" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">add_circle</span> Tạo phiếu kiểm kê</a> }</div>
+<section class="supply-cards" aria-label="Số phiếu theo trạng thái">
+@foreach (var card in cards)
+{
+    <a class="supply-card supply-@StockCountLabels.Css(card.Status)" asp-action="Index" asp-route-status="@((int)card.Status)">
+        <span class="supply-card-top"><span><span class="supply-card-label">@card.Label</span><span class="supply-card-value">@Model.Counts.GetValueOrDefault(card.Status) <small>phiếu</small></span></span><span class="supply-card-icon material-symbols-outlined" aria-hidden="true">@card.Icon</span></span>
+        <span class="supply-card-note">@card.Note</span>
+    </a>
+}
+</section>
+<form method="get" asp-action="Index" class="supply-filter" role="search">
+    <div class="supply-filter-search"><label for="search" class="form-label">Tìm kiếm</label><input id="search" name="search" value="@filter.Search" class="form-control" type="search" maxlength="200" placeholder="Mã phiếu, lý do hoặc người tạo" /></div>
+    <div><label for="warehouseId" class="form-label">Kho</label><select id="warehouseId" name="warehouseId" class="form-select" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name", filter.WarehouseId))"><option value="">Tất cả kho</option></select></div>
+    <div><label for="status" class="form-label">Trạng thái</label><select id="status" name="status" class="form-select"><option value="">Tất cả</option>@foreach (var card in cards) { <option value="@((int)card.Status)" selected="@(filter.Status == card.Status)">@card.Label</option> }</select></div>
+    <div><label for="from" class="form-label">Từ ngày</label><input type="date" id="from" name="from" value="@filter.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="form-control" /></div>
+    <div><label for="to" class="form-label">Đến ngày</label><input type="date" id="to" name="to" value="@filter.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="form-control" /></div>
+    <div class="supply-filter-actions"><button class="btn btn-primary" type="submit">Tìm kiếm</button><a asp-action="Index" class="btn btn-light">Đặt lại</a></div>
+</form>
+<section class="surface-card" aria-labelledby="count-list-title">
+    <div class="supply-list-heading"><h2 id="count-list-title">Danh sách phiếu kiểm kê</h2><span class="supply-count">@Model.Results.TotalCount phiếu</span></div>
+    @if (Model.Results.Items.Count == 0) { <div class="empty-state"><h2>Chưa có phiếu phù hợp</h2><p>@(Model.CanCreate ? "Tạo phiếu kiểm kê hoặc thay đổi bộ lọc." : "Thủ kho là người tạo phiếu kiểm kê.")</p></div> }
+    else
+    {
+        <div class="table-responsive"><table class="table app-table mb-0"><thead><tr><th>Mã phiếu</th><th>Kho / Lý do</th><th>Người tạo</th><th class="text-end">Đã đếm</th><th class="text-end">Chênh lệch</th><th>Trạng thái</th></tr></thead><tbody>
+        @foreach (var row in Model.Results.Items)
+        {
+            <tr>
+                <td><a class="supply-code" asp-action="Details" asp-route-id="@row.Id" title="@row.Code">@SupplyLabels.ShortCode(row.Code)</a></td>
+                <td>@row.Warehouse<small class="table-subtext supply-reason">@row.Reason</small></td>
+                <td>@row.Creator<small class="table-subtext">@row.CreatedAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture)</small></td>
+                <td class="text-end">@row.CountedLines / @row.LineCount</td>
+                <td class="text-end">@row.DifferentLines dòng</td>
+                <td><span class="supply-badge supply-@StockCountLabels.Css(row.Status)">@StockCountLabels.Status(row.Status)</span></td>
+            </tr>
+        }
+        </tbody></table></div>
+    }
+    <partial name="_CatalogPagination" model="new PaginationViewModel(Model.Results.Page, Model.Results.TotalPages, Model.Results.TotalCount, Model.Results.PageSize)" />
+</section>
+</div>

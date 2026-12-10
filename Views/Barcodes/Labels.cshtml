@@ -1,0 +1,61 @@
+@model BarcodeLabelPage
+@using QuanLyKhoKCN.Services
+@{
+    ViewData["Title"] = "In tem hàng loạt";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Number(decimal value) => value.ToString("#,##0.###", vi);
+    var filter = Model.Filter;
+    var results = Model.Results;
+}
+@section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/barcodes.css" asp-append-version="true" /> }
+<div class="supply-page barcode-page">
+<div class="page-heading"><div><span class="eyebrow">8. IN &amp; QUÉT BARCODE/QR</span><h1>In tem hàng loạt</h1><p>Lọc sản phẩm theo từ khóa, danh mục hoặc kho, đánh dấu sản phẩm cần in rồi bấm “Mở bản in”. Tem không có giá.</p></div></div>
+<partial name="_Tabs" model="@("Labels")" />
+
+<form method="get" asp-action="Labels" class="supply-filter" role="search">
+    <div class="supply-filter-search"><label for="search" class="form-label">Từ khóa</label><input id="search" name="search" value="@filter.Search" type="search" maxlength="200" class="form-control" placeholder="Mã, tên, barcode hoặc thông số" /></div>
+    <div><label for="categoryId" class="form-label">Danh mục</label><select id="categoryId" name="categoryId" class="form-select" asp-items="@(new SelectList(Model.Categories, "Id", "Name", filter.CategoryId))"><option value="">Tất cả danh mục</option></select></div>
+    <div><label for="warehouseId" class="form-label">Có hàng trong kho</label><select id="warehouseId" name="warehouseId" class="form-select" asp-items="@(new SelectList(Model.Warehouses, "Id", "Name", filter.WarehouseId))"><option value="">Không lọc theo kho</option></select></div>
+    <div class="barcode-filter-check"><div class="form-check"><input class="form-check-input" type="checkbox" id="inactive" name="inactive" value="true" checked="@filter.Inactive" /><label class="form-check-label" for="inactive">Gồm cả sản phẩm ngừng sử dụng</label></div></div>
+    <div class="supply-filter-actions"><button class="btn btn-primary" type="submit">Lọc</button><a asp-action="Labels" class="btn btn-light">Đặt lại</a></div>
+</form>
+
+<form method="get" asp-controller="Products" asp-action="Labels" target="_blank" class="surface-card barcode-labels" id="label-print" data-label-max="500">
+    <div class="supply-list-heading"><h2>Sản phẩm phù hợp</h2><span class="supply-count">@results.TotalCount.ToString("#,##0", vi) sản phẩm</span></div>
+    @if (results.Items.Count == 0)
+    {
+        <div class="empty-state"><h2>Không có sản phẩm phù hợp</h2><p>Hãy đổi từ khóa hoặc bộ lọc.</p></div>
+    }
+    else
+    {
+        <div class="barcode-print-options">
+            <label>Loại mã<select name="code" class="form-select"><option value="Both">Code 128 và QR</option><option value="Barcode">Chỉ Code 128</option><option value="Qr">Chỉ QR</option></select></label>
+            <label>Khổ tem<select name="size" class="form-select"><option value="Large">100mm x 60mm (kệ, thùng)</option><option value="Small">50mm x 30mm (linh kiện)</option></select></label>
+            <label>Số tem mỗi sản phẩm<input name="copies" type="number" min="1" max="50" value="1" required class="form-control" data-label-copies /></label>
+            <div class="barcode-print-summary" aria-live="polite">Đã chọn <strong data-label-selected>@results.Items.Count</strong> sản phẩm · <strong data-label-total>@results.Items.Count</strong> tem<span class="barcode-print-warning" data-label-warning hidden>Tối đa 500 tem mỗi lần in: bỏ bớt sản phẩm hoặc giảm số tem.</span></div>
+            <button type="submit" class="btn btn-primary" data-label-submit><span class="material-symbols-outlined" aria-hidden="true">print</span> Mở bản in</button>
+        </div>
+        @if (results.TotalPages > 1)
+        {
+            <p class="supply-hint barcode-batch-hint">Mỗi trang tối đa @BarcodeService.LabelBatch sản phẩm, vì mỗi lần in tối đa @BarcodeService.LabelBatch sản phẩm. In xong trang này thì chuyển sang trang sau.</p>
+        }
+        <div class="table-responsive"><table class="table app-table mb-0 barcode-label-table"><thead><tr>
+            <th class="barcode-check"><input class="form-check-input" type="checkbox" checked aria-label="Chọn tất cả sản phẩm trên trang này" data-label-all /></th>
+            <th>Mã sản phẩm</th><th>Tên sản phẩm</th><th>Mã trên tem</th><th>Danh mục</th><th class="text-end">Tồn</th></tr></thead><tbody>
+        @foreach (var row in results.Items)
+        {
+            <tr>
+                <td class="barcode-check"><input class="form-check-input" type="checkbox" name="ids" value="@row.Id" checked id="label-@row.Id" /></td>
+                <td><label for="label-@row.Id" class="supply-code">@row.Code</label></td>
+                <td>@row.Name @if (!row.Active) { <span class="status-badge status-inactive">Ngừng sử dụng</span> }</td>
+                <td><span class="barcode-text">@row.BarcodeText</span>@if (row.Barcode is null) { <small class="table-subtext">Chưa có barcode, tem dùng mã sản phẩm</small> }</td>
+                <td>@row.Category</td>
+                <td class="text-end">@Number(row.Quantity) <small class="table-subtext">@row.Unit</small></td>
+            </tr>
+        }
+        </tbody></table></div>
+        <partial name="_CatalogPagination" model="new PaginationViewModel(results.Page, results.TotalPages, results.TotalCount, results.PageSize)" />
+    }
+</form>
+</div>
+@section Scripts { <script src="~/js/barcodes.js" asp-append-version="true"></script> }
