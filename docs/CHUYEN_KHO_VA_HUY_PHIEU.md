@@ -9,7 +9,7 @@ Cả hai cần migration `DocumentCancelAndTransfer`. Lần cài đặt có migr
 
 ## Chuyển kho
 
-Menu **4.1. Chuyển kho** (đường dẫn `/Transfers`). Quản trị viên và Thủ kho được dùng; Nhân viên không thấy và không mở được.
+Menu **Chuyển kho** (đường dẫn `/Transfers`). Quản trị viên và Thủ kho được dùng; Nhân viên không thấy và không mở được.
 
 1. Bấm **+ Tạo phiếu chuyển**, chọn **Kho đi** và **Kho đến**. Chỉ đổi vị trí trong một kho thì chọn cùng một kho ở cả hai ô.
 2. Mỗi dòng gồm sản phẩm, **Vị trí đi**, **Vị trí đến** và **Số lượng**. Vị trí đi phải thuộc kho đi, vị trí đến phải thuộc kho đến, hai vị trí phải khác nhau. Tối đa 100 dòng; không lặp lại cùng sản phẩm với cùng cặp vị trí.

@@ -1,4 +1,4 @@
-// Trang 8. In & Quét Barcode/QR.
+// Trang In & Quét Barcode/QR.
 (() => {
     // Quét mã: đầu đọc mã gõ như bàn phím rồi nhấn Enter. Nếu ô quét mất focus (vừa bấm nút/liên kết khác),
     // ký tự đầu tiên đưa focus về ô quét, để Enter gửi mã chứ không bấm lại nút/liên kết đó.

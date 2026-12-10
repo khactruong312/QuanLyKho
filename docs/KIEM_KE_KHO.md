@@ -1,6 +1,6 @@
 # Hướng dẫn kiểm kê kho
 
-Ngày cập nhật: **01/12/2026** (Asia/Saigon). Menu **5.1. Kiểm kê kho** — `/StockCounts`.
+Ngày cập nhật: **01/12/2026** (Asia/Saigon). Menu **Kiểm kê kho** — `/StockCounts`.
 
 ## Quy trình
 

@@ -115,7 +115,6 @@
     // (xoay máy tính bảng), để lớp phủ tối không còn che trang.
     const sidebarToggleBtn = document.getElementById("sidebarToggleBtn");
     const sidebarElement = document.getElementById("appSidebar");
-    document.body.classList.remove("sidebar-collapsed");
 
     if (sidebarToggleBtn && sidebarElement) {
         sidebarElement.addEventListener("show.bs.offcanvas", () => sidebarToggleBtn.setAttribute("aria-expanded", "true"));
@@ -125,7 +124,81 @@
         });
     }
 
-    // 8. Future Roadmap Feature Modal Dynamic Content
+    // 8. Menu trên máy tính: nút thu gọn thành cột biểu tượng. Lựa chọn lưu trong cookie để máy chủ
+    // đặt sẵn lớp sidebar-collapsed ở lần mở trang sau (trang không bị giật khi tải).
+    const collapseBtn = document.getElementById("sidebarCollapseBtn");
+    if (collapseBtn) {
+        collapseBtn.addEventListener("click", () => {
+            const collapsed = !document.body.classList.contains("sidebar-collapsed");
+            document.body.classList.toggle("sidebar-collapsed", collapsed);
+            const label = collapsed ? "Mở rộng menu" : "Thu gọn menu";
+            collapseBtn.setAttribute("aria-expanded", String(!collapsed));
+            collapseBtn.setAttribute("aria-label", label);
+            collapseBtn.title = label;
+            document.cookie = `qlk_sidebar=${collapsed ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
+        });
+    }
+
+    // 9. Mục có mục con (Tồn kho, Báo cáo & Thống kê): nút mũi tên mở/thu danh sách mục con.
+    document.querySelectorAll(".nav-expand").forEach((button) => {
+        button.addEventListener("click", () => {
+            const open = button.getAttribute("aria-expanded") !== "true";
+            button.setAttribute("aria-expanded", String(open));
+            const list = document.getElementById(button.getAttribute("aria-controls"));
+            if (list) list.hidden = !open;
+        });
+    });
+
+    // 10. Ô "Tìm kiếm chức năng...": lọc mục menu theo chữ gõ, không phân biệt dấu (gõ "ton kho" vẫn ra "Tồn kho").
+    // Mục con khớp thì mục cha hiện kèm và danh sách mục con mở ra. Enter mở mục khớp đầu tiên, Esc xóa ô.
+    const menuFilter = document.getElementById("sidebarFilter");
+    if (menuFilter) {
+        const fold = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ").trim();
+        const entries = [...document.querySelectorAll("[data-nav-entry]")];
+        const sections = [...document.querySelectorAll("[data-nav-section]")];
+        const emptyNote = document.getElementById("sidebarFilterEmpty");
+        let firstMatch = null;
+        const applyFilter = () => {
+            const query = fold(menuFilter.value);
+            firstMatch = null;
+            entries.forEach((entry) => {
+                const link = entry.querySelector(".nav-item-link");
+                const ownMatch = !query || fold(link.textContent).includes(query);
+                let childMatch = false;
+                entry.querySelectorAll(".nav-children > li").forEach((child) => {
+                    const match = query !== "" && fold(child.textContent).includes(query);
+                    if (match && !ownMatch && !childMatch) firstMatch ??= child.querySelector("a");
+                    childMatch ||= match;
+                    child.hidden = query !== "" && !ownMatch && !match;
+                });
+                if (query && ownMatch) firstMatch ??= link;
+                entry.hidden = !(ownMatch || childMatch);
+                const button = entry.querySelector(".nav-expand");
+                const list = entry.querySelector(".nav-children");
+                if (list && button) list.hidden = !(childMatch || button.getAttribute("aria-expanded") === "true");
+            });
+            sections.forEach((section) => { section.hidden = !section.querySelector("[data-nav-entry]:not([hidden])"); });
+            const none = query !== "" && entries.every((entry) => entry.hidden);
+            if (emptyNote) {
+                emptyNote.hidden = !none;
+                emptyNote.textContent = none ? `Không có chức năng nào khớp “${menuFilter.value.trim()}”.` : "";
+            }
+        };
+        menuFilter.addEventListener("input", applyFilter);
+        menuFilter.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && firstMatch) {
+                event.preventDefault();
+                window.location.assign(firstMatch.href);
+            } else if (event.key === "Escape" && menuFilter.value) {
+                event.preventDefault();
+                event.stopPropagation(); // Esc đầu tiên chỉ xóa ô, không đóng ngăn kéo menu trên điện thoại.
+                menuFilter.value = "";
+                applyFilter();
+            }
+        });
+    }
+
+    // 11. Future Roadmap Feature Modal Dynamic Content
     const futureModal = document.getElementById("futureFeatureModal");
     if (futureModal) {
         futureModal.addEventListener("show.bs.modal", (event) => {

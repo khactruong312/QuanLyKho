@@ -111,7 +111,7 @@ internal static class TrialDataResetTool
                 output.WriteLine($"  {account.UserName,-24} {roles}{(account.DangHoatDong ? "" : " (ngừng hoạt động)")}");
             }
             if (linked.Count > 0)
-                output.WriteLine($"Bỏ gán bộ phận của {linked.Count} tài khoản vì bộ phận cũng bị xóa: {string.Join(", ", linked)}. Sau khi tạo bộ phận mới, Admin gán lại ở mục 11. Quản lý người dùng.");
+                output.WriteLine($"Bỏ gán bộ phận của {linked.Count} tài khoản vì bộ phận cũng bị xóa: {string.Join(", ", linked)}. Sau khi tạo bộ phận mới, Admin gán lại ở mục Quản lý người dùng.");
             if (previous is { } earlier)
                 output.WriteLine($"CẢNH BÁO: dữ liệu thử đã được xóa một lần lúc {earlier.ToLocalTime().ToString("HH:mm dd/MM/yyyy", Vietnamese)}. Dữ liệu hiện có có thể là dữ liệu THẬT nhập sau đó.");
             if (counts.Sum() == 0 && images.Count == 0 && linked.Count == 0)

@@ -281,8 +281,38 @@ try
         Assert(script.Contains("\"is-scrolled\"", StringComparison.Ordinal) && theme.Contains(".enterprise-header.is-scrolled", StringComparison.Ordinal)
             && script.Contains("aria-expanded", StringComparison.Ordinal),
             "site.js và enterprise-theme.css phải cùng dùng lớp is-scrolled (bóng khi cuộn) và site.js phải báo aria-expanded của nút menu.");
+
+        // Menu chia nhóm, không đánh số; mục con nằm trong mục cha và mở sẵn khi đang xem trang con; ô tìm chức năng,
+        // nút thu gọn (nhớ bằng cookie, máy chủ đặt lớp ngay khi trả trang), hàng tài khoản có đổi mật khẩu và đăng xuất.
+        static string Menu(string html) => WebUtility.HtmlDecode(Regex.Match(html, "<aside\\b[^>]*\\bid=\"appSidebar\"[^>]*>.*?</aside>", RegexOptions.Singleline).Value);
+        var adminMenu = Menu((await adminSession.PageAsync("/")).Html);
+        foreach (var part in new[] { ">Nghiệp vụ kho<", ">Báo cáo & đối tác<", ">Quản trị & hệ thống<", "id=\"sidebarFilter\"", "placeholder=\"Tìm kiếm chức năng...\"", "id=\"sidebarCollapseBtn\"",
+            ">Chốt sổ tháng<", ">Nhập dữ liệu từ Excel<", "href=\"/Account/ChangePassword\"", "aria-label=\"Đăng xuất\"", "aria-label=\"Mục con của Tồn kho\"" })
+            Assert(adminMenu.Contains(part, StringComparison.Ordinal), "Menu của Admin thiếu: " + part);
+        Assert(!Regex.IsMatch(adminMenu, ">\\d+(\\.\\d+)?\\. "), "Menu còn số thứ tự.");
+        Assert(adminMenu.Contains("aria-expanded=\"false\" aria-controls=\"nav-children-Stocks\"", StringComparison.Ordinal)
+            && adminMenu.Contains("<ul class=\"nav-children\" id=\"nav-children-Stocks\" hidden", StringComparison.Ordinal), "Ở trang không thuộc Tồn kho, mục con của Tồn kho phải đóng.");
+        var cardMenu = Menu((await warehouseSession.PageAsync("/StockCards")).Html);
+        Assert(cardMenu.Contains("aria-expanded=\"true\" aria-controls=\"nav-children-Stocks\"", StringComparison.Ordinal)
+            && cardMenu.Contains("<ul class=\"nav-children\" id=\"nav-children-Stocks\">", StringComparison.Ordinal)
+            && !cardMenu.Contains(">Chốt sổ tháng<", StringComparison.Ordinal) && cardMenu.Contains(">Danh mục, đơn vị & kho<", StringComparison.Ordinal),
+            "Đang xem Thẻ kho thì mục con của Tồn kho phải mở; Thủ kho thấy Danh mục nhưng không thấy Chốt sổ tháng.");
+        var staffMenu = Menu((await employeeSession.PageAsync("/")).Html);
+        var staffLinks = Regex.Matches(staffMenu, "<span class=\"nav-item-text\">([^<]+)</span>").Select(match => match.Groups[1].Value).ToList();
+        Assert(staffLinks.SequenceEqual(["Tổng quan", "Quản lý sản phẩm", "Yêu cầu cấp phát", "Hướng dẫn sử dụng"]) && !staffMenu.Contains("nav-expand", StringComparison.Ordinal)
+            && !staffMenu.Contains("id=\"sidebarFilter\"", StringComparison.Ordinal) && staffMenu.Contains("aria-label=\"Đăng xuất\"", StringComparison.Ordinal),
+            "Menu của Nhân viên sai mục, còn ô tìm chức năng hoặc thiếu nút đăng xuất: " + string.Join(", ", staffLinks));
+        Assert(!Regex.IsMatch((await adminSession.PageAsync("/")).Html, "<body [^>]*sidebar-collapsed"), "Menu phải mở rộng khi chưa chọn thu gọn.");
+        adminSession.Handler.CookieContainer.Add(server.Address, new Cookie("qlk_sidebar", "collapsed"));
+        var collapsedHtml = (await adminSession.PageAsync("/Receipts")).Html;
+        Assert(Regex.IsMatch(collapsedHtml, "<body class=\"[^\"]*\\bsidebar-collapsed\\b") && WebUtility.HtmlDecode(collapsedHtml).Contains("aria-expanded=\"false\" aria-label=\"Mở rộng menu\"", StringComparison.Ordinal),
+            "Cookie thu gọn menu không được máy chủ áp dụng.");
+        adminSession.Handler.CookieContainer.Add(server.Address, new Cookie("qlk_sidebar", "expanded"));
+        Assert(script.Contains("qlk_sidebar=", StringComparison.Ordinal) && script.Contains("sidebarFilter", StringComparison.Ordinal) && script.Contains(".nav-expand", StringComparison.Ordinal)
+            && theme.Contains("body.sidebar-collapsed", StringComparison.Ordinal), "site.js/enterprise-theme.css thiếu phần thu gọn, mục con hoặc lọc menu.");
     }
     Pass("Menu: đúng một mục sáng cho trang đang xem (cả trang con), nút menu điện thoại mở ngăn kéo và báo trạng thái, thanh trên cùng đổ bóng khi cuộn");
+    Pass("Menu mới: ba nhóm không đánh số, mục con mở sẵn khi đang xem, ô tìm chức năng, nút thu gọn nhớ qua cookie, hàng tài khoản; Nhân viên chỉ thấy mục của mình");
 
     // Hướng dẫn sử dụng: mỗi vai trò mở bản của mình; Thủ kho và Admin chọn được bản của vai trò thấp hơn, không ai mở được bản của
     // vai trò cao hơn. Trong mỗi bản: mục lục khớp đúng tiêu đề và neo, id không trùng, dòng "Trên menu" có chữ giống hệt mục trên menu
@@ -324,9 +354,10 @@ try
             Assert(duplicates.Count == 0, $"{path}: id bị trùng: {string.Join(", ", duplicates)}.");
 
             var menu = Regex.Match(html, "<aside\\b[^>]*\\bid=\"appSidebar\"[^>]*>.*?</aside>", RegexOptions.Singleline).Value;
-            var menuText = Regex.Matches(menu, "<a\\b[^>]*\\bhref=\"(?<href>[^\"]*)\"[^>]*>\\s*<span class=\"nav-item-text\">(?<text>[^<]*)</span>")
+            var menuText = Regex.Matches(menu, "<a\\b[^>]*\\bhref=\"(?<href>[^\"]*)\"[^>]*>\\s*(?:<span class=\"material-symbols-outlined nav-icon\"[^>]*>[^<]*</span>)?<span class=\"nav-item-text\">(?<text>[^<]*)</span>")
                 .ToDictionary(match => match.Groups["href"].Value, match => match.Groups["text"].Value);
-            var where = Regex.Matches(html, "<p class=\"guide-where\">Trên menu: <a href=\"(?<href>[^\"]+)\">(?<text>[^<]+)</a></p>").ToList();
+            // Mục con ghi kèm mục cha: "Trên menu: Tồn kho › Thẻ kho".
+            var where = Regex.Matches(html, "<p class=\"guide-where\">Trên menu: (?:[^<]+ › )?<a href=\"(?<href>[^\"]+)\">(?<text>[^<]+)</a></p>").ToList();
             Assert(where.Count > 0, $"{path}: không thấy dòng \"Trên menu\" nào.");
             foreach (var item in where)
                 Assert(menuText.TryGetValue(item.Groups["href"].Value, out var label) && label == item.Groups["text"].Value,

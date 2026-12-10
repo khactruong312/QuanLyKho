@@ -25,7 +25,7 @@ Tính theo trạng thái hiện tại, nên tự mất khi đã xử lý xong.
 | Quản trị viên | Phiếu kiểm kê chờ duyệt | Kiểm kê kho, lọc Chờ duyệt |
 | Thủ kho | Yêu cầu đã duyệt, chờ xuất hàng | Yêu cầu cấp phát, lọc Đã duyệt |
 | Thủ kho | Yêu cầu mới xuất một phần | Yêu cầu cấp phát, lọc Đang cấp phát |
-| Quản trị viên, Thủ kho | Sản phẩm cần đặt hàng (nhãn **Để biết**) | 5.3. Cần đặt hàng |
+| Quản trị viên, Thủ kho | Sản phẩm cần đặt hàng (nhãn **Để biết**) | Cần đặt hàng |
 
 Dòng **cần đặt hàng** không tính vào số trên chuông, vì nó còn hiện cho đến khi hàng về.
 
@@ -48,7 +48,7 @@ Quy tắc:
 
 ## Tiêu hao theo bộ phận
 
-Menu **7.1. Tiêu hao theo bộ phận** (đường dẫn `/Consumption`). Quản trị viên và Thủ kho được xem; Nhân viên không thấy và không mở được vì báo cáo có giá trị. Trang chỉ đọc.
+Menu **Tiêu hao theo bộ phận** (đường dẫn `/Consumption`). Quản trị viên và Thủ kho được xem; Nhân viên không thấy và không mở được vì báo cáo có giá trị. Trang chỉ đọc.
 
 ### Cách tính
 

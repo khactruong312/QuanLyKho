@@ -6,6 +6,8 @@
         && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
     var productListPage = ViewContext.RouteData.Values["controller"]?.ToString() == "Products"
         && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
+    // Menu thu gọn (chỉ có tác dụng trên máy tính): site.js ghi cookie, máy chủ đặt lớp ngay từ đầu để trang không bị giật.
+    var sidebarCollapsed = User.Identity?.IsAuthenticated == true && Context.Request.Cookies["qlk_sidebar"] == "collapsed";
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -28,7 +30,7 @@
     <link rel="stylesheet" href="~/css/enterprise-theme.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body class="enterprise-wms-body bg-surface font-body-md text-on-surface antialiased">
+<body class="enterprise-wms-body bg-surface font-body-md text-on-surface antialiased@(sidebarCollapsed ? " sidebar-collapsed" : null)">
     <!-- Accessibility Skip Link -->
     <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 
