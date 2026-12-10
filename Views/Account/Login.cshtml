@@ -1,15 +1,54 @@
 ﻿@model QuanLyKhoKCN.Models.ViewModels.LoginViewModel
 @{ Layout = "_AuthLayout"; ViewData["Title"] = "Đăng nhập"; }
-<div class="auth-heading"><span class="eyebrow text-primary">CHÀO MỪNG TRỞ LẠI</span><h2>Đăng nhập hệ thống</h2><p>Sử dụng tài khoản được cấp để bắt đầu làm việc.</p></div>
+<div class="login-heading">
+    <span class="login-welcome">Chào mừng trở lại</span>
+    <h1>Đăng nhập hệ thống</h1>
+    <p>Sử dụng tài khoản nội bộ được cấp để bắt đầu ca làm việc.</p>
+</div>
 @if (ViewData["SetupRequired"] is true) { <div class="alert alert-info" role="status">Hệ thống chưa có tài khoản quản trị. Vui lòng liên hệ người phụ trách để thiết lập tài khoản đầu tiên.</div> }
-<form asp-controller="Account" asp-action="Login" method="post" class="auth-form">
+<form asp-controller="Account" asp-action="Login" method="post" class="login-form" data-submit-loading>
     <input asp-for="ReturnUrl" type="hidden" />
     <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
-    <div class="mb-4"><label asp-for="Login" class="form-label">Tên đăng nhập hoặc email</label><input asp-for="Login" class="form-control form-control-lg" autocomplete="username" autofocus placeholder="Nhập tên đăng nhập hoặc email" /><span asp-validation-for="Login" class="field-validation"></span></div>
-    <div class="mb-3"><label asp-for="Password" class="form-label">Mật khẩu</label><div class="password-field"><input asp-for="Password" type="password" class="form-control form-control-lg" autocomplete="current-password" placeholder="Nhập mật khẩu" /><button type="button" class="password-toggle" data-password-toggle="Password" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button></div><span asp-validation-for="Password" class="field-validation"></span></div>
-    <div class="form-check auth-remember"><input asp-for="RememberMe" class="form-check-input" /><label asp-for="RememberMe" class="form-check-label">Ghi nhớ đăng nhập trên thiết bị này</label></div>
-    <button type="submit" class="btn btn-primary btn-lg w-100 auth-submit">Đăng nhập <span aria-hidden="true">→</span></button>
-</form>
-<p class="auth-security-note"><span aria-hidden="true">◇</span> Chỉ sử dụng tính năng ghi nhớ trên thiết bị cá nhân.</p>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
 
+    <div class="login-field">
+        <label asp-for="Login" class="form-label">Tên đăng nhập hoặc email</label>
+        <div class="login-input">
+            <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+            <input asp-for="Login" class="form-control" autocomplete="username" autofocus placeholder="Nhập tên đăng nhập hoặc email" />
+        </div>
+        <span asp-validation-for="Login" class="field-validation"></span>
+    </div>
+
+    <div class="login-field">
+        <div class="login-label-row">
+            <label asp-for="Password" class="form-label">Mật khẩu</label>
+            <button type="button" class="login-link" aria-expanded="false" aria-controls="forgot-help" data-disclosure="forgot-help">Quên mật khẩu?</button>
+        </div>
+        <div class="login-input password-field">
+            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+            <input asp-for="Password" type="password" class="form-control" autocomplete="current-password" placeholder="Nhập mật khẩu" />
+            <button type="button" class="password-toggle login-reveal" data-password-toggle="Password" aria-label="Hiện mật khẩu" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true" data-password-toggle-icon>visibility</span><span data-password-toggle-text>Hiện</span></button>
+        </div>
+        <span asp-validation-for="Password" class="field-validation"></span>
+        <p id="forgot-help" class="login-forgot" hidden>Mật khẩu do quản trị viên cấp. Hãy liên hệ quản trị viên hệ thống để được đặt lại mật khẩu.</p>
+    </div>
+
+    <div class="login-remember">
+        <div class="form-check">
+            <input asp-for="RememberMe" class="form-check-input" />
+            <label asp-for="RememberMe" class="form-check-label">Ghi nhớ đăng nhập trên thiết bị này</label>
+        </div>
+        <span class="login-info">
+            <button type="button" class="login-info-button" aria-describedby="remember-hint" aria-label="Giải thích ghi nhớ đăng nhập"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>
+            <span role="tooltip" id="remember-hint" class="login-tooltip">Vẫn đăng nhập sau khi đóng trình duyệt. Phiên tự hết hạn sau tối đa 12 giờ.</span>
+        </span>
+    </div>
+
+    <button type="submit" class="login-submit" data-loading-text="Đang đăng nhập…">
+        <span class="login-spinner" aria-hidden="true"></span>
+        <span data-submit-label>Đăng nhập vào hệ thống</span>
+        <span class="material-symbols-outlined login-submit-arrow" aria-hidden="true">arrow_forward</span>
+    </button>
+</form>
+<p class="login-note"><span aria-hidden="true">◇</span> Chỉ sử dụng tính năng ghi nhớ trên thiết bị cá nhân.</p>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

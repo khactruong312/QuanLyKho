@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#1e3a8a" />
+    <meta name="theme-color" content="#0f296d" />
     <title>@ViewData["Title"] · Kho KCN</title>
     <partial name="_ThemeFonts" />
     <link rel="stylesheet" href="~/css/tailwind.generated.css" asp-append-version="true" />
@@ -11,21 +11,95 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/theme-tokens.generated.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/enterprise-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
 </head>
 <body class="auth-body">
-<main class="auth-shell" id="main-content">
-    <section class="auth-brand-panel" aria-label="Hệ thống quản lý kho KCN">
-        <a asp-controller="Home" asp-action="Index" class="brand-link auth-brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m3 8 9-5 9 5v12H3V8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 20v-9h8v9M8 14h8M8 17h8" stroke="currentColor" stroke-width="1.7"/></svg></span><span><strong>KHO KCN</strong><small>Quản lý vật tư &amp; sản phẩm</small></span></a>
-        <div class="auth-intro"><span class="eyebrow">KHÔNG GIAN LÀM VIỆC TẬP TRUNG</span><h1>Quản lý kho rõ ràng.<br />Vận hành chủ động.</h1><p>Một nơi kết nối dữ liệu vật tư, sản phẩm và công việc của đội ngũ kho trong khu công nghiệp.</p><div class="auth-pill"><span class="connection-dot" aria-hidden="true"></span>Truy cập an toàn theo vai trò</div></div>
-        <div class="warehouse-illustration" aria-hidden="true"><div class="shelf shelf-one"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="shelf shelf-two"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="warehouse-floor"></div></div>
-        <p class="auth-brand-footer">Dành cho đội ngũ vận hành khu công nghiệp</p>
+<main class="login-shell" id="main-content">
+    <section class="login-brand" aria-label="Giới thiệu hệ thống Kho KCN">
+        <a asp-controller="Home" asp-action="Index" class="login-logo">
+            <span class="login-logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m3 8.5 9-5 9 5V20H3V8.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 20v-8.5h9V20M7.5 14.5h9M7.5 17.5h9" stroke="currentColor" stroke-width="1.5"/></svg></span>
+            <span class="login-logo-text"><strong>KHO KCN</strong><small>Hệ thống quản lý vật tư &amp; sản phẩm KCN</small></span>
+        </a>
+
+        <div class="login-intro">
+            <span class="login-badge">Không gian làm việc tập trung</span>
+            <p class="login-headline">Quản lý kho rõ ràng.<br /><span>Vận hành chủ động.</span></p>
+            <p class="login-lead">Một nơi kết nối dữ liệu vật tư, sản phẩm và công việc của đội ngũ kho trong khu công nghiệp.</p>
+            <ul class="login-features">
+                <li><span class="login-check" aria-hidden="true"><span class="material-symbols-outlined">check</span></span>Theo dõi tồn kho &amp; vị trí thời gian thực</li>
+                <li><span class="login-check" aria-hidden="true"><span class="material-symbols-outlined">check</span></span>Phân quyền: Quản trị viên • Thủ kho • Nhân viên</li>
+                <li><span class="login-check" aria-hidden="true"><span class="material-symbols-outlined">check</span></span>Phiếu nhập xuất quét QR / mã vạch, có nhật ký thao tác</li>
+            </ul>
+        </div>
+
+        <svg class="login-art" viewBox="0 0 560 380" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <!-- sàn -->
+            <path d="M0 360H560" />
+            <path d="M16 372H210M300 372H548" stroke-dasharray="14 10" opacity=".6" />
+            <!-- kệ hàng -->
+            <path d="M290 60V360M415 60V360M540 60V360" />
+            <path d="M296 70V352M421 70V352M534 70V352" stroke-dasharray="2 9" opacity=".7" />
+            <path d="M290 150H540M290 155H540M290 245H540M290 250H540M290 340H540M290 345H540" />
+            <!-- hàng tầng trên, có tem QR -->
+            <rect x="300" y="104" width="52" height="46" rx="2" /><path d="M326 104V118" />
+            <rect x="358" y="116" width="48" height="34" rx="2" /><path d="M382 116V126" />
+            <rect x="425" y="96" width="62" height="54" rx="2" />
+            <rect x="440" y="106" width="32" height="32" />
+            <path d="M443 109h8v8h-8zM461 109h8v8h-8zM443 127h8v8h-8z" />
+            <path d="M461 127h3M466 127v3M461 132h8M455 109v4M455 117h3M455 123v6" />
+            <rect x="494" y="118" width="38" height="32" rx="2" />
+            <!-- tầng giữa: pallet -->
+            <path d="M298 236H408M298 245V236M408 245V236M330 245V236M376 245V236" />
+            <rect x="302" y="190" width="50" height="46" rx="2" /><path d="M327 190V204" />
+            <rect x="356" y="200" width="48" height="36" rx="2" />
+            <rect x="425" y="192" width="104" height="53" rx="2" /><path d="M425 192L529 245M529 192L425 245" opacity=".5" />
+            <!-- tầng dưới -->
+            <rect x="300" y="292" width="104" height="48" rx="2" /><path d="M352 292V308" />
+            <rect x="425" y="300" width="50" height="40" rx="2" />
+            <rect x="480" y="296" width="52" height="44" rx="2" />
+            <!-- xe nâng -->
+            <circle cx="72" cy="340" r="20" /><circle cx="72" cy="340" r="7" />
+            <circle cx="166" cy="340" r="20" /><circle cx="166" cy="340" r="7" />
+            <path d="M34 322V286a12 12 0 0 1 12-12H96V322M96 322H190V274H178" />
+            <path d="M96 274V196H170V274M88 196H178" />
+            <path d="M108 274V254H128M156 274L144 238" />
+            <path d="M196 140V330M206 140V330M196 182H206M196 236H206M196 290H206" />
+            <path d="M206 262V300H272" />
+            <path d="M210 288H270M210 288V296M240 288V296M270 288V296" />
+            <rect x="214" y="238" width="52" height="50" rx="2" /><path d="M240 238V252" />
+            <!-- máy quét và tia quét -->
+            <rect x="122" y="52" width="42" height="66" rx="8" />
+            <rect x="129" y="62" width="28" height="32" rx="2" />
+            <path d="M136 69h5v5h-5zM145 69h5v5h-5zM136 82h5v5h-5zM146 83h4v4" />
+            <path d="M138 106H148" />
+            <path d="M168 76L438 104M168 92L438 140" stroke-dasharray="4 7" opacity=".8" />
+        </svg>
+
+        <div class="login-status">
+            <span>Hệ thống vận hành khu công nghiệp</span>
+            @if (Context.Request.IsHttps)
+            {
+                <span class="login-status-item"><span class="login-status-dot" aria-hidden="true"></span>Kết nối được mã hóa</span>
+            }
+            else
+            {
+                <span class="login-status-item is-warning"><span class="login-status-dot" aria-hidden="true"></span>Kết nối chưa mã hóa</span>
+            }
+        </div>
     </section>
-    <section class="auth-form-panel" aria-label="@ViewData["Title"]"><div class="auth-form-wrap">
-        @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
-        @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
-        @RenderBody()
-        <p class="auth-help">Cần hỗ trợ tài khoản? Liên hệ quản trị viên hệ thống.</p>
-    </div><footer class="auth-form-footer">© @DateTimeOffset.UtcNow.Year Kho KCN <span>·</span> <a asp-controller="Home" asp-action="Privacy">Bảo mật thông tin</a></footer></section>
+
+    <section class="login-panel" aria-label="@ViewData["Title"]">
+        <div class="login-card">
+            @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+            @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+            @RenderBody()
+            <div class="login-support">
+                <span class="material-symbols-outlined" aria-hidden="true">support_agent</span>
+                <p><strong>Cần hỗ trợ tài khoản hoặc kỹ thuật?</strong>Liên hệ quản trị viên hệ thống để được cấp tài khoản, đặt lại mật khẩu hoặc xử lý sự cố.</p>
+            </div>
+        </div>
+        <footer class="login-footer">© @DateTimeOffset.UtcNow.Year Kho KCN <span aria-hidden="true">•</span> <a asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a></footer>
+    </section>
 </main>
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
@@ -33,4 +107,3 @@
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
-

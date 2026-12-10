@@ -38,10 +38,51 @@
             if (!input) return;
             const reveal = input.type === "password";
             input.type = reveal ? "text" : "password";
-            button.textContent = reveal ? "Ẩn" : "Hiện";
+            // Nút có biểu tượng (trang đăng nhập) chỉ đổi chữ và biểu tượng; nút chữ thường đổi cả nội dung.
+            const label = button.querySelector("[data-password-toggle-text]");
+            const icon = button.querySelector("[data-password-toggle-icon]");
+            if (label) label.textContent = reveal ? "Ẩn" : "Hiện";
+            else button.textContent = reveal ? "Ẩn" : "Hiện";
+            if (icon) icon.textContent = reveal ? "visibility_off" : "visibility";
             button.setAttribute("aria-pressed", String(reveal));
             button.setAttribute("aria-label", reveal ? "Ẩn mật khẩu" : "Hiện mật khẩu");
         });
+    });
+
+    // Nút mở/đóng một đoạn ghi chú (ví dụ "Quên mật khẩu?" ở trang đăng nhập).
+    document.querySelectorAll("[data-disclosure]").forEach((button) => {
+        const panel = document.getElementById(button.dataset.disclosure);
+        if (!panel) return;
+        button.addEventListener("click", () => {
+            const open = panel.hidden;
+            panel.hidden = !open;
+            button.setAttribute("aria-expanded", String(open));
+        });
+    });
+
+    // Form có data-submit-loading: khi gửi hợp lệ, nút gửi chuyển sang "đang xử lý" và chặn bấm lần hai.
+    document.querySelectorAll("form[data-submit-loading]").forEach((form) => {
+        const button = form.querySelector("button[type=submit]");
+        const label = button?.querySelector("[data-submit-label]");
+        if (!button || !label) return;
+        const idleText = label.textContent;
+        const reset = () => {
+            form.dataset.submitting = "";
+            button.classList.remove("is-loading");
+            button.removeAttribute("aria-busy");
+            label.textContent = idleText;
+        };
+        form.addEventListener("submit", (event) => {
+            if (form.dataset.submitting === "true") { event.preventDefault(); return; }
+            if (!form.checkValidity()) return;
+            if (window.jQuery && window.jQuery.validator && !window.jQuery(form).valid()) return;
+            form.dataset.submitting = "true";
+            button.classList.add("is-loading");
+            button.setAttribute("aria-busy", "true");
+            label.textContent = button.dataset.loadingText || idleText;
+        });
+        // Quay lại trang bằng nút Back (trình duyệt giữ trang trong bộ nhớ đệm): bỏ trạng thái đang xử lý.
+        window.addEventListener("pageshow", (event) => { if (event.persisted) reset(); });
     });
 
     // 3. Existing Confirmation Dialog on Forms
