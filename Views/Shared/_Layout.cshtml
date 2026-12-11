@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/theme-tokens.generated.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/enterprise-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/motion.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="enterprise-wms-body bg-surface font-body-md text-on-surface antialiased@(sidebarCollapsed ? " sidebar-collapsed" : null)">
@@ -113,6 +114,11 @@
             </div>
         </div>
     </div>
+
+    <!-- Nút lên đầu trang: site.js hiện nút khi đã cuộn xuống xa -->
+    <button type="button" class="back-to-top" id="backToTopBtn" aria-label="Lên đầu trang" title="Lên đầu trang">
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>
+    </button>
 
     <!-- Core Scripts -->
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

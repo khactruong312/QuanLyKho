@@ -1,0 +1,134 @@
+/*
+ * Chuyển động của web: chuyển trang, nội dung hiện dần khi vào trang, phản hồi khi rê chuột/bấm,
+ * nút "Lên đầu trang" và parallax ở trang đăng nhập. Xem docs/HIEU_UNG_CHUYEN_DONG.md.
+ *
+ * Quy tắc:
+ * - Chỉ đổi opacity và các thuộc tính translate/scale riêng (không dùng transform), để GPU xử lý, không làm
+ *   trình duyệt tính lại bố cục, và không đè transform sẵn có (Popper của menu thả xuống, biểu tượng xoay).
+ * - Ngắn: vào trang tối đa khoảng 0,5 giây kể cả độ trễ, để thủ kho không phải chờ.
+ * - Máy bật "giảm chuyển động": tắt hết (quy tắc chung cuối enterprise-theme.css và các khối dưới đây).
+ * - Khi in: không có gì bị ẩn hay mờ.
+ */
+
+/* ---------- 1. Chuyển trang (View Transitions giữa hai trang, chỉ cần CSS) ----------
+   Chrome/Edge 126+, Safari 18.2+. Trình duyệt khác chuyển trang như bình thường.
+   Menu trái và thanh trên có tên riêng nên đứng yên. Phần còn lại (root: nội dung và chân trang)
+   được chụp đúng bằng khung nhìn, nên dù đang cuộn xa trang cũ vẫn chỉ mờ đi tại chỗ, không bị trượt dài. */
+@view-transition { navigation: auto; }
+
+.enterprise-sidebar { view-transition-name: app-sidebar; }
+.enterprise-header { view-transition-name: app-header; }
+
+@keyframes qlk-page-out { to { opacity: 0; } }
+@keyframes qlk-page-in { from { opacity: 0; translate: 0 12px; } }
+
+::view-transition-old(app-sidebar), ::view-transition-new(app-sidebar),
+::view-transition-old(app-header), ::view-transition-new(app-header) { animation-duration: .18s; }
+::view-transition-old(root) { animation: qlk-page-out .12s ease-in both; }
+::view-transition-new(root) { animation: qlk-page-in .24s cubic-bezier(.2, 0, 0, 1) both; }
+
+/* ---------- 2. Vào trang: các khối hiện dần từ dưới lên, lần lượt ----------
+   "backwards" chỉ giữ trạng thái đầu trong lúc chờ; chạy xong khối không còn translate,
+   nên không ảnh hưởng hộp thoại, menu thả xuống hay vị trí dính (sticky) bên trong. */
+@keyframes qlk-rise { from { opacity: 0; translate: 0 10px; } }
+@keyframes qlk-drop { from { opacity: 0; translate: 0 -8px; } }
+@keyframes qlk-pop { from { opacity: 0; scale: .97; translate: 0 -4px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+    .page-viewport-container > :not(.modal, .offcanvas, script, template) {
+        animation: qlk-rise .32s cubic-bezier(.2, 0, 0, 1) backwards;
+    }
+    .page-viewport-container > :nth-child(2) { animation-delay: .04s; }
+    .page-viewport-container > :nth-child(3) { animation-delay: .08s; }
+    .page-viewport-container > :nth-child(4) { animation-delay: .12s; }
+    .page-viewport-container > :nth-child(5) { animation-delay: .16s; }
+    .page-viewport-container > :nth-child(n+6) { animation-delay: .2s; }
+
+    /* Thông báo xanh/đỏ sau khi lưu: trượt xuống từ trên. */
+    .page-viewport-container > .enterprise-alert { animation-name: qlk-drop; }
+
+    /* Thẻ trong lưới (số liệu tổng quan, thẻ yêu cầu/kiểm kê): lần lượt từng thẻ. */
+    .kpi-cards-grid > *, .supply-cards > * { animation: qlk-rise .3s cubic-bezier(.2, 0, 0, 1) backwards; }
+    .kpi-cards-grid > :nth-child(2), .supply-cards > :nth-child(2) { animation-delay: .05s; }
+    .kpi-cards-grid > :nth-child(3), .supply-cards > :nth-child(3) { animation-delay: .1s; }
+    .kpi-cards-grid > :nth-child(4), .supply-cards > :nth-child(4) { animation-delay: .15s; }
+    .kpi-cards-grid > :nth-child(n+5), .supply-cards > :nth-child(n+5) { animation-delay: .2s; }
+
+    /* Menu tài khoản và các menu thả xuống: mở ra kiểu phóng nhẹ. */
+    .dropdown-menu.show { animation: qlk-pop .16s cubic-bezier(.2, 0, 0, 1); transform-origin: top right; }
+
+    /* Trang đăng nhập: thẻ đăng nhập và phần giới thiệu hiện dần. */
+    .login-card { animation: qlk-rise .4s cubic-bezier(.2, 0, 0, 1) backwards; }
+    .login-intro > * { animation: qlk-rise .4s cubic-bezier(.2, 0, 0, 1) backwards; }
+    .login-intro > :nth-child(2) { animation-delay: .06s; }
+    .login-intro > :nth-child(3) { animation-delay: .12s; }
+    .login-intro > :nth-child(n+4) { animation-delay: .18s; }
+}
+
+/* ---------- 3. Phản hồi khi bấm và rê chuột ---------- */
+/* Nút hơi lún xuống khi bấm (cả cảm ứng). */
+.btn:active:not(:disabled, .disabled), .btn-dashboard-action:active { scale: .97; }
+.btn, .btn-dashboard-action { transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, scale .1s ease; }
+
+/* Dòng bảng đổi màu mượt. */
+.app-table tbody tr, .app-table tbody tr > td { transition: background-color .12s ease; }
+
+/* Chỉ máy có chuột: thẻ bấm được hơi nhấc lên, biểu tượng menu nhích sang phải. */
+@media (hover: hover) and (pointer: fine) {
+    /* .kpi-card (trang Sản phẩm) đã tự nhấc lên trong dashboard.css. */
+    a.supply-card { transition: translate .18s cubic-bezier(.2, 0, 0, 1), box-shadow .18s ease; }
+    a.supply-card:hover { translate: 0 -2px; box-shadow: 0 6px 16px rgb(13 28 46 / 12%); }
+    .nav-item-link .nav-icon { transition: translate .16s cubic-bezier(.2, 0, 0, 1); }
+    .nav-item-link:hover .nav-icon { translate: 2px 0; }
+    body.sidebar-collapsed .nav-item-link:hover .nav-icon { translate: none; }
+}
+
+/* ---------- 4. Nút "Lên đầu trang" (hiện khi đã cuộn xuống xa, site.js bật/tắt lớp is-visible) ---------- */
+.back-to-top {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 1020;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--on-primary, #fff);
+    background: var(--primary, #00236f);
+    box-shadow: 0 6px 18px rgb(13 28 46 / 24%);
+    opacity: 0;
+    translate: 0 12px;
+    visibility: hidden;
+    transition: opacity .2s ease, translate .2s cubic-bezier(.2, 0, 0, 1), visibility 0s linear .2s, background-color .15s ease, scale .1s ease;
+}
+.back-to-top.is-visible { opacity: 1; translate: none; visibility: visible; transition-delay: 0s; }
+.back-to-top:hover { background: var(--secondary, #0051d5); }
+.back-to-top:active { scale: .94; }
+.back-to-top:focus-visible { outline: 3px solid var(--secondary, #0051d5); outline-offset: 3px; }
+.back-to-top .material-symbols-outlined { font-size: 22px; }
+@media (max-width: 575.98px) { .back-to-top { right: 12px; bottom: 12px; } }
+
+/* ---------- 5. Parallax ở trang đăng nhập (chỉ máy có chuột) ----------
+   site.js đặt --px, --py (từ -1 đến 1) theo vị trí chuột trên cột trái; lớp xa dịch ngược chiều và ít,
+   lớp gần dịch cùng chiều và nhiều hơn, tạo chiều sâu. Chữ giới thiệu đứng yên để dễ đọc. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .login-art-back, .login-art-mid, .login-art-front { transition: translate .6s cubic-bezier(.2, 0, 0, 1); }
+    .login-art-back { translate: calc(var(--px, 0) * -6px) calc(var(--py, 0) * -4px); }
+    .login-art-mid { translate: calc(var(--px, 0) * 10px) calc(var(--py, 0) * 6px); }
+    .login-art-front { translate: calc(var(--px, 0) * 18px) calc(var(--py, 0) * 12px); }
+}
+
+/* ---------- Giảm chuyển động và bản in ---------- */
+@media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
+    .back-to-top { translate: none; }
+}
+@media print {
+    @view-transition { navigation: none; }
+    .page-viewport-container > *, .kpi-cards-grid > *, .supply-cards > * { animation: none !important; }
+    .back-to-top { display: none !important; }
+}

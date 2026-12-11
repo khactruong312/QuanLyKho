@@ -136,19 +136,58 @@
     setInterval(checkSqlServerStatus, 60000);
 
     // 6. Thanh trên cùng: luôn ghim ở đầu trang, chỉ đổ bóng khi trang đã cuộn xuống.
+    //    Nút "Lên đầu trang" (motion.css): hiện khi đã cuộn xuống hơn khoảng một màn hình.
     const header = document.getElementById("enterpriseHeader");
-    if (header) {
-        let shadowPending = false;
-        const updateHeaderShadow = () => {
-            shadowPending = false;
-            header.classList.toggle("is-scrolled", window.scrollY > 4);
+    const backToTop = document.getElementById("backToTopBtn");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (header || backToTop) {
+        let scrollPending = false;
+        const updateOnScroll = () => {
+            scrollPending = false;
+            header?.classList.toggle("is-scrolled", window.scrollY > 4);
+            backToTop?.classList.toggle("is-visible", window.scrollY > Math.max(600, window.innerHeight));
         };
         window.addEventListener("scroll", () => {
-            if (shadowPending) return;
-            shadowPending = true;
-            window.requestAnimationFrame(updateHeaderShadow);
+            if (scrollPending) return;
+            scrollPending = true;
+            window.requestAnimationFrame(updateOnScroll);
         }, { passive: true });
-        updateHeaderShadow();
+        updateOnScroll();
+    }
+    if (backToTop) {
+        backToTop.addEventListener("click", () => {
+            window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
+            // Nút sẽ ẩn đi: chuyển tiêu điểm bàn phím về đầu nội dung để không bị mất chỗ.
+            document.getElementById("main-content")?.focus({ preventScroll: true });
+        });
+    }
+
+    // 6b. Trang đăng nhập: parallax hình kệ hàng theo chuột (chỉ máy có chuột, motion.css đọc --px, --py).
+    const loginBrand = document.querySelector(".login-brand");
+    const loginArt = loginBrand?.querySelector(".login-art");
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    if (loginBrand && loginArt) {
+        let artFrame = 0;
+        let pointerX = 0;
+        let pointerY = 0;
+        const applyArt = () => {
+            artFrame = 0;
+            loginArt.style.setProperty("--px", pointerX.toFixed(3));
+            loginArt.style.setProperty("--py", pointerY.toFixed(3));
+        };
+        const queueArt = () => { if (!artFrame) artFrame = window.requestAnimationFrame(applyArt); };
+        loginBrand.addEventListener("pointermove", (event) => {
+            if (!finePointer.matches || reducedMotion.matches) return;
+            const box = loginBrand.getBoundingClientRect();
+            pointerX = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1));
+            pointerY = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
+            queueArt();
+        }, { passive: true });
+        loginBrand.addEventListener("pointerleave", () => {
+            pointerX = 0;
+            pointerY = 0;
+            queueArt();
+        });
     }
 
     // 7. Menu trên điện thoại/máy tính bảng (dưới 992px): nút menu mở ngăn kéo qua Bootstrap (data-bs-toggle).

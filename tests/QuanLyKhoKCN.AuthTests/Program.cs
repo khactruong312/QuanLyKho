@@ -314,6 +314,34 @@ try
     Pass("Menu: đúng một mục sáng cho trang đang xem (cả trang con), nút menu điện thoại mở ngăn kéo và báo trạng thái, thanh trên cùng đổ bóng khi cuộn");
     Pass("Menu mới: ba nhóm không đánh số, mục con mở sẵn khi đang xem, ô tìm chức năng, nút thu gọn nhớ qua cookie, hàng tài khoản; Nhân viên chỉ thấy mục của mình");
 
+    // Chuyển động (motion.css): cả trang đăng nhập và trang làm việc nạp tệp; có chuyển trang, tắt khi giảm chuyển động và khi in;
+    // chỉ dùng translate/scale/opacity (không đè transform sẵn có); nút "Lên đầu trang" và ba lớp parallax ở trang đăng nhập có trong trang,
+    // site.js điều khiển chúng (CSP chặn script viết trong trang).
+    {
+        var (motionLoginPage, motionLoginHtml) = await anonymous.PageAsync("/Account/Login");
+        var (motionHomePage, motionHomeHtml) = await adminSession.PageAsync("/");
+        Assert(motionLoginPage.StatusCode == HttpStatusCode.OK && motionHomePage.StatusCode == HttpStatusCode.OK
+            && Regex.IsMatch(motionLoginHtml, "<link rel=\"stylesheet\" href=\"/css/motion\\.css\\?v=") && Regex.IsMatch(motionHomeHtml, "<link rel=\"stylesheet\" href=\"/css/motion\\.css\\?v="),
+            "Trang đăng nhập và trang làm việc phải nạp /css/motion.css.");
+        var motion = await (await anonymous.GetAsync("/css/motion.css")).Content.ReadAsStringAsync();
+        var motionRules = Regex.Replace(motion, "/\\*.*?\\*/", "", RegexOptions.Singleline);
+        Assert(motionRules.Contains("@view-transition { navigation: auto; }", StringComparison.Ordinal)
+            && Regex.IsMatch(motionRules, "@media \\(prefers-reduced-motion: reduce\\) \\{\\s*@view-transition \\{ navigation: none; \\}")
+            && Regex.IsMatch(motionRules, "@media print \\{\\s*@view-transition \\{ navigation: none; \\}")
+            && !Regex.IsMatch(motionRules, "(?<![-\\w])transform\\s*:") && motionRules.Contains("view-transition-name: app-header", StringComparison.Ordinal),
+            "motion.css thiếu chuyển trang, chưa tắt khi giảm chuyển động/khi in, hoặc dùng transform (đè transform của menu thả xuống).");
+        // _Layout có CSS riêng (_Layout.cshtml.css) nên Razor chèn thêm thuộc tính b-xxxx vào mọi thẻ: chỉ so phần sau.
+        Assert(Regex.IsMatch(motionHomeHtml, "<button\\b[^>]*\\btype=\"button\" class=\"back-to-top\" id=\"backToTopBtn\" aria-label=\"Lên đầu trang\"")
+            && !motionLoginHtml.Contains("backToTopBtn", StringComparison.Ordinal)
+            && new[] { "class=\"login-art-back\"", "class=\"login-art-mid\"", "class=\"login-art-front\"" }.All(layer => Regex.Matches(motionLoginHtml, Regex.Escape(layer)).Count == 1),
+            "Thiếu nút Lên đầu trang ở trang làm việc hoặc ba lớp parallax ở trang đăng nhập.");
+        var siteScript = await (await anonymous.GetAsync("/js/site.js")).Content.ReadAsStringAsync();
+        Assert(siteScript.Contains("backToTopBtn", StringComparison.Ordinal) && siteScript.Contains("\"is-visible\"", StringComparison.Ordinal)
+            && siteScript.Contains("\"--px\"", StringComparison.Ordinal) && siteScript.Contains("prefers-reduced-motion: reduce", StringComparison.Ordinal),
+            "site.js phải bật/tắt nút Lên đầu trang, đặt --px/--py cho parallax và tôn trọng giảm chuyển động.");
+    }
+    Pass("Chuyển động: chuyển trang, hiện dần, nút Lên đầu trang, parallax trang đăng nhập; tắt khi giảm chuyển động và khi in");
+
     // Hướng dẫn sử dụng: mỗi vai trò mở bản của mình; Thủ kho và Admin chọn được bản của vai trò thấp hơn, không ai mở được bản của
     // vai trò cao hơn. Trong mỗi bản: mục lục khớp đúng tiêu đề và neo, id không trùng, dòng "Trên menu" có chữ giống hệt mục trên menu
     // của chính người xem, mọi liên kết trong trang mở được (HTTP 200) với người đó; nút In dùng guide.js vì CSP chặn script trong trang.

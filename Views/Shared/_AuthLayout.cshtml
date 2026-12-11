@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="~/css/theme-tokens.generated.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/enterprise-theme.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/motion.css" asp-append-version="true" />
 </head>
 <body class="auth-body">
 <main class="login-shell" id="main-content">
@@ -36,6 +37,8 @@
             <!-- sàn -->
             <path d="M0 360H560" />
             <path d="M16 372H210M300 372H548" stroke-dasharray="14 10" opacity=".6" />
+            <!-- Lớp xa (parallax, motion.css): kệ hàng và hàng trên kệ -->
+            <g class="login-art-back">
             <!-- kệ hàng -->
             <path d="M290 60V360M415 60V360M540 60V360" />
             <path d="M296 70V352M421 70V352M534 70V352" stroke-dasharray="2 9" opacity=".7" />
@@ -57,6 +60,9 @@
             <rect x="300" y="292" width="104" height="48" rx="2" /><path d="M352 292V308" />
             <rect x="425" y="300" width="50" height="40" rx="2" />
             <rect x="480" y="296" width="52" height="44" rx="2" />
+            </g>
+            <!-- Lớp giữa: xe nâng -->
+            <g class="login-art-mid">
             <!-- xe nâng -->
             <circle cx="72" cy="340" r="20" /><circle cx="72" cy="340" r="7" />
             <circle cx="166" cy="340" r="20" /><circle cx="166" cy="340" r="7" />
@@ -67,12 +73,16 @@
             <path d="M206 262V300H272" />
             <path d="M210 288H270M210 288V296M240 288V296M270 288V296" />
             <rect x="214" y="238" width="52" height="50" rx="2" /><path d="M240 238V252" />
+            </g>
+            <!-- Lớp gần: máy quét và tia quét -->
+            <g class="login-art-front">
             <!-- máy quét và tia quét -->
             <rect x="122" y="52" width="42" height="66" rx="8" />
             <rect x="129" y="62" width="28" height="32" rx="2" />
             <path d="M136 69h5v5h-5zM145 69h5v5h-5zM136 82h5v5h-5zM146 83h4v4" />
             <path d="M138 106H148" />
             <path d="M168 76L438 104M168 92L438 140" stroke-dasharray="4 7" opacity=".8" />
+            </g>
         </svg>
 
         <div class="login-status">
