@@ -138,6 +138,7 @@ Thay đổi hồ sơ/vai trò/trạng thái của tài khoản cập nhật Secu
 - Cookie có HttpOnly, SameSite Lax và thời hạn ticket 8 giờ, sliding expiration; mỗi lần đăng nhập có hạn tối đa 12 giờ. Production yêu cầu Secure/HTTPS; Development dùng theo giao thức request để chạy trên localhost.
 - Security Stamp và trạng thái tài khoản được kiểm tra ở mỗi request được xác thực; đổi vai trò của tài khoản, đổi/reset mật khẩu hoặc ngừng tài khoản làm phiên cũ hết hiệu lực. Sửa quyền của một vai trò không đăng xuất ai: quyền mới có hiệu lực ở lần bấm tiếp theo.
 - Đổi mật khẩu cá nhân yêu cầu mật khẩu hiện tại; sai 5 lần thì tạm chặn 15 phút; không cho dùng lại ngay mật khẩu hiện tại. Phiên hiện tại được làm mới sau khi đổi thành công; các phiên khác bị thu hồi.
+- Trang **Đổi mật khẩu** (menu tài khoản ở góc trên bên phải) có hai cột: biểu mẫu và hướng dẫn chọn mật khẩu. Cả ba ô có nút **Hiện/Ẩn**. Khi gõ mật khẩu mới, thanh 5 đoạn sáng thêm một đoạn cho mỗi điều kiện đạt (từ 12 ký tự, chữ thường, chữ hoa, chữ số, ký tự đặc biệt); đủ cả 5 là **Rất mạnh**, cũng là mức máy chủ chấp nhận. Hai điều kiện đo được ở cột hướng dẫn chuyển nền xanh khi đạt. Thanh chỉ để xem, không chặn gửi; máy chủ vẫn kiểm tra (`wwwroot/js/account-password.js`).
 - Đăng xuất chỉ nhận POST với anti-forgery token và làm mọi phiên của tài khoản trên mọi thiết bị hết hiệu lực. Form đăng nhập, đổi mật khẩu và các thao tác tài khoản đều được kiểm tra anti-forgery phía server.
 - ReturnUrl chỉ nhận URL nội bộ; địa chỉ bên ngoài bị thay bằng trang tổng quan.
 

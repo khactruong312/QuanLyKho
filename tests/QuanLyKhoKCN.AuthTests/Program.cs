@@ -342,6 +342,25 @@ try
     }
     Pass("Chuyển động: chuyển trang, hiện dần, nút Lên đầu trang, parallax trang đăng nhập; tắt khi giảm chuyển động và khi in");
 
+    // Trang Đổi mật khẩu (giao diện hai cột): form và tên trường giữ nguyên, cả ba ô có nút Hiện/Ẩn, có thanh độ mạnh 5 đoạn
+    // và danh sách điều kiện; account-password.js (tệp riêng vì CSP) dùng đúng quy tắc 12 ký tự như máy chủ.
+    {
+        var (passwordPage, passwordHtml) = await adminSession.PageAsync("/Account/ChangePassword");
+        Assert(passwordPage.StatusCode == HttpStatusCode.OK
+            && Regex.IsMatch(passwordHtml, "<form\\b(?=[^>]*\\baction=\"/Account/ChangePassword\")(?=[^>]*\\bmethod=\"post\")")
+            && new[] { "CurrentPassword", "NewPassword", "ConfirmPassword" }.All(field =>
+                passwordHtml.Contains($"name=\"{field}\"", StringComparison.Ordinal) && passwordHtml.Contains($"data-password-toggle=\"{field}\"", StringComparison.Ordinal))
+            && Regex.IsMatch(passwordHtml, "<div class=\"pw-meter\" id=\"pw-meter\" data-level=\"0\" aria-hidden=\"true\">\\s*(<span></span>){5}")
+            && passwordHtml.Contains("id=\"pw-strength-text\" aria-live=\"polite\"", StringComparison.Ordinal)
+            && passwordHtml.Contains("data-rule=\"length\"", StringComparison.Ordinal) && passwordHtml.Contains("data-rule=\"classes\"", StringComparison.Ordinal)
+            && Regex.IsMatch(passwordHtml, "href=\"/css/account-password\\.css\\?v=") && Regex.IsMatch(passwordHtml, "src=\"/js/account-password\\.js\\?v="),
+            "Trang Đổi mật khẩu thiếu form, nút Hiện/Ẩn, thanh độ mạnh, danh sách điều kiện hoặc tệp CSS/JS riêng.");
+        var passwordScript = await (await anonymous.GetAsync("/js/account-password.js")).Content.ReadAsStringAsync();
+        Assert(passwordScript.Contains("value.length >= 12", StringComparison.Ordinal) && passwordScript.Contains("\"Rất mạnh\"", StringComparison.Ordinal),
+            "account-password.js phải dùng quy tắc tối thiểu 12 ký tự như máy chủ.");
+    }
+    Pass("Đổi mật khẩu: bố cục hai cột, Hiện/Ẩn cả ba ô, thanh độ mạnh 5 đoạn, điều kiện đạt sáng lên; form và tên trường không đổi");
+
     // Hướng dẫn sử dụng: mỗi vai trò mở bản của mình; Thủ kho và Admin chọn được bản của vai trò thấp hơn, không ai mở được bản của
     // vai trò cao hơn. Trong mỗi bản: mục lục khớp đúng tiêu đề và neo, id không trùng, dòng "Trên menu" có chữ giống hệt mục trên menu
     // của chính người xem, mọi liên kết trong trang mở được (HTTP 200) với người đó; nút In dùng guide.js vì CSP chặn script trong trang.
