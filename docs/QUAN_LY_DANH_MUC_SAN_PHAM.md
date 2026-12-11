@@ -14,7 +14,7 @@ Ngày cập nhật: 11/11/2026 (Asia/Saigon). Tài liệu này hướng dẫn ch
 | Xem danh mục, đơn vị, kho/vị trí, bộ phận | Có | Có | Không |
 | Thêm/sửa/ngừng các danh mục chung | Có | Không | Không |
 
-Quyền được kiểm tra ở controller và service, đối chiếu tài khoản/vai trò đang có trong SQL Server. Các thao tác ghi dùng POST và anti-forgery token.
+Bảng trên là quyền mặc định của ba vai trò có sẵn. Quản trị viên đổi được trên trang [Phân quyền](DANG_NHAP_VA_PHAN_QUYEN.md): Xem sản phẩm, Quản lý sản phẩm (gồm giá nhập và nhà cung cấp), Quản lý danh mục; ai có Xem tồn kho thì xem được danh mục, kho và vị trí. Quyền được kiểm tra ở controller và service, đối chiếu tài khoản/vai trò đang có trong SQL Server. Các thao tác ghi dùng POST và anti-forgery token.
 
 ## Thứ tự nhập dữ liệu
 

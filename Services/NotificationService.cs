@@ -19,7 +19,7 @@ public sealed class NotificationService(ApplicationDbContext db, CatalogOperatio
     /// <summary>Số hiện trên chuông: việc đang chờ cần làm + thay đổi mới trên yêu cầu của mình.</summary>
     public async Task<int> BadgeAsync(CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+        var actor = await operations.DemandActorAsync(AppPolicies.AccessApplication, ct);
         var seen = await SeenAsync(actor.Id, ct);
         var tasks = await TasksAsync(actor, reorder: false, ct);
         var events = await EventsAsync(actor.Id, seen, ct);
@@ -29,7 +29,7 @@ public sealed class NotificationService(ApplicationDbContext db, CatalogOperatio
     /// <summary>Nội dung trang Thông báo. Mở trang = đã xem: lưu thời điểm để lần sau chỉ thay đổi mới được đánh dấu.</summary>
     public async Task<NotificationPage> PageAsync(CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+        var actor = await operations.DemandActorAsync(AppPolicies.AccessApplication, ct);
         var seen = await SeenAsync(actor.Id, ct);
         var page = new NotificationPage { Tasks = await TasksAsync(actor, reorder: true, ct), Events = await EventsAsync(actor.Id, seen, ct), SeenBefore = seen, Days = Days };
         var now = clock.GetUtcNow();
@@ -37,16 +37,15 @@ public sealed class NotificationService(ApplicationDbContext db, CatalogOperatio
         return page;
     }
 
-    /// <summary>Việc đang chờ cho trang Tổng quan: như chuông, cộng phiếu nhập/xuất nháp chưa xác nhận (Admin, Thủ kho). Không đánh dấu đã xem.</summary>
+    /// <summary>Việc đang chờ cho trang Tổng quan: như chuông, cộng phiếu nhập/xuất nháp chưa xác nhận (người có quyền nhập, xuất kho). Không đánh dấu đã xem.</summary>
     public async Task<IReadOnlyList<NotificationTask>> WorkAsync(CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+        var actor = await operations.DemandActorAsync(AppPolicies.AccessApplication, ct);
         var tasks = (await TasksAsync(actor, reorder: false, ct)).ToList();
-        if (actor.Role is (AppRoles.Admin or AppRoles.ThuKho))
-        {
+        if (actor.Has(AppPermissions.Receipts))
             tasks.Add(new(NotificationTaskKind.ConfirmReceipts, await db.PhieuNhaps.CountAsync(row => row.TrangThai == TrangThaiChungTu.Nhap, ct), false));
+        if (actor.Has(AppPermissions.Issues))
             tasks.Add(new(NotificationTaskKind.ConfirmIssues, await db.PhieuXuats.CountAsync(row => row.TrangThai == TrangThaiChungTu.Nhap, ct), false));
-        }
         return tasks.Where(task => task.Count > 0).ToList();
     }
 
@@ -56,18 +55,17 @@ public sealed class NotificationService(ApplicationDbContext db, CatalogOperatio
     private async Task<IReadOnlyList<NotificationTask>> TasksAsync(CatalogActor actor, bool reorder, CancellationToken ct)
     {
         var tasks = new List<NotificationTask>();
-        if (actor.Role == AppRoles.Admin)
-        {
+        if (actor.Has(AppPermissions.ApproveSupplies))
             tasks.Add(new(NotificationTaskKind.ApproveRequests, await db.YeuCauCapPhats.CountAsync(row => row.TrangThai == TrangThaiYeuCau.ChoDuyet, ct), true));
+        if (actor.Has(AppPermissions.ApproveCounts))
             tasks.Add(new(NotificationTaskKind.ApproveCounts, await db.KiemKes.CountAsync(row => row.TrangThai == TrangThaiKiemKe.ChoDuyet, ct), true));
-        }
-        if (actor.Role == AppRoles.ThuKho)
+        if (actor.Has(AppPermissions.IssueSupplies))
         {
             tasks.Add(new(NotificationTaskKind.IssueRequests, await db.YeuCauCapPhats.CountAsync(row => row.TrangThai == TrangThaiYeuCau.DaDuyet, ct), true));
             tasks.Add(new(NotificationTaskKind.FinishRequests, await db.YeuCauCapPhats.CountAsync(row => row.TrangThai == TrangThaiYeuCau.DangCapPhat, ct), true));
         }
         // Hàng cần đặt chỉ để biết, không tính lên chuông: còn hiện cho đến khi hàng về.
-        if (reorder && actor.Role is (AppRoles.Admin or AppRoles.ThuKho))
+        if (reorder && actor.Has(AppPermissions.ViewStock))
             tasks.Add(new(NotificationTaskKind.Reorder, (await reorders.ExportAsync(new(), ct)).Count, false));
         return tasks.Where(task => task.Count > 0).ToList();
     }

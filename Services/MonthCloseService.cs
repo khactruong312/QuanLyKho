@@ -32,7 +32,7 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
 
     public async Task<MonthCloseList> ListAsync(CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.CloseMonths, ct);
+        await operations.DemandAsync(AppPermissions.CloseMonths, ct);
         var thisMonth = ThisMonth();
         var closes = await Closes().ToListAsync(ct);
         // Một lần quét lịch sử cho mọi tháng đã chốt, thay vì quét lại toàn bộ cho từng tháng.
@@ -52,22 +52,22 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
 
     public async Task<MonthCloseDetails?> DetailsAsync(DateOnly month, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.CloseMonths, ct);
+        await operations.DemandAsync(AppPermissions.CloseMonths, ct);
         var closed = await Closes(month).SingleOrDefaultAsync(ct);
         if (closed is null) return null;
         var rows = Read(closed.Data);
         return new() { Month = month, ClosedBy = closed.ClosedBy, ClosedAt = closed.ClosedAt, Rows = rows, Check = Compare(rows, await ComputeAsync(month, ct)) };
     }
 
-    /// <summary>Tháng đã chốt thì trả người chốt, lúc chốt và kết quả đối chiếu; chưa chốt thì null. Cho Admin và Thủ kho (trang báo cáo).</summary>
+    /// <summary>Tháng đã chốt thì trả người chốt, lúc chốt và kết quả đối chiếu; chưa chốt thì null. Cho người xem báo cáo (trang báo cáo).</summary>
     public async Task<MonthCloseStatus?> StatusAsync(DateOnly month, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewReports, ct);
         var closed = await Closes(month).SingleOrDefaultAsync(ct);
         return closed is null ? null : new(month, closed.ClosedBy, closed.ClosedAt, Compare(Read(closed.Data), await ComputeAsync(month, ct)));
     }
 
-    public Task<CatalogResult> CloseAsync(string? text, CancellationToken ct) => operations.WriteAsync(AppPolicies.CloseMonths, async actor =>
+    public Task<CatalogResult> CloseAsync(string? text, CancellationToken ct) => operations.WriteAsync(AppPermissions.CloseMonths, async actor =>
     {
         if (!TryMonth(text, out var month)) throw new CatalogInputException("Tháng không hợp lệ.");
         if (month >= ThisMonth()) throw new CatalogInputException($"Tháng {Label(month)} chưa kết thúc. Chỉ chốt được tháng đã qua.");
@@ -85,7 +85,7 @@ public sealed class MonthCloseService(ApplicationDbContext db, CatalogOperations
     }, ct);
 
     /// <summary>Mở lại sổ: xóa bản chốt (nhật ký giữ lại số liệu tổng và lý do). Dùng khi cần chốt lại sau khi đã xử lý chênh lệch.</summary>
-    public Task<CatalogResult> ReopenAsync(string? text, string? reason, CancellationToken ct) => operations.WriteAsync(AppPolicies.CloseMonths, async actor =>
+    public Task<CatalogResult> ReopenAsync(string? text, string? reason, CancellationToken ct) => operations.WriteAsync(AppPermissions.CloseMonths, async actor =>
     {
         if (!TryMonth(text, out var month)) throw new CatalogInputException("Tháng không hợp lệ.", notFound: true);
         var why = CatalogOperations.Clean(reason) ?? throw new CatalogInputException("Hãy ghi lý do mở lại sổ.");

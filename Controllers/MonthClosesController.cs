@@ -7,7 +7,7 @@ using QuanLyKhoKCN.Services;
 namespace QuanLyKhoKCN.Controllers;
 
 /// <summary>Chốt sổ tháng (chỉ Quản trị viên). Địa chỉ một tháng dùng dạng yyyy-MM, ví dụ /MonthCloses/Details/2026-11.</summary>
-[Authorize(Policy = AppPolicies.CloseMonths)]
+[Authorize(Policy = AppPermissions.CloseMonths)]
 public sealed class MonthClosesController(MonthCloseService service) : CatalogControllerBase
 {
     [HttpGet]

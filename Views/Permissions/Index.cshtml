@@ -1,0 +1,53 @@
+@model PermissionMatrix
+@{
+    ViewData["Title"] = "Phân quyền";
+}
+@section Styles { <link rel="stylesheet" href="~/css/permissions.css" asp-append-version="true" /> }
+<div class="page-heading"><div><span class="eyebrow">QUẢN TRỊ HỆ THỐNG</span><h1>Phân quyền</h1><p>Mỗi vai trò là một nhóm quyền. Sửa quyền ở cột của vai trò, rồi chọn vai trò cho từng tài khoản ở trang Quản lý người dùng.</p></div><a asp-action="Create" class="btn btn-primary"><span aria-hidden="true">+</span> Thêm vai trò</a></div>
+<section class="surface-card">
+    <div class="table-responsive permission-matrix-wrap" tabindex="0" role="region" aria-labelledby="permission-matrix-caption">
+        <table class="table app-table mb-0 permission-matrix">
+            <caption id="permission-matrix-caption" class="visually-hidden">Quyền của từng vai trò. Dấu tích là có quyền.</caption>
+            <thead>
+                <tr>
+                    <th scope="col" class="permission-name-col">Quyền</th>
+                    @foreach (var role in Model.Roles)
+                    {
+                        <th scope="col" class="permission-role-col">
+                            <span class="permission-role-name">@role.Label</span>
+                            <small class="table-subtext">@role.Members tài khoản</small>
+                            @if (role.IsAdmin) { <small class="table-subtext permission-locked">Không sửa được</small> }
+                            else { <a asp-action="Edit" asp-route-id="@role.Id" class="btn btn-light btn-sm" aria-label="Sửa quyền của vai trò @role.Label">Sửa quyền</a> }
+                        </th>
+                    }
+                </tr>
+            </thead>
+            @foreach (var group in AppPermissions.Groups)
+            {
+                <tbody>
+                    <tr class="permission-group-row"><th scope="colgroup" colspan="@(Model.Roles.Count + 1)">@group.Title</th></tr>
+                    @foreach (var item in group.Items)
+                    {
+                        <tr>
+                            <th scope="row" class="permission-name-col"><span>@item.Name</span><small class="table-subtext">@item.Description</small></th>
+                            @foreach (var role in Model.Roles)
+                            {
+                                <td class="permission-cell">@if (role.Permissions.Contains(item.Code)) { <span class="material-symbols-outlined permission-yes" aria-hidden="true">check</span><span class="visually-hidden">Có</span> } else { <span class="permission-no" aria-hidden="true">—</span><span class="visually-hidden">Không</span> }</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            }
+        </table>
+    </div>
+</section>
+<aside class="info-card permission-rules">
+    <span class="info-icon" aria-hidden="true">◇</span>
+    <h2>Quy tắc phân quyền</h2>
+    <ul class="help-list">
+        <li>Quản trị viên luôn giữ đủ quyền quản trị (tài khoản, phân quyền) và không sửa được. Chỉ Quản trị viên mở được trang này.</li>
+        <li>Thủ kho và Nhân viên giữ đúng quyền như trước cho đến khi bạn sửa.</li>
+        <li>Không giao cùng lúc <strong>Duyệt yêu cầu</strong> với <strong>Xuất hàng theo yêu cầu</strong>, hay <strong>Kiểm kê (đếm hàng)</strong> với <strong>Duyệt kiểm kê</strong>: người làm và người duyệt phải là hai người.</li>
+        <li>Đổi quyền có hiệu lực ngay ở lần bấm tiếp theo của người dùng, không cần đăng nhập lại. Mọi thay đổi được ghi vào Nhật ký hoạt động.</li>
+    </ul>
+</aside>

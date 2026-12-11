@@ -6,7 +6,7 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPolicies.UseStockCounts)]
 public sealed class StockCountsController(StockCountService service) : CatalogControllerBase
 {
     [HttpGet]
@@ -17,7 +17,7 @@ public sealed class StockCountsController(StockCountService service) : CatalogCo
         return View(await service.ListAsync(filter, ct));
     }
 
-    [HttpGet, Authorize(Policy = AppPolicies.CountStock)]
+    [HttpGet, Authorize(Policy = AppPermissions.CountStock)]
     public async Task<IActionResult> Create(CancellationToken ct)
     {
         var model = new StockCountCreate();
@@ -25,7 +25,7 @@ public sealed class StockCountsController(StockCountService service) : CatalogCo
         return View(model);
     }
 
-    [HttpPost, Authorize(Policy = AppPolicies.CountStock)]
+    [HttpPost, Authorize(Policy = AppPermissions.CountStock)]
     public async Task<IActionResult> Create(StockCountCreate model, CancellationToken ct)
     {
         if (ModelState.IsValid)
@@ -49,7 +49,7 @@ public sealed class StockCountsController(StockCountService service) : CatalogCo
         return model is null ? NotFound() : View(model);
     }
 
-    [HttpPost, Authorize(Policy = AppPolicies.CountStock)]
+    [HttpPost, Authorize(Policy = AppPermissions.CountStock)]
     public async Task<IActionResult> Update([FromRoute] int id, StockCountInput model, StockCountCommand command, CancellationToken ct)
     {
         if (id <= 0) return BadRequest();
@@ -63,7 +63,7 @@ public sealed class StockCountsController(StockCountService service) : CatalogCo
         }, ct);
     }
 
-    [HttpPost, Authorize(Policy = AppPolicies.ApproveCounts)]
+    [HttpPost, Authorize(Policy = AppPermissions.ApproveCounts)]
     public async Task<IActionResult> Approve([FromRoute] int id, StockCountApproval model, CancellationToken ct)
     {
         if (id <= 0) return BadRequest();
@@ -71,7 +71,7 @@ public sealed class StockCountsController(StockCountService service) : CatalogCo
         return await Complete(id, await service.ApproveAsync(id, model, ct), "Đã duyệt kiểm kê. Các dòng chênh lệch đã được điều chỉnh tồn một lần.", ct);
     }
 
-    [HttpPost, Authorize(Policy = AppPolicies.ApproveCounts)]
+    [HttpPost, Authorize(Policy = AppPermissions.ApproveCounts)]
     public async Task<IActionResult> Return([FromRoute] int id, string? rowVersion, string? reason, CancellationToken ct)
     {
         if (id <= 0 || !ModelState.IsValid) return BadRequest();

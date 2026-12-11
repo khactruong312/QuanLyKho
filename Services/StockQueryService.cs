@@ -9,7 +9,7 @@ public sealed class StockQueryService(ApplicationDbContext db, CatalogOperations
 {
     public async Task<StockList> ListAsync(string? search, int? warehouseId, int? locationId, bool lowOnly, int page, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewStock, ct);
         search = CatalogOperations.Clean(search);
         var rows = Filter(Rows(warehouseId, locationId), search, lowOnly);
         return new() { Search = search, WarehouseId = warehouseId, LocationId = locationId, LowOnly = lowOnly,
@@ -21,7 +21,7 @@ public sealed class StockQueryService(ApplicationDbContext db, CatalogOperations
     /// <summary>Mọi sản phẩm theo đúng bộ lọc của trang Tồn kho (không phân trang), để xuất Excel.</summary>
     public async Task<StockExport> ExportAsync(string? search, int? warehouseId, int? locationId, bool lowOnly, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewStock, ct);
         search = CatalogOperations.Clean(search);
         var rows = await CatalogOperations.ExportRowsAsync(Filter(Rows(warehouseId, locationId), search, lowOnly).OrderBy(row => row.Code), ct);
         var warehouse = warehouseId is { } kho ? await db.Khos.AsNoTracking().Where(row => row.Id == kho).Select(row => row.TenKho).SingleOrDefaultAsync(ct) : null;
@@ -36,7 +36,7 @@ public sealed class StockQueryService(ApplicationDbContext db, CatalogOperations
     }
     public async Task<StockDetails?> DetailsAsync(int productId, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewStock, ct);
         var product = await Rows(null, null).SingleOrDefaultAsync(row => row.ProductId == productId, ct);
         if (product is null) return null;
         return new() { Product = product, Positions = await db.TonKhos.AsNoTracking().Where(row => row.SanPhamId == productId)

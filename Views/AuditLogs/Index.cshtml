@@ -1,5 +1,6 @@
 @model AuditLogPage
 @using QuanLyKhoKCN.Services
+@inject UserAccessService AccessService
 @{
     ViewData["Title"] = "Nhật ký hoạt động";
     var filter = Model.Filter;
@@ -85,7 +86,8 @@
     @if (Model.Selected is { } selected)
     {
         var row = selected.Row;
-        var link = row.Code is null ? null : AuditCatalog.Link(row.Type);
+        // Chỉ gắn liên kết khi đối tượng còn tồn tại và người xem mở được trang của nó.
+        var link = row.Code is null ? null : AuditCatalog.LinkFor(row.Type, await AccessService.CurrentAsync());
         <div id="audit-detail" class="supply-side"><section class="surface-card supply-panel" aria-label="Chi tiết sự kiện">
             <div class="supply-panel-head"><div><strong class="audit-title">@row.ActionLabel</strong><span>Sự kiện #@row.Id · @row.TypeLabel</span></div><span class="supply-badge supply-@(row.Success ? "done" : "rejected")">@(row.Success ? "Thành công" : "Thất bại")</span></div>
             <dl class="supply-section audit-facts">

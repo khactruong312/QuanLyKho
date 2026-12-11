@@ -10,11 +10,12 @@ namespace QuanLyKhoKCN.Services;
 
 public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOperations operations, TimeProvider clock)
 {
-    private const string Policy = AppPolicies.ManageWarehouse;
+    /// <summary>Phiếu nhập cần quyền Nhập kho, phiếu xuất cần quyền Xuất kho.</summary>
+    private static string Policy(WarehouseDocumentKind kind) => kind == WarehouseDocumentKind.Receipt ? AppPermissions.Receipts : AppPermissions.Issues;
     public async Task<WarehouseDocumentList> ListAsync(WarehouseDocumentKind kind, string? search, int? warehouseId,
         TrangThaiChungTu? status, DateOnly? from, DateOnly? to, int page, CancellationToken ct)
     {
-        await operations.DemandAsync(Policy, ct);
+        await operations.DemandAsync(Policy(kind), ct);
         search = CatalogOperations.Clean(search);
         var rows = Filter(Rows(kind), search, warehouseId, status, from, to);
         return new() { Kind = kind, Search = search, WarehouseId = warehouseId, Status = status, From = from, To = to,
@@ -25,7 +26,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
     public async Task<IReadOnlyList<WarehouseExportLine>?> ExportAsync(WarehouseDocumentKind kind, string? search, int? warehouseId,
         TrangThaiChungTu? status, DateOnly? from, DateOnly? to, CancellationToken ct)
     {
-        await operations.DemandAsync(Policy, ct);
+        await operations.DemandAsync(Policy(kind), ct);
         var ids = Filter(Rows(kind), CatalogOperations.Clean(search), warehouseId, status, from, to).Select(row => row.Id);
         var lines = kind == WarehouseDocumentKind.Receipt
             ? db.ChiTietPhieuNhaps.AsNoTracking().Where(line => ids.Contains(line.PhieuNhapId)).OrderByDescending(line => line.PhieuNhapId).ThenBy(line => line.Id)
@@ -52,13 +53,13 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
 
     public async Task<WarehouseDocumentEdit?> EditorAsync(WarehouseDocumentKind kind, int id, CancellationToken ct)
     {
-        await operations.DemandAsync(Policy, ct);
+        await operations.DemandAsync(Policy(kind), ct);
         var model = new WarehouseDocumentEdit { Kind = kind, Lines = [new()] };
         if (id > 0)
         {
             var doc = await LoadAsync(kind, id, ct);
             if (doc is null || doc.Status != TrangThaiChungTu.Nhap) return null;
-            if (doc.RequestId is not null) await operations.DemandAsync(AppPolicies.IssueSupplies, ct);
+            if (doc.RequestId is not null) await operations.DemandAsync(AppPermissions.IssueSupplies, ct);
             model.RequestId = doc.RequestId;
             model.Id = id; model.Code = doc.Code; model.RowVersion = Convert.ToBase64String(doc.Entity.RowVersion);
             model.WarehouseId = doc.WarehouseId; model.PartnerId = doc.PartnerId; model.Notes = doc.Notes;
@@ -96,7 +97,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
     /// </summary>
     public async Task<WarehouseDocumentEdit?> CopyAsync(WarehouseDocumentKind kind, int sourceId, CancellationToken ct)
     {
-        await operations.DemandAsync(Policy, ct);
+        await operations.DemandAsync(Policy(kind), ct);
         var source = sourceId > 0 ? await LoadAsync(kind, sourceId, ct) : null;
         if (source is null || source.RequestId is not null) return null;
         var model = new WarehouseDocumentEdit
@@ -112,7 +113,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
     /// <summary>Mở phiếu xuất mới cho yêu cầu đã duyệt, gợi ý vị trí theo số tồn hiện có.</summary>
     public async Task<WarehouseDocumentEdit?> RequestEditorAsync(int requestId, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.IssueSupplies, ct);
+        await operations.DemandAsync(AppPermissions.IssueSupplies, ct);
         var model = new WarehouseDocumentEdit { Kind = WarehouseDocumentKind.Issue, RequestId = requestId };
         await PopulateAsync(WarehouseDocumentKind.Issue, model, ct);
         if (model.RequestCode is null || model.RequestLines.All(line => line.Remaining <= 0)) return null;
@@ -137,7 +138,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
 
     public async Task PopulateAsync(WarehouseDocumentKind kind, WarehouseDocumentEdit model, CancellationToken ct)
     {
-        await operations.DemandAsync(Policy, ct);
+        await operations.DemandAsync(Policy(kind), ct);
         model.Kind = kind;
         model.Lines ??= [];
         if (kind == WarehouseDocumentKind.Issue && model.Id > 0)
@@ -161,9 +162,9 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
     }
 
     /// <summary>Tìm đúng một sản phẩm theo barcode, mã QR trên tem hoặc mã sản phẩm. Không tìm gần đúng.</summary>
-    public async Task<DocumentScanResult> ScanAsync(string? code, CancellationToken ct)
+    public async Task<DocumentScanResult> ScanAsync(WarehouseDocumentKind kind, string? code, CancellationToken ct)
     {
-        await operations.DemandAsync(Policy, ct);
+        await operations.DemandAsync(Policy(kind), ct);
         static DocumentScanResult Fail(string message) => new(false, 0, "", message);
         code = CatalogOperations.Clean(code);
         if (code is null) return Fail(ProductCodeLookup.Empty);
@@ -178,7 +179,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
     }
 
     public Task<CatalogResult> SaveAsync(WarehouseDocumentKind kind, WarehouseDocumentEdit model, CancellationToken ct)
-        => WriteAsync(async actor =>
+        => WriteAsync(kind, async actor =>
         {
             if (model.Id < 0 || !Enum.IsDefined(kind)) throw new CatalogInputException("Phiếu không hợp lệ.");
             Document? doc = null;
@@ -237,7 +238,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         }, ct);
 
     public Task<CatalogResult> ConfirmAsync(WarehouseDocumentKind kind, int id, string? version, CancellationToken ct)
-        => WriteAsync(async actor =>
+        => WriteAsync(kind, async actor =>
         {
             if (!Enum.IsDefined(kind) || id <= 0) throw new CatalogInputException("Phiếu không hợp lệ.");
             var (doc, request) = await LockDocumentAsync(kind, id, ct);
@@ -301,7 +302,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         }, ct);
 
     public Task<CatalogResult> CancelAsync(WarehouseDocumentKind kind, int id, string? version, CancellationToken ct)
-        => WriteAsync(async actor =>
+        => WriteAsync(kind, async actor =>
         {
             if (!Enum.IsDefined(kind) || id <= 0) throw new CatalogInputException("Phiếu không hợp lệ.");
             var (doc, _) = await LockDocumentAsync(kind, id, ct);
@@ -324,7 +325,9 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
     {
         try
         {
-            return await operations.WriteAsync(AppPolicies.CancelConfirmedDocuments, async actor =>
+            // Cần cả quyền hủy phiếu đã xác nhận lẫn quyền nhập kho (phiếu nhập) hoặc xuất kho (phiếu xuất).
+            await operations.DemandAsync(Policy(kind), ct);
+            return await operations.WriteAsync(AppPermissions.CancelConfirmed, async actor =>
             {
                 if (!Enum.IsDefined(kind) || id <= 0) throw new CatalogInputException("Phiếu không hợp lệ.");
                 reason = CatalogOperations.Clean(reason);
@@ -400,7 +403,7 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
 
     public async Task<WarehouseDocumentDetails?> DetailsAsync(WarehouseDocumentKind kind, int id, CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(Policy, ct);
+        var actor = await operations.DemandActorAsync(Policy(kind), ct);
         // Giữ header, dòng hàng và rowversion của trang xác nhận cùng một phiên bản.
         await using var readTransaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var header = await Rows(kind).SingleOrDefaultAsync(row => row.Id == id, ct);
@@ -418,14 +421,14 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
         var details = new WarehouseDocumentDetails { Kind = kind, Header = header, RowVersion = Convert.ToBase64String(doc.Entity.RowVersion), Notes = doc.Notes, Lines = lines, Events = events,
             Creator = await db.Users.Where(row => row.Id == doc.Creator).Select(row => row.HoTen).SingleAsync(ct),
             Confirmer = await db.Users.Where(row => row.Id == doc.Confirmer).Select(row => row.HoTen).SingleOrDefaultAsync(ct), RequestId = doc.RequestId, RequestCode = await db.YeuCauCapPhats.Where(row => row.Id == doc.RequestId).Select(row => row.MaYeuCau).SingleOrDefaultAsync(ct),
-            CanEdit = doc.Status == TrangThaiChungTu.Nhap && (doc.RequestId is null || actor.Role == AppRoles.ThuKho),
-            CanCancelConfirmed = doc.Status == TrangThaiChungTu.DaXacNhan && actor.Role == AppRoles.Admin,
+            CanEdit = doc.Status == TrangThaiChungTu.Nhap && (doc.RequestId is null || actor.Has(AppPermissions.IssueSupplies)),
+            CanCancelConfirmed = doc.Status == TrangThaiChungTu.DaXacNhan && actor.Has(AppPermissions.CancelConfirmed),
             CanCopy = doc.Status is TrangThaiChungTu.DaHuySauXacNhan or TrangThaiChungTu.DaXacNhan && doc.RequestId is null,
             CancelledBy = await db.Users.Where(row => row.Id == doc.CancelledBy).Select(row => row.HoTen).SingleOrDefaultAsync(ct),
             CancelledAt = doc.CancelledAt, CancelReason = doc.CancelReason,
             Returns = await ReturnsOf(kind, id).OrderBy(row => row.Id)
                 .Select(row => new ReturnSummary(row.Id, row.MaPhieuTra, row.TrangThai, row.NgayTao, row.ChiTiets.Sum(line => line.ThanhTien))).ToListAsync(ct),
-            CanReturn = doc.Status == TrangThaiChungTu.DaXacNhan && (kind == WarehouseDocumentKind.Receipt
+            CanReturn = doc.Status == TrangThaiChungTu.DaXacNhan && actor.Has(AppPermissions.Returns) && (kind == WarehouseDocumentKind.Receipt
                 ? await db.ChiTietPhieuNhaps.AnyAsync(row => row.PhieuNhapId == id
                     && row.SoLuong > (db.ChiTietPhieuTras.Where(back => back.ChiTietPhieuNhapId == row.Id && back.PhieuTraHang.TrangThai == TrangThaiChungTu.DaXacNhan).Sum(back => (decimal?)back.SoLuong) ?? 0m), ct)
                 : await db.ChiTietPhieuXuats.AnyAsync(row => row.PhieuXuatId == id
@@ -461,12 +464,12 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
             if (total >= InventoryValuation.MoneyLimit) throw new CatalogInputException("Tổng giá trị phiếu vượt giới hạn lưu trữ.");
         }
     }
-    private async Task<CatalogResult> WriteAsync(Func<string, Task<int>> mutation, CancellationToken ct)
+    private async Task<CatalogResult> WriteAsync(WarehouseDocumentKind kind, Func<string, Task<int>> mutation, CancellationToken ct)
     {
-        try { return await operations.WriteAsync(Policy, mutation, ct); }
+        try { return await operations.WriteAsync(Policy(kind), mutation, ct); }
         catch (OverflowException) { db.ChangeTracker.Clear(); return new(false, 0, ["Số lượng hoặc giá trị tính toán vượt giới hạn. Vui lòng kiểm tra lại phiếu."]); }
     }
-    /// <param name="issuer">false khi Quản trị viên hủy phiếu đã xác nhận: không đòi quyền xuất kho theo yêu cầu.</param>
+    /// <param name="issuer">false khi hủy phiếu đã xác nhận: không đòi quyền xuất hàng theo yêu cầu.</param>
     private async Task<(Document Doc, YeuCauCapPhat? Request)> LockDocumentAsync(WarehouseDocumentKind kind, int id, CancellationToken ct, bool issuer = true)
     {
         await operations.LockAsync($"Document:{kind}:{id}", ct);
@@ -484,8 +487,8 @@ public sealed class InventoryDocumentService(ApplicationDbContext db, CatalogOpe
 
     private async Task<YeuCauCapPhat> LockRequestAsync(int requestId, CancellationToken ct, bool issuer = true)
     {
-        // Admin đã duyệt thì không xuất: chỉ Thủ kho được xử lý phiếu gắn với yêu cầu.
-        if (issuer) await operations.DemandAsync(AppPolicies.IssueSupplies, ct);
+        // Người duyệt yêu cầu không xuất hàng: phiếu gắn với yêu cầu cần quyền Xuất hàng theo yêu cầu (không đi cùng quyền Duyệt yêu cầu).
+        if (issuer) await operations.DemandAsync(AppPermissions.IssueSupplies, ct);
         await operations.LockAsync(CatalogOperations.RequestLock(requestId), ct);
         return await db.YeuCauCapPhats.Include(row => row.ChiTiets).SingleOrDefaultAsync(row => row.Id == requestId, ct)
             ?? throw new CatalogInputException("Không tìm thấy yêu cầu cấp phát.", notFound: true);

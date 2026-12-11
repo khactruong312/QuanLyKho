@@ -16,7 +16,7 @@ namespace QuanLyKhoKCN.Services;
 /// </summary>
 public sealed class TransferService(ApplicationDbContext db, CatalogOperations operations, TimeProvider clock)
 {
-    private const string Policy = AppPolicies.ManageWarehouse;
+    private const string Policy = AppPermissions.Transfers;
     public const string AuditType = "PhieuChuyenKho";
 
     public async Task<TransferList> ListAsync(string? search, int? warehouseId, TrangThaiChungTu? status, DateOnly? from, DateOnly? to, int page, CancellationToken ct)

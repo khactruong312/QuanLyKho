@@ -8,7 +8,7 @@ using QuanLyKhoKCN.Services;
 namespace QuanLyKhoKCN.Controllers;
 
 /// <summary>Báo cáo tiêu hao theo bộ phận (chỉ đọc). Có giá trị nên chỉ Quản trị viên và Thủ kho xem.</summary>
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPermissions.ViewReports)]
 public sealed class ConsumptionController(ConsumptionService service) : CatalogControllerBase
 {
     [HttpGet]

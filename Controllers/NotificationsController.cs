@@ -5,8 +5,8 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-/// <summary>Trang Thông báo (chuông trên thanh trên cùng). Mọi vai trò; mỗi người chỉ thấy việc và yêu cầu của mình.</summary>
-[Authorize(Policy = AppPolicies.RequestSupplies)]
+/// <summary>Trang Thông báo (chuông trên thanh trên cùng). Mọi vai trò; mỗi người thấy việc theo quyền của mình và yêu cầu của mình.</summary>
+[Authorize(Policy = AppPolicies.AccessApplication)]
 public sealed class NotificationsController(NotificationService service) : CatalogControllerBase
 {
     [HttpGet]

@@ -771,8 +771,9 @@ async Task<DashboardViewModel> DashboardWith(ApplicationDbContext db, string use
     DashboardPeriod period = DashboardPeriod.Today, DateOnly? from = null, DateOnly? to = null)
 {
     var clock = now is null ? TimeProvider.System : new FixedClock(DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture));
-    var authorization = host!.Services.GetRequiredService<Microsoft.AspNetCore.Authorization.IAuthorizationService>();
-    return await new DashboardService(db, authorization, clock).GetAsync(Context(userId, role).User, default, period, from, to);
+    // Quyền đọc từ database bằng chính DbContext của phép thử (giống trong web: cùng một DbContext theo request).
+    var access = new UserAccessService(db, clock, new HttpContextAccessor(), host!.Services.GetRequiredService<ILogger<UserAccessService>>());
+    return await new DashboardService(db, access, clock).GetAsync(Context(userId, role).User, default, period, from, to);
 }
 internal sealed class FixedClock(DateTimeOffset now) : TimeProvider
 {

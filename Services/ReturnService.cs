@@ -19,7 +19,7 @@ namespace QuanLyKhoKCN.Services;
 /// </summary>
 public sealed class ReturnService(ApplicationDbContext db, CatalogOperations operations, TimeProvider clock)
 {
-    private const string Policy = AppPolicies.ManageWarehouse;
+    private const string Policy = AppPermissions.Returns;
     public const string AuditType = "PhieuTraHang";
     public const int CancelReasonLength = 500;
 
@@ -131,12 +131,13 @@ public sealed class ReturnService(ApplicationDbContext db, CatalogOperations ope
         catch (OverflowException) { db.ChangeTracker.Clear(); return new(false, 0, ["Số lượng hoặc giá trị tính toán vượt giới hạn. Vui lòng kiểm tra lại phiếu."]); }
     }
 
-    /// <summary>Quản trị viên hủy phiếu trả đã xác nhận: tồn từng dòng trở về như trước khi trả; phiếu giữ lại để tra cứu.</summary>
+    /// <summary>Hủy phiếu trả đã xác nhận: tồn từng dòng trở về như trước khi trả; phiếu giữ lại để tra cứu.</summary>
     public async Task<CatalogResult> CancelAsync(int id, string? version, string? reason, CancellationToken ct)
     {
         try
         {
-            return await operations.WriteAsync(AppPolicies.CancelConfirmedDocuments, async actor =>
+            await operations.DemandAsync(Policy, ct);
+            return await operations.WriteAsync(AppPermissions.CancelConfirmed, async actor =>
             {
                 if (id <= 0) throw new CatalogInputException("Phiếu không hợp lệ.", notFound: true);
                 reason = CatalogOperations.Clean(reason) ?? throw new CatalogInputException("Vui lòng ghi lý do hủy phiếu.");
@@ -227,7 +228,7 @@ public sealed class ReturnService(ApplicationDbContext db, CatalogOperations ope
             select new WarehouseDocumentEvent(audit.ThoiGian, user.HoTen, audit.LoaiThaoTac)).ToListAsync(ct);
         var details = new ReturnDetails { Header = header, RowVersion = Convert.ToBase64String(doc.RowVersion), Reason = doc.GhiChu ?? "", Lines = lines, Events = events,
             Creator = await db.Users.Where(row => row.Id == doc.NguoiTaoId).Select(row => row.HoTen).SingleAsync(ct),
-            CanCancel = header.Status == TrangThaiChungTu.DaXacNhan && actor.Role == AppRoles.Admin,
+            CanCancel = header.Status == TrangThaiChungTu.DaXacNhan && actor.Has(AppPermissions.CancelConfirmed),
             CancelledBy = await db.Users.Where(row => row.Id == doc.NguoiHuyId).Select(row => row.HoTen).SingleOrDefaultAsync(ct),
             CancelledAt = doc.NgayHuy, CancelReason = doc.LyDoHuy };
         await readTransaction.CommitAsync(ct);

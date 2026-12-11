@@ -6,7 +6,7 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-[Authorize(Policy = AppPolicies.ViewProducts)]
+[Authorize(Policy = AppPermissions.ViewProducts)]
 public sealed class ProductsController(ProductCatalogService service, ProductImageStore images) : CatalogControllerBase
 {
     [HttpGet]
@@ -43,7 +43,7 @@ public sealed class ProductsController(ProductCatalogService service, ProductIma
         var products = await service.LabelsAsync(ids, ct);
         return products.Count == 0 ? NotFound() : View(new ProductLabelsViewModel { Products = products, Size = size, Code = code, Copies = copies });
     }
-    [Authorize(Policy = AppPolicies.ManageWarehouse), HttpPost]
+    [Authorize(Policy = AppPermissions.ManageProducts), HttpPost]
     public async Task<IActionResult> SetActive([FromRoute] int id, bool? active, string? rowVersion, string? returnUrl, CancellationToken ct)
     {
         if (id <= 0 || active is null || !ModelState.IsValid) return BadRequest();
@@ -92,21 +92,21 @@ public sealed class ProductsController(ProductCatalogService service, ProductIma
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         return Content(svg, "image/svg+xml");
     }
-    [Authorize(Policy = AppPolicies.ManageWarehouse), HttpGet]
+    [Authorize(Policy = AppPermissions.ManageProducts), HttpGet]
     public async Task<IActionResult> Create(CancellationToken ct) => View("Edit", await service.EditorAsync(0, ct));
-    [Authorize(Policy = AppPolicies.ManageWarehouse), HttpPost]
+    [Authorize(Policy = AppPermissions.ManageProducts), HttpPost]
     public async Task<IActionResult> Create(ProductEditViewModel model, CancellationToken ct)
     {
         if (model.Id != 0) return BadRequest();
         return await Save(model, ct);
     }
-    [Authorize(Policy = AppPolicies.ManageWarehouse), HttpGet]
+    [Authorize(Policy = AppPermissions.ManageProducts), HttpGet]
     public async Task<IActionResult> Edit(int id, CancellationToken ct)
     {
         var model = id <= 0 ? null : await service.EditorAsync(id, ct);
         return model is null ? NotFound() : View(model);
     }
-    [Authorize(Policy = AppPolicies.ManageWarehouse), HttpPost]
+    [Authorize(Policy = AppPermissions.ManageProducts), HttpPost]
     public async Task<IActionResult> Edit([FromRoute] int id, ProductEditViewModel model, CancellationToken ct)
     {
         if (id <= 0 || id != model.Id) return BadRequest();

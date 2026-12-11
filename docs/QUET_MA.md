@@ -46,7 +46,7 @@ Nếu con trỏ ở ô khác trong phiếu, trang nhận ra kiểu gõ nhanh c�
 
 ## Ghi chú kỹ thuật
 
-- `GET /Receipts/Scan` và `GET /Issues/Scan` gọi `InventoryDocumentService.ScanAsync`. Hai địa chỉ này chỉ đọc, yêu cầu quyền `ManageWarehouse` và kiểm tra vai trò trong database. Service đọc cả sản phẩm đã ngừng để phát hiện mã trùng, sau đó so lại theo từng ký tự, không phân biệt chữ hoa/thường.
+- `GET /Receipts/Scan` và `GET /Issues/Scan` gọi `InventoryDocumentService.ScanAsync`. Hai địa chỉ này chỉ đọc, yêu cầu quyền Nhập kho (`NhapKho`) hoặc Xuất kho (`XuatKho`) theo loại phiếu và đọc lại quyền trong database. Service đọc cả sản phẩm đã ngừng để phát hiện mã trùng, sau đó so lại theo từng ký tự, không phân biệt chữ hoa/thường.
 - `wwwroot/js/document-scan.js` xử lý hàng đợi, dòng hàng và việc quét nhầm ô. Phần chặn số còn được cấp trên trình duyệt chỉ để báo sớm; `ValidateRequestAsync` trên máy chủ mới là lớp kiểm tra bắt buộc.
 - Bộ kiểm thử tự động kiểm tra phần máy chủ. Phần trình duyệt đã được thử bằng sự kiện bàn phím trong Chrome nhưng **không nằm trong bộ kiểm thử của dự án**. Khi sửa script, cần thử lại các tình huống ở trên. Trước khi sử dụng, cần thử bằng máy quét thật.
 - Không có migration mới.

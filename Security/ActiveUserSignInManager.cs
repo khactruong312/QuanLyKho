@@ -22,11 +22,9 @@ public sealed class ActiveUserSignInManager(
            && await HasApplicationRole(user)
            && await base.ValidateSecurityStampAsync(user, securityStamp);
 
+    // Mọi vai trò trong database đều do ứng dụng tạo (ba vai trò có sẵn và vai trò tạo ở trang Phân quyền).
     private async Task<bool> HasApplicationRole(ApplicationUser user)
-    {
-        var roles = await UserManager.GetRolesAsync(user);
-        return roles.Count == 1 && AppRoles.All.Contains(roles[0], StringComparer.Ordinal);
-    }
+        => (await UserManager.GetRolesAsync(user)).Count == 1;
 }
 
 public sealed class ApplicationClaimsPrincipalFactory(

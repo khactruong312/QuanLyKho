@@ -21,14 +21,13 @@ public sealed class UserAdministrationService(
     IHttpContextAccessor httpContextAccessor,
     ILogger<UserAdministrationService> logger) : IUserAdministrationService
 {
-    private static readonly string[] AllowedRoles = [AppRoles.Admin, AppRoles.ThuKho, AppRoles.NhanVien];
-
     public async Task<UserListViewModel> ListAsync(string? search, string? role, bool? isActive, int page, CancellationToken cancellationToken = default)
     {
         await DemandAdminAsync();
+        var roleNames = await RoleNamesAsync(cancellationToken);
         search = search?.Trim();
         if (search?.Length > 200) search = search[..200];
-        role = AllowedRoles.Contains(role, StringComparer.Ordinal) ? role : null;
+        role = roleNames.Contains(role, StringComparer.Ordinal) ? role : null;
         var query = db.Users.AsNoTracking();
         if (!string.IsNullOrEmpty(search))
             query = query.Where(user => user.HoTen.Contains(search) || (user.UserName != null && user.UserName.Contains(search)) || (user.Email != null && user.Email.Contains(search)));
@@ -53,8 +52,8 @@ public sealed class UserAdministrationService(
                               where ids.Contains(link.UserId)
                               select new { link.UserId, r.Name }).ToListAsync(cancellationToken);
         foreach (var item in items)
-            item.Role = AllowedRoles.FirstOrDefault(candidate => roleRows.Any(row => row.UserId == item.Id && row.Name == candidate)) ?? string.Empty;
-        return new UserListViewModel { Search = search, Role = role, IsActive = isActive, Page = page, PageSize = pageSize, TotalCount = total, Items = items, Roles = RoleChoices() };
+            item.Role = roleNames.FirstOrDefault(candidate => roleRows.Any(row => row.UserId == item.Id && row.Name == candidate)) ?? string.Empty;
+        return new UserListViewModel { Search = search, Role = role, IsActive = isActive, Page = page, PageSize = pageSize, TotalCount = total, Items = items, Roles = RoleChoices(roleNames) };
     }
 
     public async Task<UserCreateViewModel> GetCreateAsync(CancellationToken cancellationToken = default)
@@ -75,7 +74,7 @@ public sealed class UserAdministrationService(
         {
             Id = user.Id, UserName = user.UserName ?? string.Empty, HoTen = user.HoTen, Email = user.Email ?? string.Empty,
             BoPhanId = user.BoPhanId, DangHoatDong = user.DangHoatDong, ConcurrencyStamp = user.ConcurrencyStamp ?? string.Empty,
-            Role = AllowedRoles.FirstOrDefault(roles.Contains) ?? string.Empty
+            Role = (await RoleNamesAsync(cancellationToken)).FirstOrDefault(roles.Contains) ?? string.Empty
         };
         await PopulateChoicesAsync(model, cancellationToken);
         return model;
@@ -92,7 +91,7 @@ public sealed class UserAdministrationService(
     public async Task PopulateChoicesAsync(UserFormViewModel model, CancellationToken cancellationToken = default)
     {
         await DemandAdminAsync();
-        model.Roles = RoleChoices();
+        model.Roles = RoleChoices(await RoleNamesAsync(cancellationToken));
         model.Departments = await db.BoPhans.AsNoTracking().Where(department => department.DangHoatDong)
             .OrderBy(department => department.TenBoPhan)
             .Select(department => new SelectListItem(department.TenBoPhan, department.Id.ToString()))
@@ -240,7 +239,7 @@ public sealed class UserAdministrationService(
 
     private async Task ValidateRoleAndDepartmentAsync(string role, int? departmentId, CancellationToken cancellationToken)
     {
-        if (!AllowedRoles.Contains(role, StringComparer.Ordinal) || !await db.Roles.AnyAsync(r => r.Name == role, cancellationToken))
+        if (!(await RoleNamesAsync(cancellationToken)).Contains(role, StringComparer.Ordinal))
             throw Failure("Vai trò được chọn không hợp lệ.");
         if (departmentId.HasValue && !await db.BoPhans.AnyAsync(department => department.Id == departmentId && department.DangHoatDong, cancellationToken))
             throw Failure("Bộ phận không tồn tại hoặc đã ngừng hoạt động.");
@@ -265,7 +264,11 @@ public sealed class UserAdministrationService(
             DiaChiIp = httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString()
         });
 
-    private static List<SelectListItem> RoleChoices() => AllowedRoles.Select(role => new SelectListItem(UserRoleLabels.Get(role), role)).ToList();
+    /// <summary>Mọi vai trò trong hệ thống, ba vai trò có sẵn trước; vai trò tạo ở trang Phân quyền cũng chọn được cho tài khoản.</summary>
+    private async Task<List<string>> RoleNamesAsync(CancellationToken cancellationToken)
+        => AppRoles.Ordered(await db.Roles.AsNoTracking().Where(r => r.Name != null).Select(r => r.Name!).ToListAsync(cancellationToken));
+
+    private static List<SelectListItem> RoleChoices(IEnumerable<string> names) => names.Select(role => new SelectListItem(AppRoles.DisplayName(role), role)).ToList();
     private static List<string> Validate(object model)
     {
         var results = new List<ValidationResult>();

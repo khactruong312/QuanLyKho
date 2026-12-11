@@ -7,7 +7,7 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+/// <summary>Phiếu nhập và phiếu xuất. Quyền đặt ở lớp con: Nhập kho cho phiếu nhập, Xuất kho cho phiếu xuất.</summary>
 public abstract class WarehouseDocumentsController(InventoryDocumentService service) : CatalogControllerBase
 {
     protected abstract WarehouseDocumentKind Kind { get; }
@@ -42,7 +42,7 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
         return Excel(receipt ? "Phieu nhap" : "Phieu xuat", receipt ? "phieu-nhap" : "phieu-xuat", headers, rows);
     }
     [HttpGet]
-    public async Task<IActionResult> Scan(string? code, CancellationToken ct) => Json(await Service.ScanAsync(code, ct));
+    public async Task<IActionResult> Scan(string? code, CancellationToken ct) => Json(await Service.ScanAsync(Kind, code, ct));
     /// <param name="productId">Sản phẩm điền sẵn vào dòng đầu (từ trang In &amp; Quét). Không dùng được thì bỏ qua.</param>
     /// <param name="locationId">Vị trí điền sẵn cho dòng đó; kho của phiếu lấy theo vị trí.</param>
     /// <param name="copyFrom">Phiếu cũ cần lập lại (thường là phiếu vừa hủy): chép kho, đối tác, ghi chú và dòng hàng.</param>
@@ -112,8 +112,8 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
         if (id <= 0 || !ModelState.IsValid) return BadRequest();
         return await Complete(id, await Service.CancelAsync(Kind, id, rowVersion, ct), "Đã hủy phiếu nháp.", ct);
     }
-    /// <summary>Quản trị viên hủy phiếu đã xác nhận vì lập sai: tồn trở về như trước khi xác nhận.</summary>
-    [HttpPost, Authorize(Policy = AppPolicies.CancelConfirmedDocuments)]
+    /// <summary>Hủy phiếu đã xác nhận vì lập sai: tồn trở về như trước khi xác nhận.</summary>
+    [HttpPost, Authorize(Policy = AppPermissions.CancelConfirmed)]
     public async Task<IActionResult> CancelConfirmed([FromRoute] int id, string? rowVersion, string? reason, CancellationToken ct)
     {
         if (id <= 0 || !ModelState.IsValid) return BadRequest();
@@ -128,14 +128,16 @@ public abstract class WarehouseDocumentsController(InventoryDocumentService serv
         return View(Folder + "Details.cshtml", await Service.DetailsAsync(Kind, id, ct));
     }
 }
+[Authorize(Policy = AppPermissions.Receipts)]
 public sealed class ReceiptsController(InventoryDocumentService service) : WarehouseDocumentsController(service)
 { protected override WarehouseDocumentKind Kind => WarehouseDocumentKind.Receipt; }
+[Authorize(Policy = AppPermissions.Issues)]
 public sealed class IssuesController(InventoryDocumentService service) : WarehouseDocumentsController(service)
 {
     protected override WarehouseDocumentKind Kind => WarehouseDocumentKind.Issue;
 
     /// <param name="id">Id của yêu cầu cấp phát.</param>
-    [HttpGet, Authorize(Policy = AppPolicies.IssueSupplies)]
+    [HttpGet, Authorize(Policy = AppPermissions.IssueSupplies)]
     public async Task<IActionResult> FromRequest(int id, CancellationToken ct)
     {
         var model = id <= 0 ? null : await Service.RequestEditorAsync(id, ct);
@@ -143,7 +145,7 @@ public sealed class IssuesController(InventoryDocumentService service) : Warehou
         return model is null ? NotFound() : View(Folder + "Edit.cshtml", model);
     }
 
-    [HttpPost, Authorize(Policy = AppPolicies.IssueSupplies)]
+    [HttpPost, Authorize(Policy = AppPermissions.IssueSupplies)]
     public async Task<IActionResult> FromRequest([FromRoute] int id, WarehouseDocumentEdit model, CancellationToken ct)
     {
         // "Id" của form trùng tên với id yêu cầu trên đường dẫn nên phải đặt lại: đây luôn là phiếu mới.

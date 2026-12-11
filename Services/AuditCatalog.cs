@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using QuanLyKhoKCN.Data;
 using QuanLyKhoKCN.Models.ViewModels;
+using QuanLyKhoKCN.Security;
 
 namespace QuanLyKhoKCN.Services;
 
@@ -9,6 +10,7 @@ namespace QuanLyKhoKCN.Services;
 public static class AuditCatalog
 {
     public const string Account = "TaiKhoan";
+    public const string Role = "VaiTro";
     public const string Log = "NhatKy";
     public const string Login = "DangNhap";
     public const string ExportLog = "XuatNhatKy";
@@ -20,7 +22,7 @@ public static class AuditCatalog
 
     public static readonly string[] Types =
     [
-        "PhieuNhap", "PhieuXuat", "PhieuChuyenKho", ReturnService.AuditType, "KiemKe", "YeuCauCapPhat", MonthCloseService.AuditType, "SanPham", "NhaCungCap", Account,
+        "PhieuNhap", "PhieuXuat", "PhieuChuyenKho", ReturnService.AuditType, "KiemKe", "YeuCauCapPhat", MonthCloseService.AuditType, "SanPham", "NhaCungCap", Account, Role,
         nameof(CatalogKind.Categories), nameof(CatalogKind.Units), nameof(CatalogKind.Warehouses),
         nameof(CatalogKind.Locations), nameof(CatalogKind.Departments), Import, Log, Maintenance
     ];
@@ -30,6 +32,7 @@ public static class AuditCatalog
         ["ThemMoi"] = "Thêm mới", ["CapNhat"] = "Cập nhật", ["TaoTaiKhoan"] = "Tạo tài khoản", ["CapNhatTaiKhoan"] = "Cập nhật tài khoản",
         ["DatLaiMatKhau"] = "Đặt lại mật khẩu", ["DoiMatKhau"] = "Đổi mật khẩu", [Login] = "Đăng nhập", ["DangXuat"] = "Đăng xuất",
         ["KhoiTaoAdmin"] = "Khởi tạo quản trị viên", [ExportLog] = "Xuất nhật ký",
+        ["TaoVaiTro"] = "Tạo vai trò", ["CapNhatQuyen"] = "Cập nhật quyền", ["XoaVaiTro"] = "Xóa vai trò",
         [ImportExcel] = "Nhập dữ liệu từ Excel", [OpeningStock] = "Tồn đầu kỳ từ Excel", [ClearTrialData] = "Xóa dữ liệu thử"
     };
 
@@ -51,6 +54,7 @@ public static class AuditCatalog
         "SanPham" => ("Sản phẩm", "product", "inventory_2", "primary"),
         "NhaCungCap" => ("Nhà cung cấp", "supplier", "local_shipping", "info"),
         Account => ("Tài khoản", "account", "manage_accounts", "secondary"),
+        Role => ("Vai trò", "account", "admin_panel_settings", "secondary"),
         Log => ("Nhật ký", "log", "history", "secondary"),
         Import => ("Nhập dữ liệu Excel", "import", "upload_file", "primary"),
         Maintenance => ("Hệ thống", "other", "settings", "secondary"),
@@ -62,22 +66,27 @@ public static class AuditCatalog
         _ => ("Hoạt động khác", "other", "history", "secondary")
     };
 
-    /// <summary>Trang chi tiết của đối tượng; null nếu loại này không có trang riêng.</summary>
-    public static (string Controller, string Action, string? Kind)? Link(string type) => type switch
+    /// <summary>Trang chi tiết của đối tượng và policy cần có để mở trang đó; null nếu loại này không có trang riêng.</summary>
+    public static (string Controller, string Action, string? Kind, string Policy)? Link(string type) => type switch
     {
-        "PhieuNhap" => ("Receipts", "Details", null),
-        "PhieuXuat" => ("Issues", "Details", null),
-        "PhieuChuyenKho" => ("Transfers", "Details", null),
-        ReturnService.AuditType => ("Returns", "Details", null),
-        MonthCloseService.AuditType => ("MonthCloses", "Details", null),
-        "KiemKe" => ("StockCounts", "Details", null),
-        "YeuCauCapPhat" => ("SupplyRequests", "Details", null),
-        "SanPham" => ("Products", "Details", null),
-        "NhaCungCap" => ("Suppliers", "Edit", null),
-        Account => ("Users", "Edit", null),
-        _ when Enum.TryParse<CatalogKind>(type, out var kind) && kind.ToString() == type => ("Catalogs", "Edit", type),
+        "PhieuNhap" => ("Receipts", "Details", null, AppPermissions.Receipts),
+        "PhieuXuat" => ("Issues", "Details", null, AppPermissions.Issues),
+        "PhieuChuyenKho" => ("Transfers", "Details", null, AppPermissions.Transfers),
+        ReturnService.AuditType => ("Returns", "Details", null, AppPermissions.Returns),
+        MonthCloseService.AuditType => ("MonthCloses", "Details", null, AppPermissions.CloseMonths),
+        "KiemKe" => ("StockCounts", "Details", null, AppPolicies.UseStockCounts),
+        "YeuCauCapPhat" => ("SupplyRequests", "Details", null, AppPolicies.UseSupplyRequests),
+        "SanPham" => ("Products", "Details", null, AppPermissions.ViewProducts),
+        "NhaCungCap" => ("Suppliers", "Edit", null, AppPermissions.ManageProducts),
+        Account => ("Users", "Edit", null, AppPolicies.ManageUsers),
+        Role => ("Permissions", "Edit", null, AppPolicies.ManageUsers),
+        _ when Enum.TryParse<CatalogKind>(type, out var kind) && kind.ToString() == type => ("Catalogs", "Edit", type, AppPermissions.ManageCatalogs),
         _ => null
     };
+
+    /// <summary>Như <see cref="Link"/>, nhưng null khi người xem không mở được trang đó.</summary>
+    public static (string Controller, string Action, string? Kind, string Policy)? LinkFor(string type, UserAccess? access)
+        => Link(type) is { } link && access?.Allows(link.Policy) == true ? link : null;
 
     /// <summary>Đổi khóa nội bộ trong nhật ký thành mã người dùng nhận biết được.</summary>
     public static async Task<Dictionary<string, string>> CodesAsync(ApplicationDbContext db, string type, string[] keys, CancellationToken cancellationToken)
@@ -85,6 +94,9 @@ public static class AuditCatalog
         if (type == Account)
             return await db.Users.AsNoTracking().Where(row => keys.Contains(row.Id))
                 .ToDictionaryAsync(row => row.Id, row => row.UserName ?? row.HoTen, cancellationToken);
+        if (type == Role)
+            return (await db.Roles.AsNoTracking().Where(row => keys.Contains(row.Id)).Select(row => new { row.Id, row.Name }).ToListAsync(cancellationToken))
+                .ToDictionary(row => row.Id, row => AppRoles.DisplayName(row.Name));
         if (type == MonthCloseService.AuditType)
         {
             // Khóa là tháng yyyy-MM; chỉ tháng còn bản chốt mới có liên kết (đã mở lại thì không).

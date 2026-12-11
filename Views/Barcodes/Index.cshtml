@@ -1,9 +1,15 @@
 @model BarcodeLookupPage
+@inject UserAccessService AccessService
 @{
     ViewData["Title"] = "Quét mã";
     var vi = CultureInfo.GetCultureInfo("vi-VN");
     string Number(decimal value) => value.ToString("#,##0.###", vi);
     var product = Model.Product;
+    // Trang này cần quyền xem tồn kho; nút sang trang khác chỉ hiện khi người xem có quyền mở trang đó.
+    var access = await AccessService.CurrentAsync();
+    var canProducts = access?.Has(AppPermissions.ViewProducts) == true;
+    var canReceive = access?.Has(AppPermissions.Receipts) == true;
+    var canIssue = access?.Has(AppPermissions.Issues) == true;
 }
 @section Styles { <link rel="stylesheet" href="~/css/supply-requests.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/barcodes.css" asp-append-version="true" /> }
 <div class="supply-page barcode-page">
@@ -34,7 +40,7 @@ else if (product is null)
             <div class="table-responsive p-3"><table class="table app-table mb-0"><thead><tr><th>Mã sản phẩm</th><th>Tên sản phẩm</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead><tbody>
             @foreach (var match in Model.Matches)
             {
-                <tr><td><span class="supply-code">@match.Code</span></td><td>@match.Name</td><td><span class="status-badge @(match.Usable ? "status-active" : "status-inactive")">@(match.Usable ? "Đang sử dụng" : "Ngừng sử dụng")</span></td><td class="text-end"><a class="btn btn-light btn-sm" asp-controller="Products" asp-action="Details" asp-route-id="@match.Id">Xem sản phẩm</a></td></tr>
+                <tr><td><span class="supply-code">@match.Code</span></td><td>@match.Name</td><td><span class="status-badge @(match.Usable ? "status-active" : "status-inactive")">@(match.Usable ? "Đang sử dụng" : "Ngừng sử dụng")</span></td><td class="text-end">@if (canProducts) { <a class="btn btn-light btn-sm" asp-controller="Products" asp-action="Details" asp-route-id="@match.Id">Xem sản phẩm</a> }</td></tr>
             }
             </tbody></table></div>
         }
@@ -62,10 +68,13 @@ else
             <div><dt>Vị trí mặc định</dt><dd>@(product.DefaultLocation ?? "Chưa chọn")</dd></div>
         </dl>
         <div class="barcode-actions">
-            @if (Model.Usable) { <a class="btn btn-primary" asp-controller="Receipts" asp-action="Create" asp-route-productId="@product.Id"><span class="material-symbols-outlined" aria-hidden="true">input</span> Lập phiếu nhập</a> }
+            @if (Model.Usable && canReceive) { <a class="btn btn-primary" asp-controller="Receipts" asp-action="Create" asp-route-productId="@product.Id"><span class="material-symbols-outlined" aria-hidden="true">input</span> Lập phiếu nhập</a> }
             <a class="btn btn-outline-primary" asp-controller="StockCards" asp-action="Index" asp-route-productId="@product.Id"><span class="material-symbols-outlined" aria-hidden="true">history</span> Thẻ kho</a>
-            <a class="btn btn-outline-primary" asp-controller="Products" asp-action="Labels" asp-route-ids="@product.Id" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true">print</span> In tem</a>
-            <a class="btn btn-light" asp-controller="Products" asp-action="Details" asp-route-id="@product.Id">Chi tiết sản phẩm</a>
+            @if (canProducts)
+            {
+                <a class="btn btn-outline-primary" asp-controller="Products" asp-action="Labels" asp-route-ids="@product.Id" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true">print</span> In tem</a>
+                <a class="btn btn-light" asp-controller="Products" asp-action="Details" asp-route-id="@product.Id">Chi tiết sản phẩm</a>
+            }
         </div>
         <div class="supply-list-heading"><h3 class="barcode-section-title">Tồn theo vị trí</h3><span class="supply-count">@Model.Positions.Count vị trí</span></div>
         @if (Model.Positions.Count == 0)
@@ -82,7 +91,7 @@ else
                     <td data-label="Vị trí">@position.Location</td>
                     <td class="text-end" data-label="Số lượng"><strong>@Number(position.Quantity)</strong></td>
                     <td class="text-end">
-                        @if (Model.Usable && position.LocationActive) { <a class="btn btn-outline-primary btn-sm" asp-controller="Issues" asp-action="Create" asp-route-productId="@product.Id" asp-route-locationId="@position.LocationId">Xuất từ vị trí này</a> }
+                        @if (Model.Usable && position.LocationActive && canIssue) { <a class="btn btn-outline-primary btn-sm" asp-controller="Issues" asp-action="Create" asp-route-productId="@product.Id" asp-route-locationId="@position.LocationId">Xuất từ vị trí này</a> }
                         else if (!position.LocationActive) { <span class="table-subtext">Vị trí hoặc kho đã ngừng sử dụng</span> }
                     </td>
                 </tr>

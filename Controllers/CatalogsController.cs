@@ -6,7 +6,7 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPolicies.ViewCatalogs)]
 public sealed class CatalogsController(MasterCatalogService service) : CatalogControllerBase
 {
     [HttpGet]
@@ -17,21 +17,21 @@ public sealed class CatalogsController(MasterCatalogService service) : CatalogCo
         return View(await service.ListAsync(kind, search, active, warehouseId, page, ct));
     }
 
-    [Authorize(Policy = AppPolicies.ManageCatalogs), HttpGet]
+    [Authorize(Policy = AppPermissions.ManageCatalogs), HttpGet]
     public async Task<IActionResult> Create(CatalogKind kind = CatalogKind.Categories, CancellationToken ct = default)
     {
         if (!ModelState.IsValid || !Enum.IsDefined(kind)) return BadRequest();
         return View("Edit", await service.EditorAsync(kind, 0, ct));
     }
 
-    [Authorize(Policy = AppPolicies.ManageCatalogs), HttpPost]
+    [Authorize(Policy = AppPermissions.ManageCatalogs), HttpPost]
     public async Task<IActionResult> Create([FromQuery] CatalogKind kind, CatalogEditViewModel model, CancellationToken ct)
     {
         if (!Enum.IsDefined(kind) || model.Kind != kind || model.Id != 0) return BadRequest();
         return await Save(kind, model, ct);
     }
 
-    [Authorize(Policy = AppPolicies.ManageCatalogs), HttpGet]
+    [Authorize(Policy = AppPermissions.ManageCatalogs), HttpGet]
     public async Task<IActionResult> Edit(int id, CatalogKind kind = CatalogKind.Categories, CancellationToken ct = default)
     {
         if (!ModelState.IsValid || !Enum.IsDefined(kind) || id <= 0) return NotFound();
@@ -39,7 +39,7 @@ public sealed class CatalogsController(MasterCatalogService service) : CatalogCo
         return model is null ? NotFound() : View(model);
     }
 
-    [Authorize(Policy = AppPolicies.ManageCatalogs), HttpPost]
+    [Authorize(Policy = AppPermissions.ManageCatalogs), HttpPost]
     public async Task<IActionResult> Edit([FromRoute] int id, [FromQuery] CatalogKind kind, CatalogEditViewModel model, CancellationToken ct)
     {
         if (!Enum.IsDefined(kind) || model.Kind != kind || id <= 0 || id != model.Id) return BadRequest();

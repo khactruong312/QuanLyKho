@@ -1,0 +1,35 @@
+/* Trang Phân quyền: bảng quyền theo vai trò (cột tên quyền ghim bên trái khi cuộn ngang) và form tích quyền. */
+.permission-matrix { min-width: 720px; }
+.permission-matrix th, .permission-matrix td { vertical-align: top; }
+.permission-matrix thead th { background: var(--surface-container-low); }
+.permission-matrix .permission-name-col { position: sticky; left: 0; z-index: 1; min-width: 240px; max-width: 360px; background: var(--surface-container-lowest); font-weight: 600; text-align: left; }
+.permission-matrix thead .permission-name-col { z-index: 2; background: var(--surface-container-low); }
+.permission-matrix .permission-name-col .table-subtext { font-weight: 400; }
+.permission-role-col { min-width: 128px; text-align: center; }
+.permission-role-col .btn { margin-top: 6px; }
+.permission-role-name { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.permission-locked { font-style: italic; }
+.permission-group-row th { padding-block: 8px; color: var(--primary); background: var(--surface-container); font-size: 13px; font-weight: 700; }
+.permission-cell { text-align: center; }
+.permission-yes { color: #166534; font-size: 22px; }
+.permission-no { color: var(--on-surface-variant); }
+.permission-rules { margin-top: 16px; }
+.permission-errors { margin: 16px 16px 0; }
+.permission-errors.validation-summary-valid { display: none; }
+
+.permission-fixed-name { margin-bottom: 20px; }
+.permission-group { margin: 0 0 20px; padding: 12px 16px 4px; border: 1px solid var(--surface-container-high); border-radius: 12px; }
+.permission-group-title { float: none; width: auto; margin: 0 0 4px; padding: 0; font-size: 15px; font-weight: 700; }
+.permission-option { margin: 0; padding-block: 10px; border-top: 1px solid var(--surface-container); }
+.permission-group-title + .permission-option { border-top: 0; }
+.permission-option .form-check-input { margin-top: 4px; }
+.permission-option .form-check-label { display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
+.permission-help { color: var(--on-surface-variant); font-size: 13px; }
+.permission-rule { display: block; margin-top: 2px; color: #6e3900; font-size: 12px; }
+.permission-readonly { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; padding: 0; list-style: none; }
+.permission-readonly li { display: flex; align-items: center; gap: 8px; }
+.permission-readonly .material-symbols-outlined { color: #166534; font-size: 20px; }
+.permission-readonly .permission-off { color: var(--on-surface-variant); }
+.permission-readonly .permission-off .material-symbols-outlined { color: var(--on-surface-variant); }
+.permission-delete { margin-top: 16px; }
+.permission-delete h2 { font-size: 16px; }

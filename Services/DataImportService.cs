@@ -28,7 +28,7 @@ public sealed class DataImportService(ApplicationDbContext db, CatalogOperations
     public const string ProductSheet = "SanPham";
     public const string OpeningSheet = "TonDauKy";
     public const string OpeningSupplierCode = "TONDAUKY";
-    private const string Policy = AppPolicies.ManageCatalogs;
+    private const string Policy = AppPermissions.ImportData;
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) };
 

@@ -78,25 +78,14 @@ public static class IdentityServiceCollectionExtensions
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         });
+        services.AddScoped<UserAccessService>();
+        services.AddScoped<IAuthorizationHandler, PolicyRequirementHandler>();
         services.AddAuthorization(options =>
         {
-            var applicationPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireRole(AppRoles.All).Build();
-            options.FallbackPolicy = applicationPolicy;
-            options.AddPolicy(AppPolicies.AccessApplication, applicationPolicy);
-            options.AddPolicy(AppPolicies.ManageUsers, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
-            options.AddPolicy(AppPolicies.ManageWarehouse, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin, AppRoles.ThuKho));
-            options.AddPolicy(AppPolicies.RequestSupplies, applicationPolicy);
-            // Tách người duyệt và người xuất hàng: Admin duyệt, Thủ kho xuất.
-            options.AddPolicy(AppPolicies.ApproveSupplies, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
-            options.AddPolicy(AppPolicies.IssueSupplies, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.ThuKho));
-            // Kiểm kê cũng tách người đếm và người duyệt.
-            options.AddPolicy(AppPolicies.CountStock, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.ThuKho));
-            options.AddPolicy(AppPolicies.ApproveCounts, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
-            options.AddPolicy(AppPolicies.ViewAudit, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
-            options.AddPolicy(AppPolicies.ViewProducts, applicationPolicy);
-            options.AddPolicy(AppPolicies.ManageCatalogs, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
-            options.AddPolicy(AppPolicies.CancelConfirmedDocuments, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
-            options.AddPolicy(AppPolicies.CloseMonths, policy => policy.RequireAuthenticatedUser().RequireRole(AppRoles.Admin));
+            // Mỗi policy xét vai trò và quyền đọc từ database (UserAccessService), không tin role claim trong cookie.
+            foreach (var name in AppPolicies.Names)
+                options.AddPolicy(name, policy => policy.RequireAuthenticatedUser().AddRequirements(new PolicyRequirement(name)));
+            options.FallbackPolicy = options.GetPolicy(AppPolicies.AccessApplication);
         });
         services.AddRateLimiter(options =>
         {
@@ -120,6 +109,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<AccountSecurityService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IUserAdministrationService, UserAdministrationService>();
+        services.AddScoped<RolePermissionService>();
         services.AddScoped<CatalogOperations>();
         services.AddScoped<MasterCatalogService>();
         services.AddScoped<ProductCatalogService>();

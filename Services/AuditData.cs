@@ -18,7 +18,7 @@ public sealed class AuditData
     private static readonly Dictionary<string, string> Labels = new(StringComparer.Ordinal)
     {
         ["Id"] = "ID", ["Code"] = "Mã", ["Name"] = "Tên", ["Extra"] = "Thông tin thêm", ["Active"] = "Đang sử dụng", ["DangHoatDong"] = "Đang hoạt động",
-        ["UserName"] = "Tên đăng nhập", ["HoTen"] = "Họ tên", ["Email"] = "Email", ["Role"] = "Vai trò", ["PasswordReset"] = "Đã đặt lại mật khẩu", ["SessionsRevoked"] = "Đã thu hồi phiên đăng nhập",
+        ["UserName"] = "Tên đăng nhập", ["HoTen"] = "Họ tên", ["Email"] = "Email", ["Role"] = "Vai trò", ["TenVaiTro"] = "Tên vai trò", ["Quyen"] = "Quyền", ["PasswordReset"] = "Đã đặt lại mật khẩu", ["SessionsRevoked"] = "Đã thu hồi phiên đăng nhập",
         ["BoPhanId"] = "Bộ phận", ["KhoId"] = "Kho", ["WarehouseId"] = "Kho", ["PartnerId"] = "Nhà cung cấp / Bộ phận", ["KhoMacDinhId"] = "Kho mặc định", ["ViTriMacDinhId"] = "Vị trí mặc định",
         ["DanhMucId"] = "Danh mục", ["DonViTinhId"] = "Đơn vị tính", ["NhaCungCapId"] = "Nhà cung cấp",
         ["Status"] = "Trạng thái", ["TrangThai"] = "Trạng thái", ["Lines"] = "Số dòng", ["Total"] = "Tổng tiền (₫)", ["Different"] = "Dòng chênh lệch [ID dòng, số đếm]",
@@ -116,7 +116,12 @@ public sealed class AuditData
     }
 
     private static string Text(string field, string value)
-        => string.IsNullOrEmpty(value) ? "—" : field == "Role" && AppRoles.All.Contains(value) ? AppRoles.DisplayName(value) : value;
+        => string.IsNullOrEmpty(value) ? "—" : field switch
+        {
+            "Role" => AppRoles.DisplayName(value),
+            "Quyen" => AppPermissions.Label(value),
+            _ => value
+        };
 
     private string? StatusLabel(int status) => type switch
     {

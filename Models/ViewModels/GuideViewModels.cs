@@ -50,7 +50,7 @@ public sealed record GuidePage(string Audience, IReadOnlyList<string> Audiences)
     private static readonly GuideSection AdminSetup = new("chuan-bi", "Chuẩn bị trước khi dùng",
         "Làm một lần khi bắt đầu, sau đó chỉ cập nhật khi có thay đổi.",
         [new("thu-tu", "Thứ tự nhập dữ liệu ban đầu"), new("nhap-excel", "Nhập sản phẩm và tồn đầu kỳ từ Excel"),
-         new("nguoi-dung", "Tạo và quản lý tài khoản")]);
+         new("nguoi-dung", "Tạo và quản lý tài khoản"), new("phan-quyen", "Phân quyền cho vai trò")]);
 
     private static readonly GuideSection AdminDaily = new("duyet", "Duyệt và giám sát",
         "Những việc chỉ quản trị viên làm được.",

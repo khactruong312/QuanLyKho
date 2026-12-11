@@ -12,8 +12,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
     public async Task<ProductListViewModel> ListAsync(string? search, int? categoryId, int? supplierId, bool? active, bool lowOnly, int page, CancellationToken ct,
         int? warehouseId = null, ProductStockFilter? stock = null, int pageSize = 20)
     {
-        var actor = await operations.DemandAsync(AppPolicies.ViewProducts, ct);
-        var canManage = await CanManageAsync(actor, ct);
+        var canManage = (await operations.DemandActorAsync(AppPermissions.ViewProducts, ct)).Has(AppPermissions.ManageProducts);
         search = CleanSearch(search);
         stock ??= lowOnly ? ProductStockFilter.Low : null;
         if (!ProductListViewModel.PageSizes.Contains(pageSize)) pageSize = 20;
@@ -52,7 +51,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
     public async Task<(IReadOnlyList<ProductRow> Products, bool IncludePrice)> ExportAsync(string? search, int? categoryId, int? supplierId,
         bool? active, bool lowOnly, int? warehouseId, ProductStockFilter? stock, CancellationToken ct)
     {
-        var canManage = await CanManageAsync(await operations.DemandAsync(AppPolicies.ViewProducts, ct), ct);
+        var canManage = (await operations.DemandActorAsync(AppPermissions.ViewProducts, ct)).Has(AppPermissions.ManageProducts);
         search = CleanSearch(search);
         var query = Filter(Rows(canManage, warehouseId), search, categoryId, supplierId, active, warehouseId, stock ?? (lowOnly ? ProductStockFilter.Low : null));
         return (await Sort(query, search).ToListAsync(ct), canManage);
@@ -61,7 +60,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
     // Tem dán công khai trên hàng nên không truy vấn giá, kể cả khi người in là quản lý.
     public async Task<IReadOnlyList<ProductRow>> LabelsAsync(int[] ids, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ViewProducts, ct);
+        await operations.DemandAsync(AppPermissions.ViewProducts, ct);
         return await Rows(false).Where(row => ids.Contains(row.Id)).OrderBy(row => row.Code).ToListAsync(ct);
     }
 
@@ -69,14 +68,14 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
     public async Task<PageResult<ProductRow>> LabelPageAsync(string? search, int? categoryId, int? warehouseId, bool includeInactive,
         int page, int pageSize, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ViewProducts, ct);
+        await operations.DemandAsync(AppPermissions.ViewProducts, ct);
         search = CleanSearch(search);
         var query = Filter(Rows(false, warehouseId), search, categoryId, null, includeInactive ? null : true, warehouseId, null);
         return await CatalogOperations.PageAsync(Sort(query, search), page, ct, pageSize);
     }
 
     public Task<CatalogResult> SetActiveAsync(int id, bool active, string? rowVersion, CancellationToken ct)
-        => operations.WriteAsync(AppPolicies.ManageWarehouse, async actor =>
+        => operations.WriteAsync(AppPermissions.ManageProducts, async actor =>
         {
             var row = await db.SanPhams.SingleOrDefaultAsync(row => row.Id == id, ct)
                 ?? throw new CatalogInputException("Không tìm thấy sản phẩm.", notFound: true);
@@ -130,8 +129,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
 
     public async Task<ProductDetailsViewModel?> DetailsAsync(int id, CancellationToken ct)
     {
-        var actor = await operations.DemandAsync(AppPolicies.ViewProducts, ct);
-        var canManage = await CanManageAsync(actor, ct);
+        var canManage = (await operations.DemandActorAsync(AppPermissions.ViewProducts, ct)).Has(AppPermissions.ManageProducts);
         var row = await Rows(canManage).SingleOrDefaultAsync(row => row.Id == id, ct);
         if (row is null) return null;
         return new()
@@ -146,7 +144,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
 
     public async Task<ProductEditViewModel?> EditorAsync(int id, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ManageProducts, ct);
         var row = id == 0 ? null : await db.SanPhams.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
         if (id > 0 && row is null) return null;
         var model = row is null ? new ProductEditViewModel() : new ProductEditViewModel
@@ -165,7 +163,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
 
     public async Task PopulateAsync(ProductEditViewModel model, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ManageProducts, ct);
         // Chỉ giữ thêm các liên kết thực tế hiện có, không cho đầu vào giả mở lựa chọn đã ngừng dùng.
         var current = model.Id == 0 ? null : await db.SanPhams.AsNoTracking().SingleOrDefaultAsync(row => row.Id == model.Id, ct);
         var category = current?.DanhMucId; var unit = current?.DonViTinhId; var supplier = current?.NhaCungCapId;
@@ -186,14 +184,14 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
 
     public async Task<CatalogResult> SaveAsync(ProductEditViewModel model, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ManageProducts, ct);
         var (newImage, imageError) = await images.SaveAsync(model.ImageUpload, ct);
         if (imageError is not null) return new(false, 0, [imageError]);
         string? oldImage = null;
         CatalogResult result;
         try
         {
-            result = await operations.WriteAsync(AppPolicies.ManageWarehouse, async actor =>
+            result = await operations.WriteAsync(AppPermissions.ManageProducts, async actor =>
         {
             model.Code = (model.Code ?? "").Trim(); model.Name = (model.Name ?? "").Trim();
             model.Manufacturer = CatalogOperations.Clean(model.Manufacturer);
@@ -259,7 +257,7 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
 
     public async Task<(string? FileName, Guid ScanCode)> MediaAsync(int id, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ViewProducts, ct);
+        await operations.DemandAsync(AppPermissions.ViewProducts, ct);
         var row = await db.SanPhams.AsNoTracking().Where(row => row.Id == id)
             .Select(row => new { row.TenTepAnh, row.MaQuet }).SingleOrDefaultAsync(ct);
         return row is null ? (null, Guid.Empty) : (row.TenTepAnh, row.MaQuet);
@@ -280,10 +278,6 @@ public sealed class ProductCatalogService(ApplicationDbContext db, CatalogOperat
            || await db.ChiTietPhieuChuyens.AnyAsync(row => row.SanPhamId == id && row.PhieuChuyenKho.TrangThai == TrangThaiChungTu.Nhap, ct)
            || await db.ChiTietYeuCaus.AnyAsync(row => row.SanPhamId == id && (row.YeuCauCapPhat.TrangThai == TrangThaiYeuCau.ChoDuyet || row.YeuCauCapPhat.TrangThai == TrangThaiYeuCau.DaDuyet || row.YeuCauCapPhat.TrangThai == TrangThaiYeuCau.DangCapPhat), ct)
            || await db.ChiTietKiemKes.AnyAsync(row => row.SanPhamId == id && row.KiemKe.TrangThai != TrangThaiKiemKe.DaDuyet && row.KiemKe.TrangThai != TrangThaiKiemKe.DaHuy, ct);
-
-    private Task<bool> CanManageAsync(string actor, CancellationToken ct)
-        => (from membership in db.UserRoles join role in db.Roles on membership.RoleId equals role.Id
-            where membership.UserId == actor && (role.Name == AppRoles.Admin || role.Name == AppRoles.ThuKho) select membership.UserId).AnyAsync(ct);
 
     private static object Snapshot(SanPham row) => new
     {

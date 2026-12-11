@@ -6,7 +6,7 @@ using QuanLyKhoKCN.Services;
 namespace QuanLyKhoKCN.Controllers;
 
 /// <summary>Nhập sản phẩm và tồn đầu kỳ từ Excel: tải mẫu → tải lên để kiểm tra → xác nhận nhập. Chỉ Admin.</summary>
-[Authorize(Policy = AppPolicies.ManageCatalogs)]
+[Authorize(Policy = AppPermissions.ImportData)]
 public sealed class DataImportsController(DataImportService service) : CatalogControllerBase
 {
     private const long RequestLimit = DataImportService.MaxFileBytes + 1024 * 1024;

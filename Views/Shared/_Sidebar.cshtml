@@ -1,23 +1,24 @@
 @using System.Security.Claims
+@inject UserAccessService AccessService
 @{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var signedIn = User.Identity?.IsAuthenticated == true;
-    var admin = User.IsInRole("Admin");
-    var manager = admin || User.IsInRole("ThuKho");
+    // Vai trò và quyền đọc từ database (không theo cookie), nên đổi quyền trên trang Phân quyền thì lần bấm sau menu đã đổi theo.
+    var access = signedIn ? await AccessService.TryCurrentAsync() : null;
     var collapsed = Context.Request.Cookies["qlk_sidebar"] == "collapsed";
     var fullName = User.FindFirstValue("full_name") ?? User.Identity?.Name ?? "Người dùng";
-    var roleLabel = admin ? "Quản trị viên" : manager ? "Thủ kho" : "Nhân viên";
+    var roleLabel = AppRoles.DisplayName(access?.Role);
     // Người Việt gọi theo tên (chữ cuối), nên vòng tròn lấy chữ cái đầu của tên.
     var givenName = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "?";
     var initial = System.Globalization.StringInfo.GetNextTextElement(givenName).ToUpperInvariant();
-    bool Visible(MenuItem item) => AppMenu.CanSee(item.Audience, signedIn, manager, admin);
+    bool Visible(MenuItem item) => AppMenu.CanSee(item, access);
     var sections = AppMenu.Sections.Select(section => (section.Title, Items: section.Items.Where(Visible).ToList())).Where(section => section.Items.Count > 0).ToList();
     // Tổng quan chỉ là trang chủ; các mục khác sáng cho mọi trang con (thêm, sửa, chi tiết...). Mục đang xem có aria-current="page".
     bool IsCurrent(string name) => controller == name && (name != "Home" || action == "Index");
     var sectionIndex = 0;
-    // Nhân viên chỉ có vài mục: không cần ô tìm chức năng.
-    var searchable = manager;
+    // Ít mục (như Nhân viên: 3 mục) thì không cần ô tìm chức năng.
+    var searchable = sections.Sum(section => section.Items.Sum(item => 1 + item.Children.Count(Visible))) > 6;
 }
 <aside class="offcanvas-lg offcanvas-start enterprise-sidebar fixed left-0 top-0 h-full w-64 bg-surface-container-low flex flex-col justify-between select-none" tabindex="-1" id="appSidebar" aria-labelledby="sidebar-brand-title">
     <div class="sidebar-brand-wrapper flex items-center gap-space-sm bg-primary-container text-on-primary">

@@ -412,6 +412,23 @@
             <li>Quên mật khẩu: bấm <b>Đặt lại mật khẩu</b> ở dòng của người đó.</li>
             <li>Người nghỉ việc: bấm <b>Chỉnh sửa</b>, bỏ tích <b>Tài khoản đang hoạt động</b>, bấm <b>Lưu thay đổi</b>. Không xóa tài khoản để giữ lịch sử.</li>
             <li>Nên có ít nhất hai quản trị viên, để khi một người vắng mặt hoặc quên mật khẩu vẫn có người duyệt.</li>
+            <li>Cần vai trò khác ba vai trò trên (ví dụ Kế toán chỉ xem báo cáo): tạo ở trang <b>Phân quyền</b> (mục dưới), rồi chọn vai trò đó cho tài khoản.</li>
+        </ul>
+        break;
+
+    case "phan-quyen":
+        await Where("Permissions");
+        <ol class="guide-steps">
+            <li>Bấm <b>+ Thêm vai trò</b>, đặt <b>Tên vai trò</b> (ví dụ Kế toán, Giám đốc).</li>
+            <li>Tích các quyền vai trò này được dùng, bấm <b>Lưu vai trò</b>. Muốn đổi quyền của vai trò đã có: bấm <b>Sửa quyền</b> ở cột của vai trò đó.</li>
+            <li>Vào <b>Quản lý người dùng</b>, sửa tài khoản và chọn vai trò mới ở ô <b>Vai trò</b>. Mỗi tài khoản có đúng một vai trò.</li>
+        </ol>
+        <ul class="guide-list">
+            <li>Quyền mới có hiệu lực ngay ở lần bấm tiếp theo của người dùng, không cần đăng xuất.</li>
+            <li>Một số quyền cần đi kèm quyền khác (ví dụ <b>Xuất hàng theo yêu cầu</b> cần <b>Xuất kho</b>); web báo nếu thiếu.</li>
+            <li>Không giao cùng lúc <b>Duyệt yêu cầu</b> với <b>Xuất hàng theo yêu cầu</b>, hay <b>Kiểm kê (đếm hàng)</b> với <b>Duyệt kiểm kê</b>: người làm và người duyệt phải là hai người.</li>
+            <li>Vai trò Quản trị viên không sửa được quyền. Vai trò tự tạo chỉ xóa được khi không còn tài khoản nào dùng.</li>
+            <li>Mỗi lần tạo, sửa, xóa vai trò đều được ghi vào <b>Nhật ký hoạt động</b>.</li>
         </ul>
         break;
 

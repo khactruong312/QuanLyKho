@@ -14,7 +14,7 @@ public sealed class AuditLogService(ApplicationDbContext db, CatalogOperations o
 
     public async Task<AuditLogPage> PageAsync(AuditLogFilter filter, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ViewAudit, ct);
+        await operations.DemandAsync(AppPermissions.ViewAudit, ct);
         var today = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime);
         var dayStart = CatalogOperations.VietnamStart(today);
         var weekStart = dayStart.AddDays(-6);
@@ -47,7 +47,7 @@ public sealed class AuditLogService(ApplicationDbContext db, CatalogOperations o
 
     public async Task<AuditLogExport> ExportAsync(AuditLogFilter filter, CancellationToken ct)
     {
-        var actor = await operations.DemandAsync(AppPolicies.ViewAudit, ct);
+        var actor = await operations.DemandAsync(AppPermissions.ViewAudit, ct);
         var rows = await Rows(Filter(filter)).OrderByDescending(row => row.At).ThenByDescending(row => row.Id).Take(MaxExportRows + 1).ToListAsync(ct);
         if (rows.Count > MaxExportRows) return new([], true);
         await FillCodesAsync(rows, ct);

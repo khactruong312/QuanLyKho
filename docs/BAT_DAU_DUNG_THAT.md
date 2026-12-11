@@ -7,7 +7,7 @@ Ngày cập nhật: **07/12/2026** (Asia/Saigon). Chỉ dùng khi đã thử xon
 | | |
 |---|---|
 | **Xóa** | Sản phẩm (cả ảnh), tồn kho, phiếu nhập, phiếu xuất, phiếu kiểm kê, yêu cầu cấp phát, lịch sử kho (thẻ kho), nhật ký hoạt động, kho, vị trí kho, nhà cung cấp, danh mục, đơn vị tính, bộ phận. |
-| **Giữ** | Tài khoản đăng nhập: tên đăng nhập, mật khẩu, vai trò, trạng thái hoạt động. Tài khoản chỉ bị **bỏ gán bộ phận**, vì bộ phận cũng bị xóa. |
+| **Giữ** | Tài khoản đăng nhập: tên đăng nhập, mật khẩu, vai trò, trạng thái hoạt động. Vai trò tự tạo và quyền của mọi vai trò (trang Phân quyền). Tài khoản chỉ bị **bỏ gán bộ phận**, vì bộ phận cũng bị xóa. |
 | **Không đổi** | Cấu trúc database, tài khoản SQL của web, chứng chỉ HTTPS, lịch sao lưu, khóa đăng nhập (người đang đăng nhập không bị đăng xuất). |
 | **Ghi lại** | Nhật ký mới có đúng 1 dòng **Xóa dữ liệu thử** (loại **Hệ thống**), ghi số dòng đã xóa và thư mục sao lưu. |
 

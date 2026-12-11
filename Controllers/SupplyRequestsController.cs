@@ -7,7 +7,7 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-[Authorize(Policy = AppPolicies.RequestSupplies)]
+[Authorize(Policy = AppPolicies.UseSupplyRequests)]
 public sealed class SupplyRequestsController(SupplyRequestService service) : CatalogControllerBase
 {
     [HttpGet]
@@ -34,7 +34,7 @@ public sealed class SupplyRequestsController(SupplyRequestService service) : Cat
         return Excel("Yeu cau cap phat", "yeu-cau-cap-phat", headers, rows);
     }
 
-    [HttpGet]
+    [HttpGet, Authorize(Policy = AppPermissions.RequestSupplies)]
     public async Task<IActionResult> Create(CancellationToken ct)
     {
         var model = new SupplyRequestCreate { Lines = [new() { Quantity = 1 }] };
@@ -42,7 +42,7 @@ public sealed class SupplyRequestsController(SupplyRequestService service) : Cat
         return View(model);
     }
 
-    [HttpPost]
+    [HttpPost, Authorize(Policy = AppPermissions.RequestSupplies)]
     public async Task<IActionResult> Create(SupplyRequestCreate model, CancellationToken ct)
     {
         if (ModelState.IsValid)
@@ -74,7 +74,7 @@ public sealed class SupplyRequestsController(SupplyRequestService service) : Cat
         return model is null ? NotFound() : View(model);
     }
 
-    [HttpPost, Authorize(Policy = AppPolicies.ApproveSupplies)]
+    [HttpPost, Authorize(Policy = AppPermissions.ApproveSupplies)]
     public async Task<IActionResult> Approve([FromRoute] int id, SupplyApproval model, CancellationToken ct)
     {
         if (id <= 0) return BadRequest();
@@ -82,21 +82,21 @@ public sealed class SupplyRequestsController(SupplyRequestService service) : Cat
         return await Complete(id, await service.ApproveAsync(id, model, ct), "Đã duyệt yêu cầu. Thủ kho có thể lập phiếu xuất.", ct);
     }
 
-    [HttpPost, Authorize(Policy = AppPolicies.ApproveSupplies)]
+    [HttpPost, Authorize(Policy = AppPermissions.ApproveSupplies)]
     public async Task<IActionResult> Reject([FromRoute] int id, string? rowVersion, string? reason, CancellationToken ct)
     {
         if (id <= 0 || !ModelState.IsValid) return BadRequest();
         return await Complete(id, await service.RejectAsync(id, rowVersion, reason, ct), "Đã từ chối yêu cầu.", ct);
     }
 
-    [HttpPost, Authorize(Policy = AppPolicies.ApproveSupplies)]
+    [HttpPost, Authorize(Policy = AppPermissions.ApproveSupplies)]
     public async Task<IActionResult> Close([FromRoute] int id, string? rowVersion, string? reason, CancellationToken ct)
     {
         if (id <= 0 || !ModelState.IsValid) return BadRequest();
         return await Complete(id, await service.CloseAsync(id, rowVersion, reason, ct), "Đã đóng yêu cầu. Phần chưa xuất sẽ không được cấp nữa.", ct);
     }
 
-    [HttpPost]
+    [HttpPost, Authorize(Policy = AppPermissions.RequestSupplies)]
     public async Task<IActionResult> Cancel([FromRoute] int id, string? rowVersion, CancellationToken ct)
     {
         if (id <= 0 || !ModelState.IsValid) return BadRequest();

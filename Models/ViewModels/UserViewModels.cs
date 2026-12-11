@@ -117,11 +117,6 @@ public sealed class UserResetPasswordViewModel
 
 public static class UserRoleLabels
 {
-    public static string Get(string role) => role switch
-    {
-        "Admin" => "Quản trị viên",
-        "ThuKho" => "Thủ kho",
-        "NhanVien" => "Nhân viên",
-        _ => "Chưa phân quyền"
-    };
+    /// <summary>Tên hiển thị của vai trò; vai trò tạo trên trang Phân quyền hiện đúng tên đã đặt.</summary>
+    public static string Get(string? role) => QuanLyKhoKCN.Security.AppRoles.DisplayName(role);
 }

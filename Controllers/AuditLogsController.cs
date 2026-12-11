@@ -7,7 +7,7 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-[Authorize(Policy = AppPolicies.ViewAudit)]
+[Authorize(Policy = AppPermissions.ViewAudit)]
 public sealed class AuditLogsController(AuditLogService service) : CatalogControllerBase
 {
     [HttpGet]

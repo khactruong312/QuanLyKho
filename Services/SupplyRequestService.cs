@@ -15,7 +15,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
 
     public async Task<SupplyRequestList> ListAsync(SupplyRequestFilter filter, CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+        var actor = await operations.DemandActorAsync(AppPolicies.UseSupplyRequests, ct);
         var showAll = SeesAll(actor);
         var visible = Visible(actor);
         var counts = await visible.GroupBy(row => row.Status).Select(group => new { group.Key, Count = group.Count() })
@@ -36,7 +36,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
     /// <summary>Mọi dòng vật tư của các yêu cầu khớp bộ lọc và người dùng được xem (yêu cầu mới nhất trước); null nếu quá nhiều dòng.</summary>
     public async Task<IReadOnlyList<SupplyExportLine>?> ExportAsync(SupplyRequestFilter filter, CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+        var actor = await operations.DemandActorAsync(AppPolicies.UseSupplyRequests, ct);
         var requests = Filter(Visible(actor), filter, SeesAll(actor));
         var lines = from line in db.ChiTietYeuCaus.AsNoTracking()
             join request in requests on line.YeuCauCapPhatId equals request.Id
@@ -61,7 +61,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
 
     public async Task PopulateAsync(SupplyRequestCreate model, CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+        var actor = await operations.DemandActorAsync(AppPermissions.RequestSupplies, ct);
         model.Lines ??= [];
         model.CanChooseDepartment = SeesAll(actor);
         var own = await OwnDepartmentAsync(actor.Id, ct);
@@ -78,9 +78,9 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
     }
 
     public Task<CatalogResult> CreateAsync(SupplyRequestCreate model, CancellationToken ct)
-        => operations.WriteAsync(AppPolicies.RequestSupplies, async _ =>
+        => operations.WriteAsync(AppPermissions.RequestSupplies, async _ =>
         {
-            var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+            var actor = await operations.DemandActorAsync(AppPermissions.RequestSupplies, ct);
             model.Reason = CatalogOperations.Clean(model.Reason);
             CatalogOperations.Validate(model);
             if (model.Lines is null || model.Lines.Count is < 1 or > 100) throw new CatalogInputException("Yêu cầu cần từ 1 đến 100 dòng vật tư.");
@@ -117,7 +117,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
         }, ct);
 
     public Task<CatalogResult> ApproveAsync(int id, SupplyApproval model, CancellationToken ct)
-        => operations.WriteAsync(AppPolicies.ApproveSupplies, async actor =>
+        => operations.WriteAsync(AppPermissions.ApproveSupplies, async actor =>
         {
             var request = await LoadPendingAsync(id, model.RowVersion, ct);
             if (request.NguoiYeuCauId == actor) throw new CatalogInputException("Bạn không được duyệt yêu cầu do chính mình tạo.");
@@ -142,7 +142,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
         }, ct);
 
     public Task<CatalogResult> RejectAsync(int id, string? version, string? reason, CancellationToken ct)
-        => operations.WriteAsync(AppPolicies.ApproveSupplies, async actor =>
+        => operations.WriteAsync(AppPermissions.ApproveSupplies, async actor =>
         {
             var request = await LoadPendingAsync(id, version, ct);
             if (request.NguoiYeuCauId == actor) throw new CatalogInputException("Bạn không được xử lý duyệt yêu cầu do chính mình tạo. Bạn có thể hủy yêu cầu.");
@@ -155,7 +155,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
         }, ct);
 
     public Task<CatalogResult> CancelAsync(int id, string? version, CancellationToken ct)
-        => operations.WriteAsync(AppPolicies.RequestSupplies, async actor =>
+        => operations.WriteAsync(AppPermissions.RequestSupplies, async actor =>
         {
             await operations.LockAsync(CatalogOperations.RequestLock(id), ct);
             // Không để lộ yêu cầu của người khác có tồn tại hay không.
@@ -173,7 +173,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
     /// xác nhận phiếu của yêu cầu trong lúc đóng.
     /// </summary>
     public Task<CatalogResult> CloseAsync(int id, string? version, string? reason, CancellationToken ct)
-        => operations.WriteAsync(AppPolicies.ApproveSupplies, async actor =>
+        => operations.WriteAsync(AppPermissions.ApproveSupplies, async actor =>
         {
             await operations.LockAsync(CatalogOperations.RequestLock(id), ct);
             var request = await db.YeuCauCapPhats.Include(row => row.ChiTiets).SingleOrDefaultAsync(row => row.Id == id, ct)
@@ -199,7 +199,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
 
     public async Task<SupplyRequestDetails?> DetailsAsync(int id, CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(AppPolicies.RequestSupplies, ct);
+        var actor = await operations.DemandActorAsync(AppPolicies.UseSupplyRequests, ct);
         var header = await Visible(actor).SingleOrDefaultAsync(row => row.Id == id, ct);
         if (header is null) return null;
         // Dòng yêu cầu không sửa được khi chờ duyệt; rowversion chỉ cần khớp với trạng thái đang hiển thị.
@@ -233,7 +233,7 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
         var pending = state.TrangThai == TrangThaiYeuCau.ChoDuyet && header.Status == TrangThaiYeuCau.ChoDuyet;
         var issuing = state.TrangThai == header.Status && header.Status is (TrangThaiYeuCau.DaDuyet or TrangThaiYeuCau.DangCapPhat);
         var own = header.RequesterId == actor.Id;
-        var admin = actor.Role == AppRoles.Admin;
+        var approver = actor.Has(AppPermissions.ApproveSupplies);
         var issues = await db.PhieuXuats.AsNoTracking().Where(row => row.YeuCauCapPhatId == id).OrderBy(row => row.Id)
             .Select(row => new SupplyIssueRow(row.Id, row.MaPhieuXuat, row.TrangThai, row.NgayTao, row.NgayXacNhan)).ToListAsync(ct);
         var hasDrafts = issues.Any(issue => issue.Status == TrangThaiChungTu.Nhap);
@@ -244,10 +244,11 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
             CloseReason = state.LyDoDong, ClosedAt = state.NgayDong,
             Closer = await db.Users.Where(row => row.Id == state.NguoiDongId).Select(row => row.HoTen).SingleOrDefaultAsync(ct),
             Lines = lines, Events = events, Issues = issues,
-            CanApprove = pending && admin && !own, OwnPendingForAdmin = pending && admin && own, CanCancel = pending && own,
-            CanIssue = actor.Role == AppRoles.ThuKho && issuing && lines.Any(line => line.Remaining > 0),
-            CanClose = admin && issuing && !hasDrafts, CloseBlockedByDrafts = admin && issuing && hasDrafts,
-            CanOpenIssues = manager
+            CanApprove = pending && approver && !own, OwnPendingForAdmin = pending && approver && own,
+            CanCancel = pending && own && actor.Has(AppPermissions.RequestSupplies),
+            CanIssue = actor.Has(AppPermissions.IssueSupplies) && issuing && lines.Any(line => line.Remaining > 0),
+            CanClose = approver && issuing && !hasDrafts, CloseBlockedByDrafts = approver && issuing && hasDrafts,
+            CanOpenIssues = actor.Has(AppPermissions.Issues)
         };
     }
 
@@ -271,7 +272,8 @@ public sealed class SupplyRequestService(ApplicationDbContext db, CatalogOperati
         request.NgayDuyet = now < request.NgayTao ? request.NgayTao : now;
     }
 
-    private static bool SeesAll(CatalogActor actor) => actor.Role is AppRoles.Admin or AppRoles.ThuKho;
+    /// <summary>Người duyệt và người xuất hàng xem mọi yêu cầu; người chỉ gửi yêu cầu xem yêu cầu của mình.</summary>
+    private static bool SeesAll(CatalogActor actor) => actor.HasAny(AppPermissions.ApproveSupplies, AppPermissions.IssueSupplies);
 
     private IQueryable<SupplyRequestRow> Visible(CatalogActor actor)
     {

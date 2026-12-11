@@ -10,9 +10,7 @@ public sealed class MasterCatalogService(ApplicationDbContext db, CatalogOperati
 {
     public async Task<CatalogListViewModel> ListAsync(CatalogKind kind, string? search, bool? active, int? warehouseId, int page, CancellationToken ct)
     {
-        var actor = await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
-        var canManage = await db.UserRoles.Join(db.Roles, link => link.RoleId, role => role.Id, (link, role) => new { link.UserId, role.Name })
-            .AnyAsync(role => role.UserId == actor && role.Name == AppRoles.Admin, ct);
+        var canManage = (await operations.DemandActorAsync(AppPolicies.ViewCatalogs, ct)).Has(AppPermissions.ManageCatalogs);
         search = CatalogOperations.Clean(search);
         if (search?.Length > 200) search = search[..200];
         var query = Rows(kind);
@@ -29,7 +27,7 @@ public sealed class MasterCatalogService(ApplicationDbContext db, CatalogOperati
 
     public async Task<CatalogEditViewModel?> EditorAsync(CatalogKind kind, int id, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageCatalogs, ct);
+        await operations.DemandAsync(AppPermissions.ManageCatalogs, ct);
         var entity = id == 0 ? NewEntity(kind) : await FindAsync(kind, id, ct);
         if (entity is null) return null;
         var row = Snapshot(entity);
@@ -46,12 +44,12 @@ public sealed class MasterCatalogService(ApplicationDbContext db, CatalogOperati
 
     public async Task PopulateAsync(CatalogEditViewModel model, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageCatalogs, ct);
+        await operations.DemandAsync(AppPermissions.ManageCatalogs, ct);
         model.Warehouses = await WarehouseChoicesAsync(model.WarehouseId, ct);
     }
 
     public Task<CatalogResult> SaveAsync(CatalogKind kind, CatalogEditViewModel model, CancellationToken ct)
-        => operations.WriteAsync(AppPolicies.ManageCatalogs, async actor =>
+        => operations.WriteAsync(AppPermissions.ManageCatalogs, async actor =>
         {
             if (!Enum.IsDefined(kind) || model.Kind != kind || model.Id < 0) throw new CatalogInputException("Loại danh mục không hợp lệ.");
             model.Code = (model.Code ?? "").Trim(); model.Name = (model.Name ?? "").Trim();

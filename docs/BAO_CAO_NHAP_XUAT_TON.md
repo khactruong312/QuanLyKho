@@ -44,4 +44,4 @@ Hãy tải lại trang, vì có thể vừa có phiếu được xác nhận. N�
 - `StockReportService.GetAsync` là nguồn số liệu chung của trang web, bản in và Excel. Các cột số được tính trong một câu lệnh SQL trên `LichSuKho`; dòng tổng được cộng từ chính các dòng của báo cáo.
 - Kiểm thử so sánh báo cáo với thẻ kho cho mọi sản phẩm ở nhiều kỳ và kho.
 - Mỗi lần mở trang, hệ thống tính toàn bộ báo cáo theo bộ lọc rồi mới chia trang. Cần đo lại tốc độ khi có nhiều dữ liệu thật.
-- Quyền: `ManageWarehouse`; service kiểm tra lại vai trò trong database. Không có migration mới.
+- Quyền: **Xem báo cáo** (`XemBaoCao`); service đọc lại quyền trong database. Không có migration mới.

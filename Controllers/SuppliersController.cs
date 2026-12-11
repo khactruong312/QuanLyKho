@@ -6,7 +6,7 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPermissions.ManageProducts)]
 public sealed class SuppliersController(SupplierCatalogService service) : CatalogControllerBase
 {
     [HttpGet]

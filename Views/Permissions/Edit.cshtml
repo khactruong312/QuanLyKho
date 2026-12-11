@@ -1,0 +1,114 @@
+@model RoleEditViewModel
+@{
+    ViewData["Title"] = Model.IsNew ? "Thêm vai trò" : "Sửa quyền vai trò";
+    var selected = Model.Permissions.ToHashSet(StringComparer.Ordinal);
+    // Quyền đi kèm và quyền không được giao cùng, hiện ngay dưới từng ô để người dùng biết trước khi bấm lưu.
+    string Rules(PermissionInfo item)
+    {
+        var parts = new List<string>();
+        if (item.Requires.Count > 0) parts.Add("Cần kèm: " + string.Join(", ", item.Requires.Select(AppPermissions.Label)) + ".");
+        if (item.RequiresAny.Count > 0) parts.Add("Cần kèm một trong: " + string.Join(", ", item.RequiresAny.Select(AppPermissions.Label)) + ".");
+        var conflicts = AppPermissions.Conflicts.Where(rule => rule.First == item.Code || rule.Second == item.Code)
+            .Select(rule => AppPermissions.Label(rule.First == item.Code ? rule.Second : rule.First)).ToList();
+        if (conflicts.Count > 0) parts.Add("Không giao cùng: " + string.Join(", ", conflicts) + ".");
+        return string.Join(" ", parts);
+    }
+}
+@section Styles { <link rel="stylesheet" href="~/css/permissions.css" asp-append-version="true" /> }
+<div class="page-heading"><div><span class="eyebrow">PHÂN QUYỀN</span><h1>@(Model.IsNew ? "Thêm vai trò" : "Sửa quyền: " + Model.Label)</h1><p>@(Model.IsNew ? "Đặt tên vai trò rồi tích các quyền người có vai trò này được dùng." : Model.IsAdmin ? "Vai trò Quản trị viên luôn giữ đủ quyền quản trị." : "Tích hoặc bỏ tích quyền rồi bấm Lưu vai trò.")</p></div><a asp-action="Index" class="btn btn-light">← Bảng phân quyền</a></div>
+<div class="row g-4">
+    <div class="col-xl-8">
+        <section class="surface-card">
+            <div asp-validation-summary="ModelOnly" class="validation-summary permission-errors" role="alert"></div>
+            @if (Model.IsAdmin)
+            {
+                <div class="card-section-heading"><h2>Quyền của Quản trị viên</h2><p>Vai trò này không sửa được, để luôn có người quản lý được tài khoản và phân quyền.</p></div>
+                <div class="card-form">
+                    @foreach (var group in AppPermissions.Groups)
+                    {
+                        <div class="permission-group">
+                            <h3 class="permission-group-title">@group.Title</h3>
+                            <ul class="permission-readonly">
+                                @foreach (var item in group.Items)
+                                {
+                                    var has = selected.Contains(item.Code);
+                                    <li class="@(has ? "" : "permission-off")"><span class="material-symbols-outlined" aria-hidden="true">@(has ? "check" : "remove")</span><span>@item.Name<span class="visually-hidden">: @(has ? "có" : "không có")</span></span></li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <form asp-action="@(Model.IsNew ? "Create" : "Edit")" asp-route-id="@Model.Id" method="post" class="card-form permission-form">
+                    <input asp-for="Id" type="hidden" /><input asp-for="ConcurrencyStamp" type="hidden" />
+                    @if (Model.IsBuiltIn)
+                    {
+                        <p class="permission-fixed-name">Tên vai trò: <strong>@Model.Label</strong>. Vai trò có sẵn nên không đổi tên được.</p>
+                    }
+                    else
+                    {
+                        <div class="mb-4">
+                            <label asp-for="Name" class="form-label">Tên vai trò</label>
+                            <input asp-for="Name" class="form-control" maxlength="@QuanLyKhoKCN.Services.RolePermissionService.NameMaxLength" required autocomplete="off" aria-describedby="role-name-help" />
+                            <small id="role-name-help" class="form-text">Ví dụ: Kế toán, Giám đốc. Từ @QuanLyKhoKCN.Services.RolePermissionService.NameMinLength đến @QuanLyKhoKCN.Services.RolePermissionService.NameMaxLength ký tự.</small>
+                        </div>
+                    }
+                    @foreach (var group in AppPermissions.Groups)
+                    {
+                        <fieldset class="permission-group">
+                            <legend class="permission-group-title">@group.Title</legend>
+                            @foreach (var item in group.Items)
+                            {
+                                var id = "permission-" + item.Code;
+                                var rules = Rules(item);
+                                <div class="form-check permission-option">
+                                    <input class="form-check-input" type="checkbox" name="Permissions" value="@item.Code" id="@id" checked="@selected.Contains(item.Code)" aria-describedby="@(id)-help" />
+                                    <label class="form-check-label" for="@id"><strong>@item.Name</strong><span id="@(id)-help" class="permission-help">@item.Description@if (rules.Length > 0) { <span class="permission-rule">@rules</span> }</span></label>
+                                </div>
+                            }
+                        </fieldset>
+                    }
+                    <div class="form-actions"><button type="submit" class="btn btn-primary">Lưu vai trò</button><a asp-action="Index" class="btn btn-light">Hủy</a></div>
+                </form>
+            }
+        </section>
+    </div>
+    <div class="col-xl-4">
+        <aside class="info-card">
+            <span class="info-icon" aria-hidden="true">◇</span>
+            <h2>@(Model.IsNew ? "Sau khi thêm" : "Đang dùng vai trò này")</h2>
+            <ul class="help-list">
+                @if (Model.IsNew)
+                {
+                    <li>Vào <strong>Quản lý người dùng</strong>, sửa tài khoản và chọn vai trò mới ở ô Vai trò. Mỗi tài khoản có đúng một vai trò.</li>
+                }
+                else
+                {
+                    <li>@(Model.Members == 0 ? "Chưa có tài khoản nào dùng vai trò này." : $"{Model.Members} tài khoản đang dùng vai trò này.")</li>
+                }
+                <li>Quyền mới có hiệu lực ngay ở lần bấm tiếp theo của người dùng, không cần đăng nhập lại.</li>
+                <li>Chỉ giao quyền cần cho công việc. Mỗi lần lưu đều được ghi vào Nhật ký hoạt động.</li>
+            </ul>
+        </aside>
+        @if (!Model.IsNew && !Model.IsBuiltIn)
+        {
+            <section class="info-card permission-delete" aria-labelledby="delete-role-title">
+                <h2 id="delete-role-title">Xóa vai trò</h2>
+                @if (Model.Members > 0)
+                {
+                    <p>Còn @Model.Members tài khoản dùng vai trò này. Chọn vai trò khác cho các tài khoản đó ở trang Quản lý người dùng rồi mới xóa được.</p>
+                }
+                else
+                {
+                    <p>Vai trò không còn ai dùng. Xóa thì không khôi phục được; nhật ký vẫn giữ lại.</p>
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" data-confirm="Xóa vai trò @Model.Label?">
+                        <input type="hidden" name="concurrencyStamp" value="@Model.ConcurrencyStamp" />
+                        <button type="submit" class="btn btn-outline-danger">Xóa vai trò</button>
+                    </form>
+                }
+            </section>
+        }
+    </div>
+</div>

@@ -55,5 +55,5 @@ Phiếu đã duyệt không sửa hoặc hủy được. Nếu sai, hãy lập p
 - Tồn, lịch sử kho, trạng thái phiếu và nhật ký được ghi trong cùng một giao dịch. Bấm duyệt lặp không điều chỉnh tồn lần nữa.
 - Đọc số tồn lúc chốt dùng `READCOMMITTED` để không giữ khóa dòng tồn; việc kiểm tra chính xác được thực hiện dưới khóa khi duyệt.
 - Phạm vi phiếu, giải thích chênh lệch và lý do trả lại được lưu trong `NhatKyHoatDong.ThongDiep`. Khi có chênh lệch, nhật ký ghi số đếm của tối đa 100 dòng để đối chiếu giữa các lần gửi.
-- Quyền: `CountStock` (Thủ kho), `ApproveCounts` (Admin), `ManageWarehouse` (xem và hủy). Service kiểm tra lại vai trò trong database.
+- Quyền ([Phân quyền](DANG_NHAP_VA_PHAN_QUYEN.md)): **Kiểm kê** `KiemKe` (mặc định Thủ kho) tạo phiếu và nhập số đếm; **Duyệt kiểm kê** `DuyetKiemKe` (Quản trị viên) duyệt hoặc trả lại. Ai có một trong hai quyền thì xem và hủy được phiếu chưa duyệt. Hai quyền này không giao cho cùng một vai trò. Service đọc lại quyền trong database.
 - Phiếu mới bắt đầu ngay ở trạng thái **Đang đếm**, không dùng trạng thái `Nhap`. Không có migration mới.

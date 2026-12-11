@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using QuanLyKhoKCN.Data;
 using QuanLyKhoKCN.Models.Entities;
@@ -16,7 +15,7 @@ public interface IDashboardService
     Task<bool> CheckDatabaseAsync(CancellationToken cancellationToken = default);
 }
 
-public sealed class DashboardService(ApplicationDbContext db, IAuthorizationService authorization, TimeProvider clock) : IDashboardService
+public sealed class DashboardService(ApplicationDbContext db, UserAccessService accessService, TimeProvider clock) : IDashboardService
 {
     public async Task<bool> CheckDatabaseAsync(CancellationToken cancellationToken = default)
     {
@@ -36,11 +35,12 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
     public async Task<DashboardViewModel> GetAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default,
         DashboardPeriod period = DashboardPeriod.Today, DateOnly? from = null, DateOnly? to = null)
     {
-        if (!(await authorization.AuthorizeAsync(user, AppPolicies.AccessApplication)).Succeeded)
-            throw new UnauthorizedAccessException("Bạn không có quyền xem tổng quan.");
+        var access = await accessService.ForAsync(user, cancellationToken)
+            ?? throw new UnauthorizedAccessException("Bạn không có quyền xem tổng quan.");
 
         var productCount = await db.SanPhams.CountAsync(product => product.DangHoatDong, cancellationToken);
-        var canViewMetrics = (await authorization.AuthorizeAsync(user, AppPolicies.ManageWarehouse)).Succeeded;
+        // Số liệu kho cho người xem được tồn kho hoặc báo cáo; người khác thấy việc cần làm và yêu cầu cấp phát của mình.
+        var canViewMetrics = access.HasAny(AppPermissions.ViewStock, AppPermissions.ViewReports);
 
         var lowStock = db.SanPhams.AsNoTracking().Where(product => product.DangHoatDong)
             .Select(product => new LowStockItemViewModel
@@ -219,21 +219,22 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
         }
 
         // Nhân viên: vài yêu cầu cấp phát gần nhất của chính mình.
-        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
-        IReadOnlyList<DashboardRequest> myRequests = !canViewMetrics && userId is not null
+        var userId = access.UserId;
+        IReadOnlyList<DashboardRequest> myRequests = !canViewMetrics && access.Has(AppPermissions.RequestSupplies)
             ? await db.YeuCauCapPhats.AsNoTracking().Where(row => row.NguoiYeuCauId == userId).OrderByDescending(row => row.NgayTao).ThenByDescending(row => row.Id).Take(5)
                 .Select(row => new DashboardRequest(row.Id, row.MaYeuCau, row.TrangThai, row.NgayTao, row.ChiTiets.Count)).ToListAsync(cancellationToken)
             : [];
 
         // Nhật ký hoạt động gần đây
         IReadOnlyList<ActivityTimelineViewModel> activities = canViewMetrics
-            ? await RecentActivitiesAsync((await authorization.AuthorizeAsync(user, AppPolicies.ManageUsers)).Succeeded, cancellationToken)
+            ? await RecentActivitiesAsync(access, cancellationToken)
             : [];
 
         return new DashboardViewModel
         {
             FullName = user.FindFirstValue("full_name") ?? user.Identity?.Name ?? string.Empty,
-            RoleLabel = AppRoles.DisplayName(user.FindFirstValue(ClaimTypes.Role)),
+            RoleLabel = access.RoleLabel,
+            Access = access,
             CanViewWarehouseMetrics = canViewMetrics,
             ProductCount = productCount,
             TotalProductCount = await db.SanPhams.CountAsync(cancellationToken),
@@ -263,12 +264,14 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
     }
 
     private const string AccountType = AuditCatalog.Account;
+    private const string RoleType = AuditCatalog.Role;
 
-    // Nhật ký tài khoản (đăng nhập, đặt lại mật khẩu...) chỉ dành cho Admin.
-    private async Task<IReadOnlyList<ActivityTimelineViewModel>> RecentActivitiesAsync(bool includeAccounts, CancellationToken cancellationToken)
+    // Nhật ký tài khoản (đăng nhập, đặt lại mật khẩu...) và phân quyền chỉ dành cho Admin.
+    private async Task<IReadOnlyList<ActivityTimelineViewModel>> RecentActivitiesAsync(UserAccess access, CancellationToken cancellationToken)
     {
+        var includeAccounts = access.IsAdmin;
         var audits = await db.NhatKyHoatDongs.AsNoTracking()
-            .Where(audit => includeAccounts || audit.LoaiDoiTuong != AccountType)
+            .Where(audit => includeAccounts || (audit.LoaiDoiTuong != AccountType && audit.LoaiDoiTuong != RoleType))
             .OrderByDescending(audit => audit.ThoiGian).ThenByDescending(audit => audit.Id)
             .Take(10)
             .ToListAsync(cancellationToken);
@@ -319,7 +322,7 @@ public sealed class DashboardService(ApplicationDbContext db, IAuthorizationServ
                 ActorName = entry.ActorId is null ? "Không xác định" : actors.GetValueOrDefault(entry.ActorId, "Không xác định"),
                 Status = entry.Status, Succeeded = entry.Succeeded,
                 Link = entry.Key is { } target && (includeAccounts || entry.Type is "PhieuNhap" or "PhieuXuat" or "PhieuChuyenKho" or ReturnService.AuditType or "KiemKe" or "YeuCauCapPhat" or "SanPham")
-                    && AuditCatalog.Link(entry.Type) is { } link ? (link.Controller, link.Action, link.Kind, target) : null
+                    && AuditCatalog.LinkFor(entry.Type, access) is { } link ? (link.Controller, link.Action, link.Kind, target) : null
             };
         }).ToList();
     }

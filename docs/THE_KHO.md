@@ -45,4 +45,4 @@ Trang so **tổng số lượng trong toàn bộ lịch sử** với **tồn hi�
 
 - `LichSuKho.SoLuongSau` là tồn của riêng một vị trí nên không dùng cho thẻ kho nhiều vị trí. `StockCardService` cộng dồn `SoLuongBienDong` và `GiaTriBienDong` theo `NgayTao`, sau đó theo `Id`.
 - Trang web tính tồn sau bằng truy vấn cho tối đa 20 dòng mỗi trang. Excel đọc toàn bộ dòng trong kỳ rồi cộng dồn một lần. Kiểm thử so sánh kết quả của hai cách.
-- Quyền: `ManageWarehouse`; service kiểm tra lại vai trò trong database. Không có migration mới.
+- Quyền: **Xem tồn kho** (`XemTonKho`); service đọc lại quyền trong database. Không có migration mới.

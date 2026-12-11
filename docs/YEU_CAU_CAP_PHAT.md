@@ -71,7 +71,7 @@ Quy tắc luôn được kiểm tra trên máy chủ khi lưu và xác nhận:
   - Đóng yêu cầu chỉ giữ khóa yêu cầu. Lập hoặc xác nhận phiếu của cùng yêu cầu cũng cần khóa này, nên không thể chen vào giữa lúc đóng.
   - Không đóng khi còn phiếu nháp, vì vậy không bao giờ có phiếu nháp của yêu cầu đã đóng.
 - Id của yêu cầu nguồn lấy từ đường dẫn khi tạo phiếu và từ database khi sửa, không lấy từ form. Không gỡ hoặc đổi được liên kết của phiếu đã lưu.
-- Quyền: `RequestSupplies` (mọi vai trò), `ApproveSupplies` (Admin, gồm cả đóng yêu cầu), `IssueSupplies` (Thủ kho). Service kiểm tra lại vai trò trong database.
+- Quyền ([Phân quyền](DANG_NHAP_VA_PHAN_QUYEN.md)): **Gửi yêu cầu** `GuiYeuCau` (mặc định cả ba vai trò có sẵn), **Duyệt yêu cầu** `DuyetYeuCau` (Quản trị viên; gồm từ chối và đóng yêu cầu), **Xuất hàng theo yêu cầu** `XuatTheoYeuCau` (Thủ kho; cần kèm Xuất kho). Người có quyền duyệt hoặc xuất thấy mọi yêu cầu; người chỉ có quyền gửi thấy yêu cầu của mình. Duyệt và xuất không giao cho cùng một vai trò. Service đọc lại quyền trong database.
 - Migration `20261206041649_SupplyRequestClose`:
   - thêm trạng thái `DaDong = 6`;
   - thêm cột `NguoiDongId`, `NgayDong`, `LyDoDong` (đều để trống được);

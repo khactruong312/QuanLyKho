@@ -1,4 +1,5 @@
 using QuanLyKhoKCN.Models.Entities;
+using QuanLyKhoKCN.Security;
 
 namespace QuanLyKhoKCN.Models.ViewModels;
 
@@ -27,7 +28,16 @@ public sealed class DashboardViewModel
     public decimal IssueValue { get; init; }
     public string FullName { get; init; } = string.Empty;
     public string RoleLabel { get; init; } = string.Empty;
+    /// <summary>Số liệu kho (người xem được tồn kho hoặc báo cáo). Người khác thấy việc cần làm và yêu cầu cấp phát của mình.</summary>
     public bool CanViewWarehouseMetrics { get; init; }
+    /// <summary>Vai trò và quyền của người xem, để chỉ hiện liên kết tới trang người đó mở được.</summary>
+    public UserAccess? Access { get; init; }
+    public bool IsAdmin => Access?.IsAdmin == true;
+    public bool Can(string permission) => Access?.Has(permission) == true;
+    public bool Allows(string policy) => Access?.Allows(policy) == true;
+    /// <summary>Khung Việc cần làm: người xem số liệu kho, hoặc người có việc phải duyệt, xuất hàng, xác nhận phiếu.</summary>
+    public bool ShowTasks => CanViewWarehouseMetrics || Access?.HasAny(AppPermissions.ApproveSupplies, AppPermissions.IssueSupplies,
+        AppPermissions.ApproveCounts, AppPermissions.Receipts, AppPermissions.Issues) == true;
     public IReadOnlyList<LowStockItemViewModel> LowStockItems { get; init; } = [];
 
     // Mở rộng giao diện Enterprise WMS

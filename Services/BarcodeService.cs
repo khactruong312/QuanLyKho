@@ -13,7 +13,7 @@ public sealed class BarcodeService(ApplicationDbContext db, CatalogOperations op
 
     public async Task<BarcodeLookupPage> LookupAsync(string? code, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewStock, ct);
         code = CatalogOperations.Clean(code);
         if (code is null) return new();
         if (code.Length > ProductCodeLookup.MaxLength) return new() { Code = code[..40] + "…", Message = ProductCodeLookup.TooLong };
@@ -37,7 +37,7 @@ public sealed class BarcodeService(ApplicationDbContext db, CatalogOperations op
 
     public async Task<BarcodeLabelPage> LabelsAsync(BarcodeLabelFilter filter, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewStock, ct);
         return new()
         {
             Filter = filter,

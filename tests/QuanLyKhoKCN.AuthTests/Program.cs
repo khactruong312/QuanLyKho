@@ -602,6 +602,167 @@ try
     }
     Pass("Bộ đếm: chặn theo cặp tài khoản + IP, theo IP và theo tài khoản; tự hết sau 15 phút; phiên tối đa 12 giờ");
 
+    // Đặt trước các nhóm ngừng tài khoản, đổi security stamp và đăng xuất mọi nơi để dùng ba phiên đăng nhập ban đầu:
+    // web giới hạn 30 lần đăng nhập mỗi phút trên một IP, bộ kiểm thử đã gần chạm mức này.
+    // Phân quyền: chỉ Admin mở được; tên và quyền được kiểm tra ở server; vai trò mới chọn được cho tài khoản; thêm, bỏ quyền có hiệu lực
+    // ở lần bấm sau mà không phải đăng nhập lại; vai trò Quản trị viên không sửa được; chỉ xóa được vai trò tự tạo không còn ai dùng.
+    {
+        static List<string> MenuItems(string html) => Regex.Matches(WebUtility.HtmlDecode(Regex.Match(html, "<aside\\b[^>]*\\bid=\"appSidebar\"[^>]*>.*?</aside>", RegexOptions.Singleline).Value),
+            "<span class=\"nav-item-text\">([^<]+)</span>").Select(match => match.Groups[1].Value).ToList();
+        static Dictionary<string, string> RoleForm(string? name, IEnumerable<string> permissions, string? id = null, string? stamp = null)
+        {
+            var fields = new Dictionary<string, string>();
+            if (id is not null) fields["Id"] = id;
+            if (stamp is not null) fields["ConcurrencyStamp"] = stamp;
+            if (name is not null) fields["Name"] = name;
+            var index = 0;
+            foreach (var code in permissions) fields[$"Permissions[{index++}]"] = code;
+            return fields;
+        }
+        async Task<(string Id, string Stamp, string[] Permissions, bool Saved)> RoleState(string name)
+        {
+            await using var scope = identityHost!.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var role = await db.Roles.AsNoTracking().SingleAsync(row => row.Name == name);
+            var claims = await db.RoleClaims.AsNoTracking().Where(claim => claim.RoleId == role.Id).Select(claim => new { claim.ClaimType, claim.ClaimValue }).ToListAsync();
+            return (role.Id, role.ConcurrencyStamp!, claims.Where(claim => claim.ClaimType == AppPermissions.ClaimType).Select(claim => claim.ClaimValue!).Order(StringComparer.Ordinal).ToArray(),
+                claims.Any(claim => claim.ClaimType == AppPermissions.SavedClaimType));
+        }
+        static async Task<string> Text(HttpResponseMessage page) => WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync());
+        static string[] Sorted(IEnumerable<string> codes) => codes.Order(StringComparer.Ordinal).ToArray();
+
+        Assert(AppPermissions.Validate(AppPermissions.WarehouseDefaults.ToList()).Count == 0 && AppPermissions.Validate(AppPermissions.EmployeeDefaults.ToList()).Count == 0
+            && AppPermissions.Validate(AppPermissions.AdminPermissions.ToList()).Count == 0, "Quyền sẵn có của ba vai trò phải hợp lệ theo chính quy tắc phân quyền.");
+        AssertDenied(await warehouseSession.GetAsync("/Permissions"));
+        AssertDenied(await employeeSession.GetAsync("/Permissions/Create"));
+        AssertDenied(await warehouseSession.PostAsync("/Permissions/Create", RoleForm("Thủ kho tự tạo", [AppPermissions.ViewReports]), formPath: "/"));
+        var (matrixPage, matrixHtml) = await adminSession.PageAsync("/Permissions");
+        var matrixText = WebUtility.HtmlDecode(matrixHtml);
+        Assert(matrixPage.StatusCode == HttpStatusCode.OK && MenuItems(matrixHtml).Contains("Phân quyền") && !MenuItems((await warehouseSession.PageAsync("/")).Html).Contains("Phân quyền")
+            && AppPermissions.All.All(item => matrixText.Contains(item.Name, StringComparison.Ordinal))
+            && new[] { "Quản trị viên", "Thủ kho", "Nhân viên" }.All(label => matrixText.Contains(label, StringComparison.Ordinal)),
+            "Trang Phân quyền phải mở được cho Admin, có đủ quyền và ba vai trò; Thủ kho không thấy mục Phân quyền.");
+        await using (var scope = identityHost.Services.CreateAsyncScope())
+            Assert(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Roles.CountAsync() == 3, "Thủ kho tạo được vai trò.");
+        Pass("Phân quyền: chỉ Admin mở được trang và tạo được vai trò; bảng có đủ quyền và ba vai trò có sẵn; quyền sẵn có của ba vai trò hợp lệ");
+
+        const string accountantRole = "Kế toán kiểm thử";
+        foreach (var (fields, expected) in new (Dictionary<string, string> Fields, string Expected)[]
+        {
+            (RoleForm("K", [AppPermissions.ViewReports]), "Tên vai trò dài từ 2 đến 50 ký tự."),
+            (RoleForm("thủ KHO", [AppPermissions.ViewReports]), "Tên này trùng với vai trò có sẵn."),
+            (RoleForm("admin", [AppPermissions.ViewReports]), "Tên này trùng với vai trò có sẵn."),
+            (RoleForm(accountantRole, [AppPermissions.IssueSupplies]), "“Xuất hàng theo yêu cầu” cần có kèm quyền “Xuất kho”."),
+            (RoleForm(accountantRole, [AppPermissions.Issues, AppPermissions.IssueSupplies, AppPermissions.ApproveSupplies]), "Không giao cùng lúc “Duyệt yêu cầu” và “Xuất hàng theo yêu cầu”"),
+            (RoleForm(accountantRole, [AppPermissions.ViewProducts, AppPermissions.ViewStock, AppPermissions.CountStock, AppPermissions.ApproveCounts]), "Không giao cùng lúc “Kiểm kê (đếm hàng)” và “Duyệt kiểm kê”"),
+            (RoleForm(accountantRole, ["QuyenLa"]), "Có quyền không hợp lệ."),
+        })
+        {
+            var rejected = await adminSession.PostAsync("/Permissions/Create", fields, formPath: "/Permissions/Create");
+            Assert(rejected.StatusCode == HttpStatusCode.OK && (await Text(rejected)).Contains(expected, StringComparison.Ordinal), "Phân quyền không báo lỗi: " + expected);
+        }
+        await using (var scope = identityHost.Services.CreateAsyncScope())
+            Assert(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Roles.CountAsync() == 3, "Vai trò sai quy tắc vẫn được lưu.");
+        Pass("Phân quyền: từ chối tên quá ngắn hoặc trùng vai trò có sẵn, quyền thiếu quyền đi kèm, giao cùng người việc làm và việc duyệt, mã quyền lạ");
+
+        response = await adminSession.PostAsync("/Permissions/Create", RoleForm("  Kế   toán kiểm thử ", [AppPermissions.ViewReports, AppPermissions.ViewProducts]), formPath: "/Permissions/Create");
+        AssertRedirect(response, "/Permissions", "Admin không thêm được vai trò.");
+        var accountant = await RoleState(accountantRole);
+        Assert(accountant.Saved && accountant.Permissions.SequenceEqual(Sorted([AppPermissions.ViewReports, AppPermissions.ViewProducts])), "Vai trò mới lưu sai quyền.");
+        response = await adminSession.PostAsync("/Permissions/Create", RoleForm("KẾ TOÁN KIỂM THỬ", [AppPermissions.ViewReports]), formPath: "/Permissions/Create");
+        Assert(response.StatusCode == HttpStatusCode.OK && (await Text(response)).Contains("Đã có vai trò tên này.", StringComparison.Ordinal), "Tên vai trò trùng (khác hoa thường) vẫn được tạo.");
+        var (_, userFormHtml) = await adminSession.PageAsync("/Users/Create");
+        Assert(Regex.IsMatch(WebUtility.HtmlDecode(userFormHtml), $"<option value=\"{accountantRole}\"[^>]*>{accountantRole}</option>"), "Trang tạo tài khoản chưa cho chọn vai trò mới.");
+        var accountantLogin = "accountant_" + Guid.NewGuid().ToString("N");
+        var accountantPassword = RandomPassword();
+        response = await adminSession.PostAsync("/Users/Create", new()
+        {
+            ["UserName"] = accountantLogin, ["HoTen"] = "Người kiểm thử vai trò mới", ["Email"] = accountantLogin + "@example.test", ["Role"] = accountantRole,
+            ["Password"] = accountantPassword, ["ConfirmPassword"] = accountantPassword, ["BoPhanId"] = ""
+        });
+        Assert(IsRedirect(response), "Không tạo được tài khoản có vai trò mới.");
+        var accountantUser = await LookupUser(accountantLogin) ?? throw new AuthTestFailure("Tài khoản có vai trò mới chưa được lưu.");
+        using var accountantSession = new HttpSession(server.Address);
+        await SuccessfulLogin(accountantSession, new TestIdentity(accountantUser.Id, accountantLogin, accountantPassword));
+        var (accountantHome, accountantHtml) = await accountantSession.PageAsync("/");
+        var accountantMenu = MenuItems(accountantHtml);
+        Assert(accountantHome.StatusCode == HttpStatusCode.OK && accountantMenu.SequenceEqual(["Tổng quan", "Quản lý sản phẩm", "Báo cáo & Thống kê", "Tiêu hao theo bộ phận", "Hướng dẫn sử dụng"])
+            && WebUtility.HtmlDecode(accountantHtml).Contains(accountantRole, StringComparison.Ordinal),
+            "Menu và tên vai trò của tài khoản vai trò mới phải theo đúng quyền đã tích: " + string.Join(", ", accountantMenu));
+        Assert((await accountantSession.GetAsync("/Reports")).StatusCode == HttpStatusCode.OK && (await accountantSession.GetAsync("/Products")).StatusCode == HttpStatusCode.OK,
+            "Vai trò mới không mở được trang đã có quyền.");
+        foreach (var path in new[] { "/Receipts", "/Stocks", "/Users", "/Permissions", "/MonthCloses", "/SupplyRequests", "/AuditLogs" })
+            AssertDenied(await accountantSession.GetAsync(path));
+
+        response = await adminSession.PostAsync("/Permissions/Edit/" + accountant.Id,
+            RoleForm(accountantRole, [AppPermissions.ViewReports, AppPermissions.ViewProducts, AppPermissions.Receipts], accountant.Id, accountant.Stamp), formPath: "/Permissions/Edit/" + accountant.Id);
+        AssertRedirect(response, "/Permissions", "Admin không lưu được quyền mới.");
+        Assert((await accountantSession.GetAsync("/Receipts")).StatusCode == HttpStatusCode.OK && MenuItems((await accountantSession.PageAsync("/")).Html).Contains("Nhập kho"),
+            "Quyền vừa thêm phải dùng được ngay ở lần bấm sau, không cần đăng nhập lại.");
+        var stale = accountant;
+        accountant = await RoleState(accountantRole);
+        Assert(accountant.Stamp != stale.Stamp, "Lưu quyền phải đổi phiên bản của vai trò.");
+        response = await adminSession.PostAsync("/Permissions/Edit/" + accountant.Id, RoleForm(accountantRole, [AppPermissions.ViewReports], stale.Id, stale.Stamp), formPath: "/Permissions/Edit/" + accountant.Id);
+        Assert(response.StatusCode == HttpStatusCode.OK && (await Text(response)).Contains("Vai trò vừa được sửa ở nơi khác.", StringComparison.Ordinal)
+            && (await RoleState(accountantRole)).Permissions.Contains(AppPermissions.Receipts), "Form cũ không được ghi đè quyền vừa lưu.");
+        response = await adminSession.PostAsync("/Permissions/Edit/" + accountant.Id, RoleForm(accountantRole, [AppPermissions.ViewProducts], accountant.Id, accountant.Stamp), formPath: "/Permissions/Edit/" + accountant.Id);
+        AssertRedirect(response, "/Permissions", "Admin không bỏ được quyền.");
+        AssertDenied(await accountantSession.GetAsync("/Receipts"));
+        AssertDenied(await accountantSession.GetAsync("/Reports"));
+        Assert((await accountantSession.GetAsync("/Products")).StatusCode == HttpStatusCode.OK, "Bỏ quyền làm mất cả quyền còn giữ.");
+        Pass("Phân quyền: vai trò mới chọn được cho tài khoản; menu và trang theo đúng quyền; thêm, bỏ quyền có hiệu lực ở lần bấm sau, không cần đăng nhập lại; form cũ không ghi đè");
+
+        var warehouseRole = await RoleState("ThuKho");
+        Assert(!warehouseRole.Saved && (await warehouseSession.GetAsync("/Suppliers")).StatusCode == HttpStatusCode.OK, "Thủ kho phải giữ quyền như trước khi chưa được sửa.");
+        var warehouseDefaults = AppPermissions.WarehouseDefaults.ToArray();
+        response = await adminSession.PostAsync("/Permissions/Edit/" + warehouseRole.Id,
+            RoleForm(null, warehouseDefaults.Where(code => code != AppPermissions.ManageProducts), warehouseRole.Id, warehouseRole.Stamp), formPath: "/Permissions/Edit/" + warehouseRole.Id);
+        AssertRedirect(response, "/Permissions", "Không lưu được quyền của Thủ kho.");
+        AssertDenied(await warehouseSession.GetAsync("/Suppliers"));
+        Assert(!MenuItems((await warehouseSession.PageAsync("/")).Html).Contains("Nhà cung cấp") && (await warehouseSession.GetAsync("/Receipts")).StatusCode == HttpStatusCode.OK
+            && (await RoleState("ThuKho")).Saved, "Bỏ quyền Quản lý sản phẩm của Thủ kho phải có hiệu lực ngay và giữ các quyền khác.");
+        warehouseRole = await RoleState("ThuKho");
+        response = await adminSession.PostAsync("/Permissions/Edit/" + warehouseRole.Id, RoleForm(null, warehouseDefaults, warehouseRole.Id, warehouseRole.Stamp), formPath: "/Permissions/Edit/" + warehouseRole.Id);
+        AssertRedirect(response, "/Permissions", "Không trả lại quyền cho Thủ kho.");
+        Assert((await RoleState("ThuKho")).Permissions.SequenceEqual(Sorted(warehouseDefaults)) && (await warehouseSession.GetAsync("/Suppliers")).StatusCode == HttpStatusCode.OK,
+            "Trả lại quyền cho Thủ kho phải dùng được ngay.");
+        Pass("Phân quyền: Thủ kho giữ quyền như trước cho đến khi được sửa; bỏ hay trả quyền cho vai trò có sẵn có hiệu lực ngay với phiên đang mở");
+
+        var adminRole = await RoleState("Admin");
+        var (adminRolePage, adminRoleHtml) = await adminSession.PageAsync("/Permissions/Edit/" + adminRole.Id);
+        Assert(adminRolePage.StatusCode == HttpStatusCode.OK && !adminRoleHtml.Contains("name=\"Permissions\"", StringComparison.Ordinal), "Trang vai trò Quản trị viên không được có ô tích quyền.");
+        response = await adminSession.PostAsync("/Permissions/Edit/" + adminRole.Id, RoleForm(null, [AppPermissions.ViewProducts], adminRole.Id, adminRole.Stamp), formPath: "/Permissions/Edit/" + adminRole.Id);
+        Assert(response.StatusCode == HttpStatusCode.OK && (await Text(response)).Contains("Vai trò Quản trị viên luôn giữ đủ quyền quản trị", StringComparison.Ordinal)
+            && !(await RoleState("Admin")).Saved && (await adminSession.GetAsync("/Users")).StatusCode == HttpStatusCode.OK, "Vai trò Quản trị viên không được sửa.");
+        response = await adminSession.PostAsync("/Permissions/Delete/" + accountant.Id, new() { ["concurrencyStamp"] = (await RoleState(accountantRole)).Stamp }, formPath: "/Permissions/Edit/" + accountant.Id);
+        Assert(response.StatusCode == HttpStatusCode.OK && (await Text(response)).Contains("Còn 1 tài khoản đang dùng vai trò này.", StringComparison.Ordinal), "Xóa được vai trò còn tài khoản dùng.");
+        warehouseRole = await RoleState("ThuKho");
+        response = await adminSession.PostAsync("/Permissions/Delete/" + warehouseRole.Id, new() { ["concurrencyStamp"] = warehouseRole.Stamp }, formPath: "/Permissions/Edit/" + warehouseRole.Id);
+        Assert(response.StatusCode == HttpStatusCode.OK && (await Text(response)).Contains("Không xóa được vai trò có sẵn", StringComparison.Ordinal), "Xóa được vai trò có sẵn.");
+        var (_, accountantEditHtml) = await adminSession.PageAsync("/Users/Edit/" + accountantUser.Id);
+        var accountantEdit = HttpSession.Form(accountantEditHtml);
+        Assert(accountantEdit.GetValueOrDefault("Role") == accountantRole, "Trang sửa tài khoản phải chọn sẵn vai trò mới của tài khoản.");
+        accountantEdit["Role"] = "NhanVien";
+        Assert(IsRedirect(await adminSession.PostAsync("/Users/Edit/" + accountantUser.Id, accountantEdit, antiforgery: false)), "Không chuyển được tài khoản sang vai trò khác.");
+        response = await adminSession.PostAsync("/Permissions/Delete/" + accountant.Id, new() { ["concurrencyStamp"] = (await RoleState(accountantRole)).Stamp }, formPath: "/Permissions/Edit/" + accountant.Id);
+        AssertRedirect(response, "/Permissions", "Không xóa được vai trò không còn ai dùng.");
+        await using (var scope = identityHost.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert(!await db.Roles.AnyAsync(row => row.Id == accountant.Id) && !await db.RoleClaims.AnyAsync(row => row.RoleId == accountant.Id), "Xóa vai trò còn sót vai trò hoặc quyền.");
+            var logs = await db.NhatKyHoatDongs.AsNoTracking().Where(row => row.LoaiDoiTuong == AuditCatalog.Role && row.KhoaDoiTuong == accountant.Id)
+                .OrderBy(row => row.Id).Select(row => new { row.LoaiThaoTac, row.NguoiThucHienId, row.DuLieuThayDoi }).ToListAsync();
+            Assert(logs.Select(row => row.LoaiThaoTac).SequenceEqual(["TaoVaiTro", "CapNhatQuyen", "CapNhatQuyen", "XoaVaiTro"]) && logs.All(row => row.NguoiThucHienId == admin.Id)
+                && logs[1].DuLieuThayDoi!.Contains(AppPermissions.Receipts, StringComparison.Ordinal),
+                "Nhật ký phân quyền thiếu hoặc sai: " + string.Join(", ", logs.Select(row => row.LoaiThaoTac)));
+            Assert(await db.NhatKyHoatDongs.CountAsync(row => row.LoaiDoiTuong == AuditCatalog.Role && row.KhoaDoiTuong == warehouseRole.Id && row.LoaiThaoTac == "CapNhatQuyen") == 2
+                && !await db.NhatKyHoatDongs.AnyAsync(row => row.LoaiDoiTuong == AuditCatalog.Role && row.KhoaDoiTuong == adminRole.Id), "Nhật ký sửa quyền vai trò có sẵn sai.");
+        }
+        var (auditPage, auditHtml) = await adminSession.PageAsync("/AuditLogs?type=" + AuditCatalog.Role);
+        Assert(auditPage.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(auditHtml).Contains("Xóa vai trò", StringComparison.Ordinal), "Trang Nhật ký không lọc được theo vai trò.");
+        Pass("Phân quyền: vai trò Quản trị viên không sửa được; vai trò có sẵn hoặc còn người dùng không xóa được; xóa vai trò bỏ cả quyền; mọi lần tạo, sửa, xóa đều ghi nhật ký");
+    }
+
     await using (var scope = identityHost.Services.CreateAsyncScope())
     {
         var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();

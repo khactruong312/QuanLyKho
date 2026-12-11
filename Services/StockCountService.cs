@@ -21,7 +21,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
 
     public async Task<StockCountList> ListAsync(StockCountFilter filter, CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(AppPolicies.ManageWarehouse, ct);
+        var actor = await operations.DemandActorAsync(AppPolicies.UseStockCounts, ct);
         var rows = Rows();
         var counts = await db.KiemKes.AsNoTracking().GroupBy(row => row.TrangThai).Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(row => row.Key, row => row.Count, ct);
@@ -33,7 +33,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
         if (filter.To is { } to && to != DateOnly.MaxValue) { var end = CatalogOperations.VietnamStart(to.AddDays(1)); rows = rows.Where(row => row.CreatedAt < end); }
         return new()
         {
-            Filter = filter, Counts = counts, CanCreate = actor.Role == AppRoles.ThuKho,
+            Filter = filter, Counts = counts, CanCreate = actor.Has(AppPermissions.CountStock),
             Warehouses = await db.Khos.AsNoTracking().OrderBy(row => row.MaKho).Select(row => new ChoiceItem(row.Id, row.TenKho)).ToListAsync(ct),
             Results = await CatalogOperations.PageAsync(rows.OrderByDescending(row => row.Id), filter.Page, ct)
         };
@@ -41,7 +41,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
 
     public async Task PopulateAsync(StockCountCreate model, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.CountStock, ct);
+        await operations.DemandAsync(AppPermissions.CountStock, ct);
         model.LocationIds ??= [];
         model.Warehouses = await db.Khos.AsNoTracking().Where(row => row.DangHoatDong).OrderBy(row => row.MaKho)
             .Select(row => new ChoiceItem(row.Id, row.TenKho)).ToListAsync(ct);
@@ -52,7 +52,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
     }
 
     public Task<CatalogResult> CreateAsync(StockCountCreate model, CancellationToken ct)
-        => WriteAsync(AppPolicies.CountStock, async actor =>
+        => WriteAsync(AppPermissions.CountStock, async actor =>
         {
             model.Reason = CatalogOperations.Clean(model.Reason);
             CatalogOperations.Validate(model);
@@ -89,7 +89,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
 
     /// <summary>Lưu số đếm, sau đó thực hiện thao tác của nút được bấm trong cùng một giao dịch.</summary>
     public Task<CatalogResult> UpdateAsync(int id, StockCountInput model, StockCountCommand command, CancellationToken ct)
-        => WriteAsync(AppPolicies.CountStock, async actor =>
+        => WriteAsync(AppPermissions.CountStock, async actor =>
         {
             CatalogOperations.Validate(model);
             if (!Enum.IsDefined(command)) throw new CatalogInputException("Thao tác không hợp lệ.");
@@ -130,7 +130,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
         }, ct);
 
     public Task<CatalogResult> ReturnAsync(int id, string? version, string? reason, CancellationToken ct)
-        => WriteAsync(AppPolicies.ApproveCounts, async actor =>
+        => WriteAsync(AppPermissions.ApproveCounts, async actor =>
         {
             var count = await LoadAsync(id, ct);
             Require(count, TrangThaiKiemKe.ChoDuyet);
@@ -143,7 +143,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
         }, ct);
 
     public Task<CatalogResult> CancelAsync(int id, string? version, CancellationToken ct)
-        => WriteAsync(AppPolicies.ManageWarehouse, async actor =>
+        => WriteAsync(AppPolicies.UseStockCounts, async actor =>
         {
             var count = await LoadAsync(id, ct);
             if (count.TrangThai == TrangThaiKiemKe.DaHuy) return id;
@@ -155,7 +155,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
         }, ct);
 
     public Task<CatalogResult> ApproveAsync(int id, StockCountApproval model, CancellationToken ct)
-        => WriteAsync(AppPolicies.ApproveCounts, async actor =>
+        => WriteAsync(AppPermissions.ApproveCounts, async actor =>
         {
             CatalogOperations.Validate(model);
             var count = await LoadAsync(id, ct);
@@ -227,7 +227,7 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
 
     public async Task<StockCountDetails?> DetailsAsync(int id, CancellationToken ct)
     {
-        var actor = await operations.DemandActorAsync(AppPolicies.ManageWarehouse, ct);
+        var actor = await operations.DemandActorAsync(AppPolicies.UseStockCounts, ct);
         // Đọc rowversion TRƯỚC các dòng: nếu phiếu đổi giữa hai lần đọc, người duyệt sẽ bị báo xung đột
         // thay vì duyệt nhầm nội dung chưa xem.
         var state = await db.KiemKes.AsNoTracking().Where(row => row.Id == id)
@@ -265,8 +265,8 @@ public sealed class StockCountService(ApplicationDbContext db, CatalogOperations
             where audit.LoaiDoiTuong == AuditType && audit.KhoaDoiTuong == key
             orderby audit.Id
             select new WarehouseDocumentEvent(audit.ThoiGian, user.HoTen, audit.ThongDiep ?? audit.LoaiThaoTac)).ToListAsync(ct);
-        var canCount = header.Status == TrangThaiKiemKe.DangKiemKe && actor.Role == AppRoles.ThuKho;
-        var pendingAdmin = header.Status == TrangThaiKiemKe.ChoDuyet && actor.Role == AppRoles.Admin;
+        var canCount = header.Status == TrangThaiKiemKe.DangKiemKe && actor.Has(AppPermissions.CountStock);
+        var pendingAdmin = header.Status == TrangThaiKiemKe.ChoDuyet && actor.Has(AppPermissions.ApproveCounts);
         var own = header.CreatorId == actor.Id;
         IReadOnlyList<ChoiceItem> products = [], locations = [];
         if (canCount)

@@ -7,7 +7,7 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPermissions.ViewStock)]
 public sealed class StockCardsController(StockCardService service) : CatalogControllerBase
 {
     [HttpGet]

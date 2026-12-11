@@ -8,7 +8,7 @@ using QuanLyKhoKCN.Services;
 namespace QuanLyKhoKCN.Controllers;
 
 /// <summary>Phiếu chuyển kho: Quản trị viên và Thủ kho lập, xác nhận một lần.</summary>
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPermissions.Transfers)]
 public sealed class TransfersController(TransferService service) : CatalogControllerBase
 {
     [HttpGet]

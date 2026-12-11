@@ -30,6 +30,11 @@
     };
     string ShortText(decimal value) { var part = Short(value); return $"{part.Number} {part.Unit}"; }
     var stockValue = Short(Model.StockValue);
+    // Liên kết chỉ hiện khi người xem mở được trang đích (vai trò tự tạo có thể không có đủ quyền như Thủ kho).
+    var canProducts = Model.Can(AppPermissions.ViewProducts);
+    var canStock = Model.Can(AppPermissions.ViewStock);
+    var canReceive = Model.Can(AppPermissions.Receipts);
+    var canIssue = Model.Can(AppPermissions.Issues);
 }
 
 <div class="ov">
@@ -72,7 +77,7 @@
 
     @if (ViewData["Backup"] is QuanLyKhoKCN.Services.BackupStatus backup) { <partial name="_BackupStatus" model="backup" /> }
 
-    @if (Model.CanViewWarehouseMetrics)
+    @if (Model.ShowTasks)
     {
         <section class="ov-card ov-todo" aria-labelledby="todo-title">
             <h2 id="todo-title">Việc cần làm</h2>
@@ -91,11 +96,14 @@
                 </ul>
             }
         </section>
+    }
 
+    @if (Model.CanViewWarehouseMetrics)
+    {
         <section class="ov-kpis" aria-label="Số liệu chính">
             <article class="ov-card ov-kpi" data-name="Mã sản phẩm" data-value="@Model.TotalProductCount">
                 <div class="ov-kpi-top">
-                    <h2><a asp-controller="Products" asp-action="Index">Mã sản phẩm</a></h2>
+                    <h2>@if (canProducts) { <a asp-controller="Products" asp-action="Index">Mã sản phẩm</a> } else { <text>Mã sản phẩm</text> }</h2>
                     <span class="ov-icon material-symbols-outlined" aria-hidden="true">category</span>
                 </div>
                 <div>
@@ -106,7 +114,7 @@
             </article>
             <article class="ov-card ov-kpi" data-name="Mã hàng còn tồn" data-value="@Model.StockedProductCount">
                 <div class="ov-kpi-top">
-                    <h2><a asp-controller="Stocks" asp-action="Index">Mã hàng còn tồn</a></h2>
+                    <h2>@if (canStock) { <a asp-controller="Stocks" asp-action="Index">Mã hàng còn tồn</a> } else { <text>Mã hàng còn tồn</text> }</h2>
                     <span class="ov-icon ov-icon-blue material-symbols-outlined" aria-hidden="true">inventory_2</span>
                 </div>
                 <div>
@@ -120,7 +128,7 @@
             </article>
             <article class="ov-card ov-kpi" data-name="Giá trị tồn kho (đ)" data-value="@Model.StockValue.ToString("0.####", CultureInfo.InvariantCulture)">
                 <div class="ov-kpi-top">
-                    <h2><a asp-controller="Stocks" asp-action="Index">Giá trị tồn kho</a></h2>
+                    <h2>@if (canStock) { <a asp-controller="Stocks" asp-action="Index">Giá trị tồn kho</a> } else { <text>Giá trị tồn kho</text> }</h2>
                     <span class="ov-icon material-symbols-outlined" aria-hidden="true">payments</span>
                 </div>
                 <div>
@@ -131,7 +139,7 @@
             </article>
             <article class="ov-card ov-kpi" data-name="Phiếu nhập đã xác nhận (@periodDates)" data-value="@Model.ReceiptCount">
                 <div class="ov-kpi-top">
-                    <h2><a asp-controller="Receipts" asp-action="Index">Phiếu nhập @periodName</a></h2>
+                    <h2>@if (canReceive) { <a asp-controller="Receipts" asp-action="Index">Phiếu nhập @periodName</a> } else { <text>Phiếu nhập @periodName</text> }</h2>
                     <span class="ov-icon ov-icon-blue material-symbols-outlined" aria-hidden="true">archive</span>
                 </div>
                 <div>
@@ -142,7 +150,7 @@
             </article>
             <article class="ov-card ov-kpi" data-name="Phiếu xuất đã xác nhận (@periodDates)" data-value="@Model.IssueCount">
                 <div class="ov-kpi-top">
-                    <h2><a asp-controller="Issues" asp-action="Index">Phiếu xuất @periodName</a></h2>
+                    <h2>@if (canIssue) { <a asp-controller="Issues" asp-action="Index">Phiếu xuất @periodName</a> } else { <text>Phiếu xuất @periodName</text> }</h2>
                     <span class="ov-icon ov-icon-bright material-symbols-outlined" aria-hidden="true">unarchive</span>
                 </div>
                 <div>
@@ -153,7 +161,7 @@
             </article>
             <article class="ov-card ov-kpi @(hasLow ? "ov-kpi-alert" : "")" data-name="Mã dưới mức tối thiểu" data-value="@Model.LowStockCount">
                 <div class="ov-kpi-top">
-                    <h2><a asp-controller="Stocks" asp-action="Index" asp-route-lowOnly="true">Dưới mức tối thiểu</a></h2>
+                    <h2>@if (canStock) { <a asp-controller="Stocks" asp-action="Index" asp-route-lowOnly="true">Dưới mức tối thiểu</a> } else { <text>Dưới mức tối thiểu</text> }</h2>
                     <span class="ov-icon material-symbols-outlined" aria-hidden="true">@(hasLow ? "crisis_alert" : "verified")</span>
                 </div>
                 <div>
@@ -189,7 +197,7 @@
                         <div class="ov-empty">
                             <h3>Chưa có giá trị nhập hoặc xuất</h3>
                             <p>Biểu đồ sẽ xuất hiện sau khi bạn xác nhận phiếu đầu tiên có giá trị.</p>
-                            <a asp-controller="Receipts" asp-action="Create" class="ov-button ov-button-main">Tạo phiếu nhập</a>
+                            @if (canReceive) { <a asp-controller="Receipts" asp-action="Create" class="ov-button ov-button-main">Tạo phiếu nhập</a> }
                         </div>
                     }
                 </div>
@@ -243,10 +251,13 @@
                 {
                     <p class="ov-zone-none">Chưa có kho đang sử dụng.</p>
                 }
-                <a class="ov-more" asp-controller="Catalogs" asp-action="Index" asp-route-kind="Locations">
-                    @(occupancy.WarehouseCount > occupancy.Zones.Count ? $"Hiện {occupancy.Zones.Count}/{occupancy.WarehouseCount} kho, xem các vị trí" : "Xem danh sách vị trí kho")
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-                </a>
+                @if (Model.Allows(AppPolicies.ViewCatalogs))
+                {
+                    <a class="ov-more" asp-controller="Catalogs" asp-action="Index" asp-route-kind="Locations">
+                        @(occupancy.WarehouseCount > occupancy.Zones.Count ? $"Hiện {occupancy.Zones.Count}/{occupancy.WarehouseCount} kho, xem các vị trí" : "Xem danh sách vị trí kho")
+                        <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                    </a>
+                }
             </section>
         </div>
 
@@ -256,7 +267,7 @@
                     <span class="ov-red material-symbols-outlined" aria-hidden="true">warning</span>
                     <h2 id="low-title">Hàng dưới mức tối thiểu</h2>
                     <span class="ov-count @(hasLow ? "" : "ov-count-ok")">@Whole(Model.LowStockCount) mục</span>
-                    <a asp-controller="Stocks" asp-action="Index" asp-route-lowOnly="true">Xem tất cả</a>
+                    @if (canStock) { <a asp-controller="Stocks" asp-action="Index" asp-route-lowOnly="true">Xem tất cả</a> }
                 </div>
                 @if (lowItems.Count > 0)
                 {
@@ -270,7 +281,7 @@
                                     <th scope="col" class="ov-right">Tối thiểu</th>
                                     <th scope="col" class="ov-right">Thiếu</th>
                                     <th scope="col">Nhà cung cấp</th>
-                                    <th scope="col" class="ov-center">Thao tác</th>
+                                    @if (canReceive) { <th scope="col" class="ov-center">Thao tác</th> }
                                 </tr>
                             </thead>
                             <tbody>
@@ -279,7 +290,7 @@
                                     var empty = item.CurrentQuantity <= 0m;
                                     <tr class="@(empty ? "ov-out" : "")">
                                         <td class="ov-product">
-                                            <a asp-controller="Products" asp-action="Details" asp-route-id="@item.ProductId" title="@item.Code">@item.Code</a>
+                                            @if (canProducts) { <a asp-controller="Products" asp-action="Details" asp-route-id="@item.ProductId" title="@item.Code">@item.Code</a> } else { <b title="@item.Code">@item.Code</b> }
                                             <span title="@item.Name">@item.Name</span>
                                         </td>
                                         <td class="ov-place" title="@item.LocationName">@item.LocationName</td>
@@ -287,7 +298,7 @@
                                         <td class="ov-min ov-right">@Quantity(item.MinimumQuantity)</td>
                                         <td class="ov-need ov-right">-@Quantity(item.DeficitQuantity) @item.UnitName</td>
                                         <td class="ov-supplier" title="@item.SupplierName">@item.SupplierName</td>
-                                        <td class="ov-center"><a asp-controller="Receipts" asp-action="Create" asp-route-productId="@item.ProductId" class="ov-order" aria-label="Tạo phiếu nhập cho @item.Code (đang thiếu)">@(empty ? "Nhập gấp" : "Nhập hàng")</a></td>
+                                        @if (canReceive) { <td class="ov-center"><a asp-controller="Receipts" asp-action="Create" asp-route-productId="@item.ProductId" class="ov-order" aria-label="Tạo phiếu nhập cho @item.Code (đang thiếu)">@(empty ? "Nhập gấp" : "Nhập hàng")</a></td> }
                                     </tr>
                                 }
                             </tbody>
@@ -303,7 +314,7 @@
                 }
                 <div class="ov-work-foot">
                     <span>Cảnh báo khi Tồn &lt; Mức tối thiểu@(Model.LowStockCount > lowItems.Count ? $", hiện {lowItems.Count}/{Whole(Model.LowStockCount)} mã" : "")</span>
-                    <a asp-controller="Receipts" asp-action="Create">Tạo phiếu nhập</a>
+                    @if (canReceive) { <a asp-controller="Receipts" asp-action="Create">Tạo phiếu nhập</a> }
                 </div>
             </section>
 
@@ -347,6 +358,9 @@
     }
     else
     {
+        var canRequest = Model.Can(AppPermissions.RequestSupplies);
+        if (canRequest)
+        {
         <section class="ov-card ov-panel ov-mine" aria-labelledby="mine-title">
             <div class="ov-panel-head">
                 <h2 id="mine-title">Yêu cầu cấp phát của bạn</h2>
@@ -371,6 +385,9 @@
                 <a class="ov-more" asp-controller="SupplyRequests" asp-action="Index">Xem tất cả yêu cầu của bạn</a>
             }
         </section>
+        }
+        if (canProducts)
+        {
         <section class="ov-card ov-panel ov-search">
             <form asp-controller="Products" asp-action="Index" method="get" role="search">
                 <h2><label for="ov-search">Tìm vật tư</label></h2>
@@ -380,6 +397,13 @@
                 </div>
             </form>
         </section>
+        }
+        if (!Model.ShowTasks && !canRequest && !canProducts)
+        {
+            <section class="ov-card ov-panel">
+                <p class="ov-mine-none">Trang này chưa có việc nào cho vai trò <b>@Model.RoleLabel</b>. Các chức năng bạn được dùng nằm ở menu bên trái; cần thêm quyền thì báo quản trị viên.</p>
+            </section>
+        }
     }
 </div>
 

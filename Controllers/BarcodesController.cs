@@ -7,7 +7,7 @@ using QuanLyKhoKCN.Services;
 namespace QuanLyKhoKCN.Controllers;
 
 /// <summary>Menu 8. In &amp; Quét Barcode/QR. Chỉ đọc; lập phiếu và in tem dùng các trang sẵn có.</summary>
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPermissions.ViewStock)]
 public sealed class BarcodesController(BarcodeService service) : CatalogControllerBase
 {
     /// <param name="code">Barcode, nội dung QR trên tem hoặc mã sản phẩm. Đầu đọc mã gõ vào ô quét rồi tự gửi.</param>

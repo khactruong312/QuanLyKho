@@ -19,7 +19,11 @@ using QuanLyKhoKCN.Security;
 namespace QuanLyKhoKCN.Services;
 
 public sealed record CatalogResult(bool Succeeded, int Id, IReadOnlyList<string> Errors, bool NotFound = false, bool Conflict = false);
-public sealed record CatalogActor(string Id, string Role);
+public sealed record CatalogActor(string Id, string Role, IReadOnlySet<string> Permissions)
+{
+    public bool Has(string permission) => Permissions.Contains(permission);
+    public bool HasAny(params string[] permissions) => permissions.Any(Permissions.Contains);
+}
 internal sealed class CatalogInputException(string message, bool notFound = false, bool conflict = false) : Exception(message)
 {
     internal bool NotFound { get; } = notFound;
@@ -27,7 +31,7 @@ internal sealed class CatalogInputException(string message, bool notFound = fals
 }
 
 public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationService authorization,
-    IHttpContextAccessor http, ILogger<CatalogOperations> logger)
+    IHttpContextAccessor http, UserAccessService access, ILogger<CatalogOperations> logger)
 {
     public async Task<string> DemandAsync(string policy, CancellationToken cancellationToken = default)
         => (await DemandActorAsync(policy, cancellationToken)).Id;
@@ -38,24 +42,11 @@ public sealed class CatalogOperations(ApplicationDbContext db, IAuthorizationSer
         if (principal is null || !(await authorization.AuthorizeAsync(principal, policy)).Succeeded)
             throw new UnauthorizedAccessException("Bạn không có quyền thực hiện thao tác này.");
         var id = principal.FindFirstValue(ClaimTypes.NameIdentifier);
-        var now = DateTimeOffset.UtcNow;
-        var roles = await (from user in db.Users.AsNoTracking()
-            join membership in db.UserRoles.AsNoTracking() on user.Id equals membership.UserId
-            join role in db.Roles.AsNoTracking() on membership.RoleId equals role.Id
-            where user.Id == id && user.DangHoatDong && (!user.LockoutEnabled || user.LockoutEnd == null || user.LockoutEnd <= now)
-            select role.Name).ToListAsync(cancellationToken);
-        string[] allowed = policy switch
-        {
-            AppPolicies.ManageCatalogs or AppPolicies.ApproveSupplies or AppPolicies.ApproveCounts or AppPolicies.ViewAudit
-                or AppPolicies.CancelConfirmedDocuments or AppPolicies.CloseMonths => [AppRoles.Admin],
-            AppPolicies.IssueSupplies or AppPolicies.CountStock => [AppRoles.ThuKho],
-            AppPolicies.ManageWarehouse => [AppRoles.Admin, AppRoles.ThuKho],
-            AppPolicies.ViewProducts or AppPolicies.RequestSupplies => AppRoles.All,
-            _ => [] // Quyền chưa khai báo ở đây luôn bị từ chối.
-        };
-        if (roles.Count != 1 || roles[0] is null || !allowed.Contains(roles[0], StringComparer.Ordinal))
-            throw new UnauthorizedAccessException("Quyền truy cập đã thay đổi. Vui lòng đăng nhập lại.");
-        return new(id!, roles[0]!);
+        // Đọc lại vai trò và quyền ngay lúc này (trong transaction ghi thì cùng transaction): quyền vừa bị gỡ không còn dùng được.
+        var current = id is null ? null : await access.LoadAsync(id, cancellationToken);
+        if (current is null || !AppPolicies.Allows(policy, current))
+            throw new UnauthorizedAccessException("Quyền truy cập đã thay đổi. Vui lòng tải lại trang.");
+        return new(id!, current.Role, current.Permissions);
     }
 
     public async Task<CatalogResult> WriteAsync(string policy, Func<string, Task<int>> mutation, CancellationToken cancellationToken = default)

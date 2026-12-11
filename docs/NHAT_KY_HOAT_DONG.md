@@ -2,13 +2,14 @@
 
 Ngày cập nhật: **01/12/2026** (Asia/Saigon). Menu **Nhật ký hoạt động** — `/AuditLogs`.
 
-Chỉ **Admin** được xem và xuất. Thủ kho vẫn xem được lịch sử trong từng phiếu và các hoạt động gần đây ở Tổng quan (không có hoạt động tài khoản). Trang này không có chức năng sửa hoặc xóa.
+Mặc định chỉ **Admin** được xem và xuất (quyền **Xem nhật ký hoạt động**, giao thêm được cho vai trò khác trên trang [Phân quyền](DANG_NHAP_VA_PHAN_QUYEN.md)). Thủ kho vẫn xem được lịch sử trong từng phiếu và các hoạt động gần đây ở Tổng quan (không có hoạt động tài khoản). Trang này không có chức năng sửa hoặc xóa.
 
 ## Những gì được ghi
 
 | Nhóm | Sự kiện |
 | --- | --- |
 | Tài khoản | Khởi tạo Admin, tạo, sửa, đặt lại/đổi mật khẩu, đăng nhập thành công hoặc thất bại, đăng xuất |
+| Vai trò | Tạo vai trò, cập nhật quyền, xóa vai trò, kèm tên và danh sách quyền trước và sau |
 | Danh mục, sản phẩm, nhà cung cấp | Thêm và cập nhật, kèm dữ liệu trước và sau khi sửa |
 | Phiếu nhập/xuất | Tạo, sửa, hủy phiếu nháp và xác nhận phiếu |
 | Cấp phát | Tạo, duyệt, từ chối, hủy và xuất hàng |
@@ -50,4 +51,4 @@ Nút **Xuất Excel** áp dụng bộ lọc của trang đang xem, tối đa **1
 - `AuditLogService`: lọc, xem và xuất. `AuditData`: đọc JSON, ẩn trường nhạy cảm và so sánh. `AuditCatalog`: tên, mã và liên kết, dùng chung với Tổng quan. Khi thêm loại đối tượng mới, hãy cập nhật `AuditCatalog`.
 - Không hiển thị trực tiếp `AuditLogRow.Data`; luôn dùng `AuditData`.
 - `CatalogOperations.ClientIp` cung cấp IP cho các service nghiệp vụ.
-- Xuất Excel dùng POST và mã chống giả mạo. Quyền `ViewAudit` chỉ dành cho Admin và được kiểm tra lại trong database. Không có migration mới.
+- Xuất Excel dùng POST và mã chống giả mạo. Quyền `XemNhatKy` (mặc định chỉ Admin) được kiểm tra lại trong database. Người không phải Quản trị viên không thấy hoạt động của tài khoản và vai trò ở Tổng quan. Không có migration mới.

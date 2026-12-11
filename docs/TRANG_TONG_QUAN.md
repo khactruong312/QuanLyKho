@@ -2,6 +2,8 @@
 
 Cập nhật 10/12/2026. Không cần migration.
 
+Trang hiện theo quyền của vai trò (xem [Phân quyền](DANG_NHAP_VA_PHAN_QUYEN.md)). Các thẻ số liệu và biểu đồ cần quyền Xem tồn kho hoặc Xem báo cáo. Mỗi dòng việc cần làm chỉ hiện cho người làm được việc đó; nút và liên kết dẫn tới trang không có quyền thì không hiện. Vai trò không có phần nào trên trang thấy dòng nhắc rằng các chức năng nằm ở menu bên trái.
+
 ## Thủ kho và Quản trị viên
 
 - **Việc cần làm** (đầu trang): yêu cầu cấp phát chờ duyệt, chờ xuất, đang cấp dở; phiếu kiểm kê chờ duyệt; phiếu nhập và phiếu xuất nháp chưa xác nhận. Mỗi dòng mở danh sách đã lọc đúng trạng thái. Không có việc gì thì ghi "Không có việc nào đang chờ".

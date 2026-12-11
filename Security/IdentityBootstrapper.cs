@@ -75,7 +75,7 @@ public static class IdentityBootstrapper
 
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             await db.Database.SqlQueryRaw<string>("SELECT [Id] AS [Value] FROM [AspNetUsers] WITH (UPDLOCK,HOLDLOCK) ORDER BY [Id]").ToListAsync();
-            foreach (var name in AppRoles.All)
+            foreach (var name in AppRoles.BuiltIn)
             {
                 if (await roles.RoleExistsAsync(name)) continue;
                 var roleResult = await roles.CreateAsync(new IdentityRole(name));

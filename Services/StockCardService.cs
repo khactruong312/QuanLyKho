@@ -17,7 +17,7 @@ public sealed class StockCardService(ApplicationDbContext db, CatalogOperations 
 
     public async Task<StockCardPage?> PageAsync(StockCardFilter filter, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewStock, ct);
         await NormalizeAsync(filter, ct);
         var products = await db.SanPhams.AsNoTracking().OrderBy(row => row.MaSanPham)
             .Select(row => new { row.Id, row.MaSanPham, row.TenSanPham, row.DangHoatDong }).ToListAsync(ct);
@@ -66,7 +66,7 @@ public sealed class StockCardService(ApplicationDbContext db, CatalogOperations 
 
     public async Task<StockCardExport?> ExportAsync(StockCardFilter filter, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewStock, ct);
         await NormalizeAsync(filter, ct);
         var product = filter.ProductId is { } productId ? await ProductAsync(productId, ct) : null;
         if (product is null) return null;

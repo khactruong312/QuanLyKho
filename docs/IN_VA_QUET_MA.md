@@ -50,7 +50,7 @@ Mã phải khớp hoàn toàn với **barcode**, **mã QR trên tem** hoặc **m
 
 ## Ghi chú kỹ thuật
 
-- `BarcodesController` (`/Barcodes`, `/Barcodes/Labels`) yêu cầu quyền `ManageWarehouse`. `BarcodeService` kiểm tra lại vai trò trong database. Hai trang chỉ đọc dữ liệu.
+- `BarcodesController` (`/Barcodes`, `/Barcodes/Labels`) yêu cầu quyền **Xem tồn kho** (`XemTonKho`, luôn đi kèm Xem sản phẩm). `BarcodeService` đọc lại quyền trong database. Nút lập phiếu nhập/xuất chỉ hiện khi có quyền Nhập kho/Xuất kho. Hai trang chỉ đọc dữ liệu.
 - Cách khớp mã nằm ở `ProductCodeLookup`, dùng chung với ô quét trong phiếu (`InventoryDocumentService.ScanAsync`).
 - Nút lập phiếu dùng `GET /Receipts/Create?productId=…` và `GET /Issues/Create?productId=…&locationId=…`. `InventoryDocumentService.StarterAsync` chỉ điền sẵn khi sản phẩm (cả danh mục, đơn vị tính), vị trí và kho đều đang dùng; nếu không, mở phiếu trống. Khi lưu, máy chủ vẫn kiểm tra toàn bộ phiếu.
 - Danh sách in tem dùng cùng cách tìm và thứ tự với trang Quản lý sản phẩm (`ProductCatalogService.LabelPageAsync`) và không đọc giá. Bản in vẫn là `Products/Labels`.

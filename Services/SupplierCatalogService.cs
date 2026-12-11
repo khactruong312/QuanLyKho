@@ -10,7 +10,7 @@ public sealed class SupplierCatalogService(ApplicationDbContext db, CatalogOpera
 {
     public async Task<SupplierListViewModel> ListAsync(string? search, bool? active, int page, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ManageProducts, ct);
         search = CatalogOperations.Clean(search);
         if (search?.Length > 200) search = search[..200];
         var query = Rows();
@@ -22,7 +22,7 @@ public sealed class SupplierCatalogService(ApplicationDbContext db, CatalogOpera
 
     public async Task<SupplierEditViewModel?> EditorAsync(int id, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ManageProducts, ct);
         if (id == 0) return new();
         var row = await db.NhaCungCaps.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
         return row is null ? null : new()
@@ -34,7 +34,7 @@ public sealed class SupplierCatalogService(ApplicationDbContext db, CatalogOpera
     }
 
     public Task<CatalogResult> SaveAsync(SupplierEditViewModel model, CancellationToken ct)
-        => operations.WriteAsync(AppPolicies.ManageWarehouse, async actor =>
+        => operations.WriteAsync(AppPermissions.ManageProducts, async actor =>
         {
             model.Code = (model.Code ?? "").Trim(); model.Name = (model.Name ?? "").Trim();
             model.Address = CatalogOperations.Clean(model.Address); model.Phone = CatalogOperations.Clean(model.Phone);
@@ -59,7 +59,7 @@ public sealed class SupplierCatalogService(ApplicationDbContext db, CatalogOpera
 
     public async Task<SupplierHistoryViewModel?> HistoryAsync(int id, int page, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ManageProducts, ct);
         var supplier = await Rows().SingleOrDefaultAsync(row => row.Id == id, ct);
         if (supplier is null) return null;
         var receipts = db.PhieuNhaps.AsNoTracking().Where(receipt => receipt.NhaCungCapId == id && receipt.TrangThai == TrangThaiChungTu.DaXacNhan)
@@ -71,7 +71,7 @@ public sealed class SupplierCatalogService(ApplicationDbContext db, CatalogOpera
 
     public async Task<SupplyReceiptViewModel?> ReceiptAsync(int id, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ManageProducts, ct);
         var receipt = await db.PhieuNhaps.AsNoTracking().Where(row => row.Id == id && row.TrangThai == TrangThaiChungTu.DaXacNhan)
             .Select(row => new { row.MaPhieuNhap, row.NhaCungCapId, Warehouse = row.Kho.TenKho, row.NgayXacNhan }).SingleOrDefaultAsync(ct);
         if (receipt is null) return null;

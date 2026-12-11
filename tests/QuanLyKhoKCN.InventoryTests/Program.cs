@@ -191,7 +191,7 @@ try
         var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(); accessor.HttpContext = Context(actor, AppRoles.Admin);
         var interceptor = new FailSecondSave();
         await using var faultDb = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database.ConnectionString).AddInterceptors(interceptor).Options);
-        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
+        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, new UserAccessService(faultDb, TimeProvider.System, accessor, scope.ServiceProvider.GetRequiredService<ILogger<UserAccessService>>()), scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
         var faultService = new InventoryDocumentService(faultDb, ops, TimeProvider.System);
         var injected = false;
         try { await faultService.ConfirmAsync(Kind.Receipt, rollbackId, token, default); } catch (InjectedFailure) { injected = true; }
@@ -396,7 +396,7 @@ try
         var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(); accessor.HttpContext = Context(manager.Id, AppRoles.ThuKho);
         var interceptor = new FailSecondSave();
         await using var faultDb = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database.ConnectionString).AddInterceptors(interceptor).Options);
-        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
+        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, new UserAccessService(faultDb, TimeProvider.System, accessor, scope.ServiceProvider.GetRequiredService<ILogger<UserAccessService>>()), scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
         var injected = false;
         try { await new InventoryDocumentService(faultDb, ops, TimeProvider.System).ConfirmAsync(Kind.Issue, faultIssue.Id, faultVersion, default); } catch (InjectedFailure) { injected = true; }
         Assert(injected && interceptor.FirstSaved, "Chưa gây lỗi sau khi lưu số đã cấp.");
@@ -733,7 +733,7 @@ try
         var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(); accessor.HttpContext = Context(admin.Id, AppRoles.Admin);
         var interceptor = new FailSecondSave();
         await using var faultDb = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database.ConnectionString).AddInterceptors(interceptor).Options);
-        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
+        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, new UserAccessService(faultDb, TimeProvider.System, accessor, scope.ServiceProvider.GetRequiredService<ILogger<UserAccessService>>()), scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
         var injected = false;
         try { await new StockCountService(faultDb, ops, TimeProvider.System).ApproveAsync(faultCount, new() { RowVersion = faultCountVersion }, default); } catch (InjectedFailure) { injected = true; }
         Assert(injected && interceptor.FirstSaved, "Chưa gây lỗi sau khi điều chỉnh tồn.");
@@ -1016,16 +1016,16 @@ try
     var scanGuid = await Query(db => db.SanPhams.Where(row => row.Id == scanGood.Id).Select(row => row.MaQuet).SingleAsync());
     // Chuỗi QR lấy từ đúng hàm tạo tem, nên đổi nội dung tem mà quên phần quét thì kiểm thử sẽ báo lỗi.
     foreach (var code in new[] { "8930000000011", "QM-01", "qm-01", "  QM-01  ", LabelCodes.QrText(scanGuid), LabelCodes.QrText(scanGuid).ToLowerInvariant(), scanGuid.ToString() })
-    { var scanned = await Run(s => s.ScanAsync(code, default)); Assert(scanned.Ok && scanned.ProductId == scanGood.Id && scanned.Name.StartsWith("QM-01"), "Không nhận mã hợp lệ: " + code); }
-    Assert((await Run(s => s.ScanAsync("QM-02", default))).ProductId == scanPlain.Id, "Sản phẩm chưa có barcode không tìm được bằng mã.");
+    { var scanned = await Run(s => s.ScanAsync(Kind.Receipt, code, default)); Assert(scanned.Ok && scanned.ProductId == scanGood.Id && scanned.Name.StartsWith("QM-01"), "Không nhận mã hợp lệ: " + code); }
+    Assert((await Run(s => s.ScanAsync(Kind.Receipt, "QM-02", default))).ProductId == scanPlain.Id, "Sản phẩm chưa có barcode không tìm được bằng mã.");
     foreach (var code in new string?[] { null, "", "   ", "QM-0", "QM", "893000000001", "89300000000111", "QM-01'", "%", "QM_01", "QM－01", Guid.Empty.ToString("N"), Guid.NewGuid().ToString("N"), new string('9', 201) })
-        Assert(!(await Run(s => s.ScanAsync(code, default))).Ok, "Mã sai hoặc gần giống vẫn được chấp nhận: " + code);
-    Assert((await Run(s => s.ScanAsync("KHÔNG-CÓ", default))).Message.Contains("Unikey"), "Không nhắc tắt bộ gõ tiếng Việt.");
-    foreach (var code in new[] { "8930000000035", "QM-03", "QM-05" }) { var off = await Run(s => s.ScanAsync(code, default)); Assert(!off.Ok && off.Message.Contains("ngừng sử dụng"), "Chọn sản phẩm/danh mục đã ngừng: " + code); }
+        Assert(!(await Run(s => s.ScanAsync(Kind.Receipt, code, default))).Ok, "Mã sai hoặc gần giống vẫn được chấp nhận: " + code);
+    Assert((await Run(s => s.ScanAsync(Kind.Receipt, "KHÔNG-CÓ", default))).Message.Contains("Unikey"), "Không nhắc tắt bộ gõ tiếng Việt.");
+    foreach (var code in new[] { "8930000000035", "QM-03", "QM-05" }) { var off = await Run(s => s.ScanAsync(Kind.Receipt, code, default)); Assert(!off.Ok && off.Message.Contains("ngừng sử dụng"), "Chọn sản phẩm/danh mục đã ngừng: " + code); }
     await Db(async db => { db.Add(scanClash); await db.SaveChangesAsync(); });
-    var clash = await Run(s => s.ScanAsync("QM-02", default));
+    var clash = await Run(s => s.ScanAsync(Kind.Receipt, "QM-02", default));
     await Db(db => db.SanPhams.Where(row => row.Id == scanClash.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.DangHoatDong, false)));
-    var clashOff = await Run(s => s.ScanAsync("QM-02", default));
+    var clashOff = await Run(s => s.ScanAsync(Kind.Receipt, "QM-02", default));
     Assert(!clash.Ok && !clashOff.Ok && clash.Message.Contains("QM-02, QM-04") && clashOff.Message.Contains("2 sản phẩm"), "Mã trùng hai sản phẩm (kể cả khi một sản phẩm đã ngừng) vẫn tự chọn.");
     Pass("Quét mã: nhận đúng barcode, QR từ hàm tạo tem và mã sản phẩm; từ chối mã gần giống, mã trùng và hàng đã ngừng");
 
@@ -1039,7 +1039,7 @@ try
             Assert(json.Content.Headers.ContentType?.MediaType == "application/json" && document.RootElement.GetProperty("ok").GetBoolean() && document.RootElement.GetProperty("productId").GetInt32() == scanGood.Id, "Kết quả quét sai: " + path);
         }
     }
-    await Forbidden(() => Run(s => s.ScanAsync("QM-01", default), employee.Id));
+    await Forbidden(() => Run(s => s.ScanAsync(Kind.Receipt, "QM-01", default), employee.Id));
     Assert(await Query(async db => (await db.PhieuNhaps.CountAsync(), await db.PhieuXuats.CountAsync(), await db.LichSuKhos.CountAsync(), await db.NhatKyHoatDongs.CountAsync())) == scanCounts, "Quét mã làm thay đổi dữ liệu.");
     var scanRequest = await ApprovedRequest(cardId, 5); Assert((await SaveLinked(scanRequest, cardId, 2)).Succeeded, "Không tạo được phiếu nháp để thử số còn lại.");
     foreach (var (session, path, marker) in new[] { (a, "/Receipts/Create", "data-scan-url=\"/Receipts/Scan\""), (a, "/Issues/Create", "data-scan-url=\"/Issues/Scan\""), (w, $"/Issues/FromRequest/{scanRequest}", $"data-request-product=\"{cardId}\" data-remaining=\"3\"") })
@@ -1283,7 +1283,7 @@ try
     {
         var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(); accessor.HttpContext = Context(admin.Id, AppRoles.Admin);
         await using var faultDb = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database.ConnectionString).AddInterceptors(new FailEverySave()).Options);
-        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
+        var ops = new CatalogOperations(faultDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, new UserAccessService(faultDb, TimeProvider.System, accessor, scope.ServiceProvider.GetRequiredService<ILogger<UserAccessService>>()), scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
         var blocked = false;
         try { await new AuditLogService(faultDb, ops, TimeProvider.System).ExportAsync(new() { Search = "ThuAnBiMat" }, default); } catch (InjectedFailure) { blocked = true; }
         Assert(blocked && await Query(db => db.NhatKyHoatDongs.CountAsync()) == beforeExport, "Vẫn xuất khi không ghi được nhật ký.");
@@ -2343,6 +2343,62 @@ try
     });
     Pass("Đối soát toàn bộ tồn và chuỗi số lượng/giá trị lịch sử");
 
+    // --- Vai trò tự tạo: service đọc quyền của vai trò trong database ở mỗi thao tác. Phiên giả ghi vai trò Quản trị viên vẫn chỉ được quyền thật. ---
+    async Task<T> RoleAdmin<T>(Func<RolePermissionService, Task<T>> action)
+    {
+        await using var scope = host!.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = Context(actor, AppRoles.Admin);
+        return await action(scope.ServiceProvider.GetRequiredService<RolePermissionService>());
+    }
+    async Task SetClerkPermission(string roleId, string permission, bool on)
+    {
+        var editor = await RoleAdmin(s => s.EditorAsync(roleId, default)) ?? throw new AuthTestFailure("Không mở được vai trò tự tạo.");
+        if (on) editor.Permissions.Add(permission); else editor.Permissions.Remove(permission);
+        var saved = await RoleAdmin(s => s.SaveAsync(editor, default));
+        Assert(saved.Succeeded, "Không lưu được quyền của vai trò tự tạo: " + string.Join("; ", saved.Errors));
+    }
+    var pqCategory = new DanhMuc { MaDanhMuc = "PQ", TenDanhMuc = "Phân quyền thử" };
+    var pqItem = new SanPham { MaSanPham = "PQ-1", TenSanPham = "Vật tư phân quyền", DanhMuc = pqCategory, DonViTinhId = unit.Id };
+    await Db(async db => { db.AddRange(pqCategory, pqItem); await db.SaveChangesAsync(); });
+    var clerkRole = await RoleAdmin(s => s.SaveAsync(new RoleEditViewModel { Name = "Kế toán kho thử",
+        Permissions = [AppPermissions.ViewProducts, AppPermissions.Receipts, AppPermissions.CancelConfirmed, AppPermissions.ApproveSupplies] }, default));
+    Assert(clerkRole is { Succeeded: true, Id: not null }, "Không tạo được vai trò tự đặt: " + string.Join("; ", clerkRole.Errors));
+    var clerkRoleId = clerkRole.Id!;
+    var clerk = await Identity("Kế toán kho thử");
+    var clerkReceipt = await Run(s => s.SaveAsync(Kind.Receipt, Draft(pqItem.Id, 4, 25), default), clerk.Id, AppRoles.Admin);
+    Assert(clerkReceipt.Succeeded, "Vai trò có quyền nhập kho không lập được phiếu nhập: " + string.Join("; ", clerkReceipt.Errors));
+    var clerkDraftVersion = await Version(Kind.Receipt, clerkReceipt.Id);
+    Assert((await Run(s => s.ConfirmAsync(Kind.Receipt, clerkReceipt.Id, clerkDraftVersion, default), clerk.Id, AppRoles.Admin)).Succeeded && await Quantity(pqItem.Id) == 4,
+        "Vai trò có quyền nhập kho không xác nhận được phiếu nhập.");
+    // Thiếu quyền xuất kho: không lập phiếu xuất, không hủy phiếu xuất đã xác nhận dù có quyền hủy phiếu.
+    await Forbidden(() => Run(s => s.SaveAsync(Kind.Issue, Draft(pqItem.Id, 1, 0, issue: true), default), clerk.Id, AppRoles.Admin));
+    var confirmedIssue = await Query(db => db.PhieuXuats.Where(row => row.TrangThai == TrangThaiChungTu.DaXacNhan).OrderBy(row => row.Id).Select(row => row.Id).FirstAsync());
+    var confirmedIssueVersion = await Version(Kind.Issue, confirmedIssue);
+    await Forbidden(() => Run(s => s.CancelConfirmedAsync(Kind.Issue, confirmedIssue, confirmedIssueVersion, "Thử quyền", default), clerk.Id, AppRoles.Admin));
+    Assert(await Version(Kind.Issue, confirmedIssue) == confirmedIssueVersion, "Hủy được phiếu xuất khi thiếu quyền xuất kho.");
+    // Duyệt yêu cầu của nhân viên nhưng không tự gửi yêu cầu; việc chờ chỉ gồm phần việc của vai trò.
+    var pqRequest = await CreateRequest(employee.Id, AppRoles.NhanVien, (pqItem.Id, 2));
+    var clerkTasks = await Notify(s => s.WorkAsync(default), clerk.Id, AppRoles.Admin);
+    Assert(clerkTasks.Any(task => task.Kind == NotificationTaskKind.ApproveRequests)
+        && clerkTasks.All(task => task.Kind is not (NotificationTaskKind.IssueRequests or NotificationTaskKind.FinishRequests or NotificationTaskKind.ApproveCounts or NotificationTaskKind.ConfirmIssues)),
+        "Việc chờ của vai trò tự tạo sai: " + string.Join(", ", clerkTasks.Select(task => task.Kind)));
+    var clerkView = await Supply(s => s.DetailsAsync(pqRequest, default), clerk.Id, AppRoles.Admin);
+    Assert(clerkView is { CanApprove: true, CanIssue: false, CanCancel: false }, "Vai trò có quyền duyệt không thấy đúng nút trên yêu cầu của nhân viên.");
+    Assert((await ApproveAll(pqRequest, clerk.Id)).Succeeded && (await State(pqRequest)).Item1 == TrangThaiYeuCau.DaDuyet, "Vai trò tự tạo không duyệt được yêu cầu.");
+    await Forbidden(() => Supply(s => s.CreateAsync(Request((pqItem.Id, 1)), default), clerk.Id, AppRoles.Admin));
+    // Bỏ quyền hủy phiếu: lần bấm tiếp theo bị chặn ngay, không cần đăng nhập lại; trả quyền thì hủy được, tồn về như trước.
+    Assert(await Run(s => s.DetailsAsync(Kind.Receipt, clerkReceipt.Id, default), clerk.Id, AppRoles.Admin) is { CanCancelConfirmed: true }, "Không hiện nút hủy phiếu đã xác nhận.");
+    await SetClerkPermission(clerkRoleId, AppPermissions.CancelConfirmed, false);
+    var clerkConfirmedVersion = await Version(Kind.Receipt, clerkReceipt.Id);
+    Assert(await Run(s => s.DetailsAsync(Kind.Receipt, clerkReceipt.Id, default), clerk.Id, AppRoles.Admin) is { CanCancelConfirmed: false }, "Bỏ quyền mà vẫn hiện nút hủy phiếu.");
+    await Forbidden(() => Run(s => s.CancelConfirmedAsync(Kind.Receipt, clerkReceipt.Id, clerkConfirmedVersion, "Nhập nhầm", default), clerk.Id, AppRoles.Admin));
+    Assert(await Quantity(pqItem.Id) == 4, "Hủy được phiếu khi quyền đã bị bỏ.");
+    await SetClerkPermission(clerkRoleId, AppPermissions.CancelConfirmed, true);
+    var clerkCancel = await Run(s => s.CancelConfirmedAsync(Kind.Receipt, clerkReceipt.Id, clerkConfirmedVersion, "Nhập nhầm số lượng", default), clerk.Id, AppRoles.Admin);
+    Assert(clerkCancel.Succeeded && await Quantity(pqItem.Id) == 0, "Trả quyền rồi mà không hủy được phiếu: " + string.Join("; ", clerkCancel.Errors));
+    Assert(await Query(db => db.PhieuNhaps.AnyAsync(row => row.Id == clerkReceipt.Id && row.NguoiTaoId == clerk.Id && row.TrangThai == TrangThaiChungTu.DaHuySauXacNhan)), "Phiếu không ghi đúng người lập hoặc trạng thái hủy.");
+    Pass("Vai trò tự tạo: service chỉ cho đúng quyền trong database (không tin vai trò ghi trong phiên); nhập kho và duyệt yêu cầu được, xuất kho và gửi yêu cầu bị chặn; bỏ hoặc trả quyền có hiệu lực ngay");
+
     // ----- Bắt đầu dùng thật: xóa dữ liệu thử, chỉ giữ tài khoản. Chạy cuối vì xóa toàn bộ dữ liệu của bộ kiểm thử. -----
     // Thư mục tạm đóng vai thư mục app trên máy chủ: App_Data có ảnh sản phẩm và trạng thái sao lưu.
     trialRoot = Path.Combine(Path.GetTempPath(), "qlk-xoa-du-lieu-thu-" + Guid.NewGuid().ToString("N"));
@@ -2415,6 +2471,7 @@ try
     Assert(trialAfter.All(pair => pair.Key.StartsWith("AspNet", StringComparison.Ordinal) ? pair.Value == trialBefore[pair.Key] : pair.Value == (pair.Key == "NhatKyHoatDong" ? 1 : 0)),
         "Còn dữ liệu thử hoặc mất dữ liệu tài khoản: " + string.Join(", ", trialAfter.Where(pair => pair.Value > 0).Select(pair => pair.Key + "=" + pair.Value)));
     Assert(await AccountState() == trialAccounts && await Query(db => db.Users.CountAsync(row => row.BoPhanId != null)) == 0, "Tài khoản, mật khẩu hoặc vai trò bị đổi; hoặc còn gắn bộ phận đã xóa.");
+    Assert(await Query(db => db.RoleClaims.CountAsync(row => row.RoleId == clerkRoleId && row.ClaimType == AppPermissions.ClaimType)) == 4, "Xóa dữ liệu thử làm mất quyền của vai trò tự tạo.");
     var resetLog = await Query(db => db.NhatKyHoatDongs.AsNoTracking().SingleAsync());
     using (var resetData = System.Text.Json.JsonDocument.Parse(resetLog.DuLieuThayDoi!))
         Assert(resetLog.LoaiThaoTac == AuditCatalog.ClearTrialData && resetLog.LoaiDoiTuong == AuditCatalog.Maintenance && resetLog.NguoiThucHienId is null && resetLog.ThanhCong
@@ -2444,7 +2501,7 @@ try
     File.Delete(trialStatus);
     reset = await DatabaseTool(webStyleMain, "--clear-trial-data", "XOA DU LIEU THU", trialRoot);
     Assert(reset.ExitCode == 3 && reset.Output.Contains("Không còn dữ liệu nào ngoài tài khoản đăng nhập"), "Database trống vẫn đòi xóa: " + reset.Output);
-    Pass("Bắt đầu dùng thật: xem trước không ghi; thiếu xác nhận, sao lưu lỗi/cũ/sai database/thiếu .bak hoặc web còn chạy thì từ chối; xóa hết dữ liệu và ảnh sản phẩm, giữ tài khoản, mật khẩu, vai trò; ghi nhật ký; web chạy lại bình thường");
+    Pass("Bắt đầu dùng thật: xem trước không ghi; thiếu xác nhận, sao lưu lỗi/cũ/sai database/thiếu .bak hoặc web còn chạy thì từ chối; xóa hết dữ liệu và ảnh sản phẩm, giữ tài khoản, mật khẩu, vai trò và quyền của vai trò; ghi nhật ký; web chạy lại bình thường");
     Console.WriteLine($"PASS {passed} nhóm kiểm thử nhập/xuất/tồn/cấp phát/kiểm kê/thẻ kho/báo cáo/quét mã/in tem/nhật ký/sao lưu/nhập Excel/xóa dữ liệu thử.");
 }
 catch (Exception ex)
@@ -2604,7 +2661,7 @@ async Task<CatalogResult> PausedIssue(int id, string version, PauseFirstSave pau
     await using var scope = host!.Services.CreateAsyncScope();
     var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(); accessor.HttpContext = Context(actor, AppRoles.Admin);
     await using var pausedDb = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database!.ConnectionString).AddInterceptors(pause).Options);
-    var ops = new CatalogOperations(pausedDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
+    var ops = new CatalogOperations(pausedDb, scope.ServiceProvider.GetRequiredService<IAuthorizationService>(), accessor, new UserAccessService(pausedDb, TimeProvider.System, accessor, scope.ServiceProvider.GetRequiredService<ILogger<UserAccessService>>()), scope.ServiceProvider.GetRequiredService<ILogger<CatalogOperations>>());
     return await new InventoryDocumentService(pausedDb, ops, TimeProvider.System).ConfirmAsync(Kind.Issue, id, version, default);
 }
 async Task<(decimal, decimal, decimal)> StockState(int product) { var row = await Query(db => db.TonKhos.AsNoTracking().SingleAsync(stock => stock.SanPhamId == product)); return (row.SoLuong, row.DonGiaBinhQuan, row.GiaTriTon); }

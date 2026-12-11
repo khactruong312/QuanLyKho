@@ -18,11 +18,11 @@ public class HomeController(IDashboardService dashboard, BackupStatusService bac
         if (!ModelState.IsValid || !Enum.IsDefined(period)
             || (period == DashboardPeriod.Custom && !DashboardService.IsValidRange(from, to)))
             return BadRequest("Kỳ thống kê hoặc ngày không hợp lệ.");
-        // Trạng thái sao lưu có đường dẫn và thông báo lỗi nội bộ nên chỉ Admin thấy.
-        if (User.IsInRole(AppRoles.Admin)) ViewData["Backup"] = backups.Get();
         var model = await dashboard.GetAsync(User, cancellationToken, period, from, to);
+        // Trạng thái sao lưu có đường dẫn và thông báo lỗi nội bộ nên chỉ Admin thấy.
+        if (model.IsAdmin) ViewData["Backup"] = backups.Get();
         // Việc đang chờ (cùng nguồn với chuông) để người mở trang chủ biết ngay hôm nay cần làm gì.
-        if (model.CanViewWarehouseMetrics) ViewData["Tasks"] = await notifications.WorkAsync(cancellationToken);
+        if (model.ShowTasks) ViewData["Tasks"] = await notifications.WorkAsync(cancellationToken);
         return View(model);
     }
 

@@ -11,7 +11,7 @@ namespace QuanLyKhoKCN.Controllers;
 /// Phiếu trả hàng: bộ phận trả lại vật tư thừa (từ phiếu xuất) và trả nhà cung cấp hàng lỗi (từ phiếu nhập).
 /// Quản trị viên và Thủ kho lập, phiếu xác nhận ngay khi lưu; chỉ Quản trị viên hủy được.
 /// </summary>
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPermissions.Returns)]
 public sealed class ReturnsController(ReturnService service) : CatalogControllerBase
 {
     [HttpGet]
@@ -56,7 +56,7 @@ public sealed class ReturnsController(ReturnService service) : CatalogController
         return model is null ? NotFound() : View(model);
     }
 
-    [HttpPost, Authorize(Policy = AppPolicies.CancelConfirmedDocuments)]
+    [HttpPost, Authorize(Policy = AppPermissions.CancelConfirmed)]
     public async Task<IActionResult> Cancel([FromRoute] int id, string? rowVersion, string? reason, CancellationToken ct)
     {
         if (id <= 0 || !ModelState.IsValid) return BadRequest();

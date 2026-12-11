@@ -13,7 +13,7 @@ public sealed class StockReportService(ApplicationDbContext db, CatalogOperation
 
     public async Task<StockReport> GetAsync(StockReportFilter filter, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewReports, ct);
         var today = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime);
         var (from, to) = Period(filter, today);
         var start = CatalogOperations.VietnamStart(from);

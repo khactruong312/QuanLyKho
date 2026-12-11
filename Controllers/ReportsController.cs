@@ -7,7 +7,7 @@ using QuanLyKhoKCN.Services;
 
 namespace QuanLyKhoKCN.Controllers;
 
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPermissions.ViewReports)]
 public sealed class ReportsController(StockReportService service, MonthCloseService closes) : CatalogControllerBase
 {
     [HttpGet]

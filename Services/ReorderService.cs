@@ -33,7 +33,7 @@ public sealed class ReorderService(ApplicationDbContext db, CatalogOperations op
 
     private async Task<List<ReorderRow>> RowsAsync(ReorderFilter filter, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewStock, ct);
         var search = filter.Search = CatalogOperations.Clean(filter.Search);
         var products = db.SanPhams.AsNoTracking().Where(row => row.DangHoatDong && (row.TonKhoToiThieu > 0 || row.DiemDatHangLai > 0));
         if (search is not null) products = products.Where(row => row.MaSanPham.Contains(search) || row.TenSanPham.Contains(search) || (row.Barcode != null && row.Barcode.Contains(search)));

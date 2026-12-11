@@ -1,8 +1,12 @@
 @using System.Security.Claims
+@inject UserAccessService AccessService
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
+    var access = signedIn ? await AccessService.TryCurrentAsync() : null;
     var fullName = User.FindFirstValue("full_name") ?? User.Identity?.Name ?? "Người dùng";
-    var roleLabel = User.IsInRole("Admin") ? "Quản trị viên" : User.IsInRole("ThuKho") ? "Thủ kho" : "Nhân viên";
+    var roleLabel = AppRoles.DisplayName(access?.Role);
+    // Ô tra cứu mở trang Quản lý sản phẩm nên chỉ hiện cho người có quyền xem sản phẩm.
+    var canSearch = access?.Has(AppPermissions.ViewProducts) == true;
     var initials = StringInfo.GetNextTextElement(string.IsNullOrWhiteSpace(fullName) ? "U" : fullName.Trim()).ToUpperInvariant();
 }
 @* Thanh trên cùng luôn ghim ở đầu trang (is-fixed: Bootstrap giữ nguyên lề phải khi mở ngăn kéo menu); site.js thêm bóng khi cuộn. *@
@@ -12,8 +16,11 @@
         @if (signedIn)
         {
             <div class="sql-status-container" id="sqlStatusWrapper" data-status-url="@Url.Action("CheckDatabaseStatus", "Home")" title="Trạng thái kết nối SQL Server"><span class="sql-status-dot" id="sqlStatusDot" aria-hidden="true"></span><span class="sql-status-label">SQL Server:</span><span class="sql-status-state" id="sqlStatusText" aria-live="polite">Đang kiểm tra</span></div>
+            if (canSearch)
+            {
             <form asp-controller="Products" asp-action="Index" method="get" class="header-search-form" role="search"><div class="search-input-wrapper"><span class="material-symbols-outlined search-icon" aria-hidden="true">barcode_scanner</span><input type="search" name="search" class="form-control header-search-input" placeholder="Tra cứu mã SKU / tên / barcode..." maxlength="200" aria-label="Tra cứu mã, tên hoặc barcode sản phẩm" /><button type="submit" class="search-submit-btn" aria-label="Tìm kiếm"><span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button></div></form>
             <a asp-controller="Products" asp-action="Index" class="btn-header-icon header-mobile-search" aria-label="Tìm kiếm sản phẩm"><span class="material-symbols-outlined" aria-hidden="true">search</span></a>
+            }
         }
     </div>
     <div class="header-right-group">

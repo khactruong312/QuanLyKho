@@ -19,7 +19,7 @@ public sealed class ConsumptionService(ApplicationDbContext db, CatalogOperation
 
     public async Task<ConsumptionReport> GetAsync(ConsumptionFilter filter, CancellationToken ct)
     {
-        await operations.DemandAsync(AppPolicies.ManageWarehouse, ct);
+        await operations.DemandAsync(AppPermissions.ViewReports, ct);
         var today = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime);
         var thisMonth = new DateOnly(today.Year, today.Month, 1);
         var month = filter.Month is { } text && DateOnly.TryParseExact(text + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var chosen) ? chosen : thisMonth;

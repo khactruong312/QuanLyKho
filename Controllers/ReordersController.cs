@@ -7,7 +7,7 @@ using QuanLyKhoKCN.Services;
 namespace QuanLyKhoKCN.Controllers;
 
 /// <summary>Hàng cần đặt thêm (chỉ đọc). Có giá nên chỉ Quản trị viên và Thủ kho xem.</summary>
-[Authorize(Policy = AppPolicies.ManageWarehouse)]
+[Authorize(Policy = AppPermissions.ViewStock)]
 public sealed class ReordersController(ReorderService service) : CatalogControllerBase
 {
     [HttpGet]
